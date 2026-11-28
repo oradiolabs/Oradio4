@@ -1,4 +1,5 @@
 """Exercise the music-card event policy with simulated reader observations."""
+from itertools import chain
 import json
 import sys
 import tempfile
@@ -34,13 +35,40 @@ class ServiceTests(unittest.TestCase):
         self.reader.read_ndef.return_value = text_record(CODE)
 
     def poll(self, sequence):
-        self.reader.poll.side_effect = sequence + [ReaderOffline('test finished')]
+        self.reader.poll.side_effect = chain(sequence, [ReaderOffline('test finished')])
         clock = iter(range(1000))
         with patch('nfc_service.time.monotonic', side_effect=lambda: next(clock) / 10), \
                 patch.object(self.service.stop_event, 'wait'):
             with self.assertRaisesRegex(ReaderOffline, 'test finished'):
                 self.service._poll(self.reader)
         return [e for e in self.events if e['event'] in ('CARD', 'REMOVED', 'INVALID')]
+
+    def test_identity_only_reloads_cache_after_mount_change_without_replaying_held_card(self):
+        path = self.service.cache.path.with_name('no_config.json')
+        self.service = NFCService(path, self.events.append, identify_only=True)
+        self.reader.read_ndef.return_value = text_record('oradio:v1:card:theme:kerk')
+        current_mount = 5
+
+        def observe():
+            nonlocal current_mount
+            yield PRESENT
+            current_mount = 6
+            yield PRESENT
+            yield from [ABSENT] * 9
+            yield PRESENT
+
+        observations = observe()
+        with patch('nfc_service.usb_mount_id', side_effect=lambda: current_mount), \
+                patch.object(self.service, '_use_cache_for_mount',
+                             wraps=self.service._use_cache_for_mount) as cache_mount:
+            events = self.poll(observations)
+
+        cards = [event for event in events if event['event'] == 'CARD']
+        self.assertEqual([event['mount_id'] for event in cards], [5, 6])
+        self.assertTrue(all(event['code'] == 'oradio:v1:card:theme:kerk'
+                            and 'card' not in event for event in cards))
+        self.assertEqual([call.args for call in cache_mount.call_args_list], [(5,), (6,)])
+        self.assertFalse(path.exists())
 
     def test_held_card_and_short_rf_loss_only_trigger_once(self):
         events = self.poll([PRESENT] * 5 + [ABSENT] * 2 + [UNCERTAIN] * 10 + [ABSENT] * 2 + [PRESENT])

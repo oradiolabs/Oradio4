@@ -92,3 +92,20 @@ def load_music_cards(path):
             return parse_music_cards(json.load(source))
     except FileNotFoundError:
         return {'schema_version': 2, 'cards': {}}
+
+
+USB_MOUNT = Path('/media/oradio')
+MUSIC_CARDS_PATH = USB_MOUNT / 'Systeem/music_cards.json'
+
+
+def usb_mount_id():
+    """Return the Linux mount ID of the current Oradio stick, if mounted."""
+    try:
+        with open('/proc/self/mountinfo', encoding='utf-8') as mountinfo:
+            for line in mountinfo:
+                fields = line.split()
+                if fields[4] == str(USB_MOUNT):
+                    return int(fields[0])
+    except OSError:
+        return None
+    return None

@@ -11,7 +11,8 @@ import threading
 import time
 import fcntl
 
-from music_card_config import CARD_CODE as CODE, parse_music_cards
+from music_card_config import CARD_CODE as CODE
+from music_card_config import MUSIC_CARDS_PATH, USB_MOUNT, parse_music_cards, usb_mount_id
 from pn7160_reader import NFCError, PN7160Reader
 
 INVALID_AFTER = 3
@@ -36,8 +37,7 @@ def decode_text(value):
     return text
 
 
-DEFAULT_CARDS = Path('/media/oradio/Systeem/music_cards.json')
-USB_MOUNT = Path('/media/oradio')
+DEFAULT_CARDS = MUSIC_CARDS_PATH
 BUNDLED_CARDS = Path(__file__).resolve().parents[1] / 'install_resources' / 'music_cards.json'
 
 
@@ -150,27 +150,45 @@ class UIDCache:
 
 class NFCService:
     """Blocking reader loop. Callback receives dictionaries with event details."""
-    def __init__(self, cards_path, emit, cache_path=None):
-        with open(cards_path, encoding='utf-8') as source:
-            config = parse_music_cards(json.load(source))
-        if config['schema_version'] != 1:
-            raise ValueError('De NFC-demo vereist nog schema 1 voor afspelen')
-        self.cards = config['cards']
-        self.cache = UIDCache(cache_location(cards_path, cache_path))
+    def __init__(self, cards_path, emit, cache_path=None, *, identify_only=False):
+        self.identify_only = identify_only
+        self.cards = None
+        if not identify_only:
+            with open(cards_path, encoding='utf-8') as source:
+                config = parse_music_cards(json.load(source))
+            if config['schema_version'] != 1:
+                raise ValueError('De NFC-demo vereist nog schema 1 voor afspelen')
+            self.cards = config['cards']
+        self.cache_path = cache_location(cards_path, cache_path)
+        self.cache = UIDCache(self.cache_path)
+        self._cache_mount_id = None
         self.emit = emit
         self.stop_event = threading.Event()
 
     def stop(self):
         self.stop_event.set()
 
+    def _use_cache_for_mount(self, mount_id):
+        if mount_id == self._cache_mount_id:
+            return
+        self._cache_mount_id = mount_id
+        self.cache = UIDCache(self.cache_path)
+        try:
+            self.cache.load()
+        except (OSError, ValueError) as error:
+            self.emit({'event': 'CACHE_READ_ERROR', 'error': str(error)})
+            # Keep reading tags if the cache cannot be trusted or written.
+            self.cache = None
+
     def run(self):
         with open(Path.home() / LOCK_NAME, 'a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            self.cache.load()
+            if not self.identify_only:
+                self.cache.load()
             with PN7160Reader(report=lambda message: self.emit(
                 {'event': 'READER', 'message': message}
             )) as reader:
-                self.emit({'event': 'READY', 'cards': len(self.cards),
+                self.emit({'event': 'READY', 'cards': len(self.cards) if self.cards is not None else None,
                            'reader': 'PN7160', 'cache_file': str(self.cache.path),
                            'cached_uids': len(self.cache.entries),
                            'removal_seconds': REMOVAL_SECONDS})
@@ -187,7 +205,7 @@ class NFCService:
                        'error': str(error)})
 
     def _poll(self, reader):
-        previous = absent_since = None
+        previous = absent_since = presentation_mount = None
         attempts = invalid_count = 0
         handled = False
         self.stats = dict(presentations=0, cards=0, first_try=0, recovered=0,
@@ -222,16 +240,23 @@ class NFCService:
                     if previous is not None:
                         self.stats['ended_without_card'] += int(not card_delivered)
                     previous, attempts, handled = uid, 0, False
+                    presentation_mount = usb_mount_id() if self.identify_only else None
                     invalid_count = 0
                     card_delivered = False
                     self.stats['presentations'] += 1
                     self.stats['pending_without_card'] = 1
+                if self.identify_only and not handled and (presentation_mount is None
+                                           or usb_mount_id() != presentation_mount):
+                    handled = True
                 if not handled:
+                    mount_id = presentation_mount
+                    if self.identify_only:
+                        self._use_cache_for_mount(mount_id)
                     attempts += 1
                     try:
-                        cached_code = self.cache.entries.get(uid)
-                        # A removed mapping must never trigger an old playlist.
-                        from_cache = cached_code in self.cards
+                        cached_code = self.cache.entries.get(uid) if self.cache else None
+                        from_cache = (cached_code is not None if self.identify_only
+                                      else cached_code in self.cards)
                         if not UID.fullmatch(uid):
                             raise ValueError('Verwacht UID met zeven bytes')
                         if from_cache:
@@ -240,14 +265,16 @@ class NFCService:
                             message = reader.read_ndef(uid)
                             code, size = decode_text(message), len(message)
                         handled = True
-                        card = self.cards.get(code)
+                        if self.identify_only and usb_mount_id() != mount_id:
+                            continue
+                        card = self.cards.get(code) if self.cards is not None else None
                         invalid_count = 0
-                        card_delivered = bool(card)
+                        card_delivered = self.identify_only or bool(card)
                         self.stats['pending_without_card'] = int(not card_delivered)
-                        if card:
+                        if card_delivered:
                             if from_cache:
                                 self.stats['cache_hits'] += 1
-                            else:
+                            elif self.cache is not None:
                                 try:
                                     self.cache.learn(uid, code)
                                     self.stats['learned'] += 1
@@ -262,10 +289,15 @@ class NFCService:
                             self.stats['first_try' if attempts == 1 else 'recovered'] += 1
                         else:
                             self.stats['unknown'] += 1
-                        self.emit({'event': 'CARD' if card else 'UNKNOWN',
-                                   'uid': uid, 'code': code, 'card': card,
-                                   'attempt': attempts, 'bytes_read': size,
-                                   'source': 'cache' if from_cache else 'tag'})
+                        event = {'event': 'CARD' if card_delivered else 'UNKNOWN',
+                                 'uid': uid, 'code': code,
+                                 'attempt': attempts, 'bytes_read': size,
+                                 'source': 'cache' if from_cache else 'tag'}
+                        if self.identify_only:
+                            event['mount_id'] = mount_id
+                        else:
+                            event['card'] = card
+                        self.emit(event)
                     except (NFCError, OSError) as error:
                         self.stats['read_failures'] += 1
                         invalid_count = 0
@@ -287,6 +319,8 @@ class NFCService:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--identify-only', action='store_true',
+                        help='Geef kaartcodes door zonder vaste kaartkoppelingen')
     parser.add_argument('--cards', default=str(DEFAULT_CARDS))
     parser.add_argument('--cache', default=None, help='Cachebestand; standaard naast --cards op USB')
     parser.add_argument('--forget-uid', help='Verwijder één UID uit de cache en stop; geen NFC-verkeer')
@@ -300,9 +334,10 @@ def main():
             print(json.dumps({'event': 'CACHE_FORGOTTEN', 'uid': args.forget_uid.upper(),
                               'removed': removed}), flush=True)
         return
-    if Path(args.cards).expanduser() == DEFAULT_CARDS:
+    if not args.identify_only and Path(args.cards).expanduser() == DEFAULT_CARDS:
         seed_default_cards()
-    service = NFCService(args.cards, lambda event: print(json.dumps(event, ensure_ascii=False), flush=True), cache_path=args.cache)
+    service = NFCService(args.cards, lambda event: print(json.dumps(event, ensure_ascii=False), flush=True), cache_path=args.cache,
+                         identify_only=args.identify_only)
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: service.stop())
     service.run()

@@ -1,7 +1,7 @@
 """Own the standalone NFC reader process; forward only CARD events to Oradio.
 
 Bounded reader-process restart after a fault; no bus reset, Pi reboot or
-power cycling. Oradio keeps running. Standalone nfc_service.py is unchanged.
+power cycling. Oradio keeps running. The reader reports card identity for the current USB mount.
 """
 import json
 from datetime import datetime
@@ -17,7 +17,7 @@ class NFCBridge:
         self.log = log
         self.ready = ready
         self.command = command or [sys.executable, '-u',
-                                  str(Path(__file__).with_name('nfc_service.py'))]
+                                  str(Path(__file__).with_name('nfc_service.py')), '--identify-only']
         self.log_path = Path(log_path) if log_path else Path.home() / '.local/state/oradio/nfc_bridge.log'
         # Lifetime budget: READY alone never resets it, preventing an endless
         # crash/reopen cycle. A deliberate Oradio restart starts a new budget.

@@ -2,18 +2,20 @@
 Run: python3 -m unittest discover -s module_test -p test_music_cards.py -v
 """
 import ast
+import json
+import tempfile
 import sys
 import threading
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'Main'))
 from music_card_control import handle_card_event
 from state_machine_race_test import _load, _Recorder
 
-EVENT = {'event': 'CARD', 'code': 'oradio:v1:card:theme:jaren_zestig',
+EVENT = {'event': 'CARD', 'mount_id': 5, 'code': 'oradio:v1:card:theme:jaren_zestig',
          'card': {'playlist': 'Pop60s', 'name_nl': 'Jaren 60'}}
 
 class CardTests(unittest.TestCase):
@@ -23,6 +25,23 @@ class CardTests(unittest.TestCase):
         self.machine = machine()
         self.play = Mock(return_value=True)
         self.ns['mpd_control'].play_playlist = self.play
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.cards_path = Path(directory.name) / 'music_cards.json'
+        self.log = Mock()
+        mount = patch('music_card_control.usb_mount_id', return_value=5)
+        self.mount_id = mount.start()
+        self.addCleanup(mount.stop)
+        self.write_cards({
+            EVENT['code']: EVENT['card'],
+            'oradio:v1:card:theme:jaren_zeventig': {'playlist': 'Pop70s'},
+        })
+
+    def write_cards(self, cards):
+        self.cards_path.write_text(json.dumps({'schema_version': 1, 'cards': cards}))
+
+    def handle(self, event, play):
+        return handle_card_event(event, play, self.log, cards_path=self.cards_path)
 
     def test_card_from_preset_stop_and_play(self):
         for state in ('StatePreset1', 'StatePreset2', 'StatePreset3',
@@ -30,7 +49,7 @@ class CardTests(unittest.TestCase):
             with self.subTest(state=state):
                 self.machine.state = state
                 self.recorder.clear()
-                self.assertTrue(handle_card_event(EVENT, self.machine.play_music_card))
+                self.assertTrue(self.handle(EVENT, self.machine.play_music_card))
                 self.assertEqual(self.machine.state, 'StatePlay')
                 self.play.assert_called_with('Pop60s')
                 self.assertEqual(self.machine.prev_state, state)
@@ -43,46 +62,68 @@ class CardTests(unittest.TestCase):
 
     def test_two_cards_each_confirm_new_start_in_play(self):
         self.machine.state = 'StatePlay'
-        second = {'event': 'CARD', 'code': 'oradio:v1:card:theme:jaren_zeventig',
+        second = {'event': 'CARD', 'mount_id': 5, 'code': 'oradio:v1:card:theme:jaren_zeventig',
                   'card': {'playlist': 'Pop70s'}}
         for event in (EVENT, second):
-            self.assertTrue(handle_card_event(event, self.machine.play_music_card))
+            self.assertTrue(self.handle(event, self.machine.play_music_card))
         self.assertEqual([call.args for call in self.play.call_args_list],
                          [('Pop60s',), ('Pop70s',)])
         sounds = [c for c in self.recorder.calls if c[0] == 'sound']
         self.assertEqual(sounds, [('sound', self.ns['SOUND_PLAY'])] * 2)
         self.assertEqual(self.machine.state, 'StatePlay')
-        handle_card_event({'event': 'REMOVED'}, self.machine.play_music_card)
+        self.handle({'event': 'REMOVED'}, self.machine.play_music_card)
         self.assertEqual([c for c in self.recorder.calls if c[0] == 'sound'], sounds)
 
     def test_missing_playlist_preserves_state_and_leds(self):
         self.machine.state = 'StatePreset2'
         self.play.return_value = False
-        self.assertFalse(handle_card_event(EVENT, self.machine.play_music_card))
+        self.assertFalse(self.handle(EVENT, self.machine.play_music_card))
         self.assertEqual(self.machine.state, 'StatePreset2')
         self.assertEqual(self.recorder.calls, [])
 
     def test_error_and_missing_usb_block_play(self):
         self.machine.state = 'StateError'
-        self.assertFalse(handle_card_event(EVENT, self.machine.play_music_card))
+        self.assertFalse(self.handle(EVENT, self.machine.play_music_card))
         self.machine.state = 'StateIdle'
         self.ns['usb_present'].clear()
-        self.assertFalse(handle_card_event(EVENT, self.machine.play_music_card))
+        self.assertFalse(self.handle(EVENT, self.machine.play_music_card))
         self.play.assert_not_called()
 
     def test_removal_unknown_invalid_do_nothing(self):
         for event in ({'event':'REMOVED'}, {'event':'UNKNOWN'}, {}, None,
-                      {**EVENT, 'card': {'playlist': ''}}):
-            self.assertFalse(handle_card_event(event, self.play))
+                      {**EVENT, 'code': 'onbekend'}):
+            self.assertFalse(self.handle(event, self.play))
         self.play.assert_not_called()
 
     def test_old_worker_cannot_override_card(self):
         old_generation = self.machine._generation
         self.machine.state = 'StatePreset1'
-        self.assertTrue(handle_card_event(EVENT, self.machine.play_music_card))
+        self.assertTrue(self.handle(EVENT, self.machine.play_music_card))
         self.machine.run_state_method('StatePreset1', old_generation)
         self.assertEqual(self.machine.state, 'StatePlay')
         self.assertFalse(any(c[0] == 'play' for c in self.recorder.calls))
+
+    def test_next_presentation_reads_new_config(self):
+        self.assertTrue(self.handle(EVENT, self.machine.play_music_card))
+        self.write_cards({EVENT['code']: {'playlist': 'Gewijzigde lijst'}})
+        self.assertTrue(self.handle(EVENT, self.machine.play_music_card))
+        self.assertEqual([call.args for call in self.play.call_args_list],
+                         [('Pop60s',), ('Gewijzigde lijst',)])
+
+    def test_missing_or_invalid_config_does_not_play(self):
+        self.cards_path.unlink()
+        self.assertFalse(self.handle(EVENT, self.play))
+        self.cards_path.write_text('{')
+        self.assertFalse(self.handle(EVENT, self.play))
+        self.log.warning.assert_called_once()
+        self.play.assert_not_called()
+
+    def test_swapped_mount_rejects_queued_event(self):
+        self.mount_id.return_value = 6
+        self.assertFalse(self.handle(EVENT, self.play))
+        self.mount_id.side_effect = [5, 6]
+        self.assertFalse(self.handle(EVENT, self.play))
+        self.play.assert_not_called()
 
 class PlaylistTests(unittest.TestCase):
     def setUp(self):

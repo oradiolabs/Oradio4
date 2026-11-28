@@ -46,6 +46,7 @@ from incident_service import IncidentHandler
 from log_monitor import LogHealthMonitor
 from rpi_monitor import RPiThrottlingMonitor
 from power_service import get_power_status
+from music_card_config import usb_mount_id
 from music_card_control import handle_card_event
 from nfc_bridge import NFCBridge
 
@@ -399,10 +400,22 @@ def _mpd_library_ready() -> bool:
     """True once MPD answers and the music directory is actually mounted."""
     return mpd_is_ready() and ismount(USB_MOUNT_POINT)
 
+_nfc_library_mount = None
+
+
+def _initialise_library_for_mount():
+    """Record which stick the completed initialization belongs to."""
+    global _nfc_library_mount
+    mount_id = usb_mount_id()
+    mpd_control.initialise_library()
+    if mount_id is not None and usb_mount_id() == mount_id:
+        _nfc_library_mount = mount_id
+
+
 mpd_library = DeferredStarter(
     "MPD library scan",
     _mpd_library_ready,
-    mpd_control.initialise_library,
+    _initialise_library_for_mount,
     inline=False,
 )
 mpd_library.start()
@@ -1434,7 +1447,7 @@ def on_usb_present():
     # anything that stops them makes the Oradio unresponsive until power is pulled.
     # initialise_library() serialises itself, so overlapping inserts are safe.
     threading.Thread(
-        target=mpd_control.initialise_library,
+        target=_initialise_library_for_mount,
         daemon=True, name="usb-library-init",
     ).start()
     # Transition to Idle after USB is inserted
@@ -1816,7 +1829,10 @@ def handle_message(message: CommandMessage) -> None:
         message: The CommandMessage to be processed.
     """
     if message.source == "NFC" and message.message == "CARD":
-        handle_card_event(message.data, state_machine.play_music_card)
+        if (usb_present.is_set() and _nfc_library_mount is not None
+                and message.data.get("mount_id") == _nfc_library_mount
+                and mpd_control.wait_for_library(0)):
+            handle_card_event(message.data, state_machine.play_music_card, oradio_log)
         return
 
     command_source = message.source
