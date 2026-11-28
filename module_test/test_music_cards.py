@@ -125,6 +125,24 @@ class CardTests(unittest.TestCase):
         self.assertFalse(self.handle(EVENT, self.play))
         self.play.assert_not_called()
 
+    def test_typed_selection_reaches_mpd_with_mount_guard(self):
+        sources = [{'type': 'directory', 'ref': 'Pop60s'},
+                   {'type': 'playlist', 'ref': 'Pop60s'}]
+        self.cards_path.write_text(json.dumps({'schema_version': 2, 'cards': {
+            EVENT['code']: {'sources': sources},
+        }}))
+        mpd = self.ns['mpd_control']
+        mpd.play_card_sources = Mock(return_value=True)
+        with patch.dict(self.ns, {'usb_mount_id': self.mount_id}):
+            self.assertTrue(self.handle(EVENT, self.machine.play_music_card))
+            selection, still_current = mpd.play_card_sources.call_args.args
+            self.assertEqual(selection, sources)
+            self.assertTrue(still_current())
+            self.mount_id.return_value = 6
+            self.assertFalse(still_current())
+        self.play.assert_not_called()
+
+
 class PlaylistTests(unittest.TestCase):
     def setUp(self):
         tree = ast.parse((ROOT/'Main/mpd_control.py').read_text())
@@ -189,6 +207,84 @@ class PlaylistTests(unittest.TestCase):
                 if case=='unready': self.target._library_ready.clear()
                 self.assertFalse(self.method(self.target,'Pop60s'))
                 self.assertNotIn('clear',[c.args[0] for c in self.target._execute.call_args_list])
+
+class TypedSourcesTests(unittest.TestCase):
+    def setUp(self):
+        tree = ast.parse((ROOT / 'Main/mpd_control.py').read_text())
+        cls = next(node for node in tree.body
+                   if isinstance(node, ast.ClassDef) and node.name == 'MPDControl')
+        method = next(node for node in cls.body
+                      if isinstance(node, ast.FunctionDef) and node.name == 'play_card_sources')
+        method.decorator_list = []
+        self.shuffle = Mock(side_effect=list.reverse)
+        self.is_file = Mock(side_effect=lambda uri: not uri.endswith('removed.mp3'))
+        namespace = {'path': Mock(join=lambda root, uri: uri, isfile=self.is_file),
+                     'USB_MUSIC': '/media/oradio/Muziek', 'shuffle': self.shuffle,
+                     'oradio_log': Mock()}
+        exec(compile(ast.Module(body=[method], type_ignores=[]), 'mpd_control.py', 'exec'), namespace)
+        self.method = namespace['play_card_sources']
+        self.target = Mock()
+        self.target.wait_for_library.return_value = True
+        self.target._playback_intent = 0
+        self.directory = {'type': 'directory', 'ref': 'Pop'}
+        self.playlist = {'type': 'playlist', 'ref': 'Pop'}
+        self.responses = {
+            'listall': [{'file': uri} for uri in ('x.mp3', 'Pop/a.mp3', 'removed.mp3')],
+            'listplaylistinfo': [{'file': uri} for uri in
+                                 ('x.mp3', 'https://example.org/radio', 'Pop/a.mp3',
+                                  'removed.mp3', 'x.mp3')],
+            'find': [{'file': 'Pop/a.mp3'}, {'file': 'Pop/Sub/b.mp3'}],
+        }
+        self.commands = []
+        self.fail_batch = False
+        self.target._execute.side_effect = self.execute
+
+    def execute(self, command, *args):
+        if command == '_command_list':
+            self.commands.extend(args[0])
+            if not self.fail_batch:
+                return [None] * (len(args[0]) - 1) + [{'state': 'play'}]
+        return self.responses.get(command)
+
+    def tracks(self):
+        return [value[1] for value in self.commands if value[0] == 'add']
+
+    def test_one_list_keeps_saved_order_and_repeats(self):
+        self.assertTrue(self.method(self.target, [self.playlist], lambda: True))
+        self.assertEqual(self.tracks(), ['x.mp3', 'Pop/a.mp3', 'x.mp3'])
+        self.shuffle.assert_not_called()
+        self.assertEqual(self.commands[0], ('clear',))
+        self.assertEqual(self.commands[-4:],
+                         [('random', 0), ('repeat', 1), ('play', 0), ('status',)])
+
+    def test_one_directory_uses_recursion_and_shuffle(self):
+        self.assertTrue(self.method(self.target, [self.directory], lambda: True))
+        self.target._execute.assert_any_call('find', 'base', 'Pop')
+        self.assertEqual(self.tracks(), ['Pop/Sub/b.mp3', 'Pop/a.mp3'])
+
+    def test_same_named_sources_are_combined_and_deduplicated(self):
+        self.assertTrue(self.method(self.target, [self.directory, self.playlist], lambda: True))
+        self.target._execute.assert_any_call('listplaylistinfo', 'Pop')
+        self.assertEqual(self.tracks(), ['x.mp3', 'Pop/Sub/b.mp3', 'Pop/a.mp3'])
+        self.shuffle.assert_called_once()
+
+    def test_missing_source_falls_back_but_still_shuffles(self):
+        self.responses['find'] = []
+        self.assertTrue(self.method(self.target, [self.directory, self.playlist], lambda: True))
+        self.assertEqual(self.tracks(), ['Pop/a.mp3', 'x.mp3'])
+        self.shuffle.assert_called_once()
+
+    def test_empty_or_switched_stick_preserves_queue(self):
+        self.assertFalse(self.method(self.target, [self.directory], lambda: False))
+        self.responses['find'] = []
+        self.assertFalse(self.method(self.target, [self.directory], lambda: True))
+        self.assertEqual(self.commands, [])
+        self.assertEqual(self.target._playback_intent, 0)
+
+    def test_failed_batch_does_not_confirm_playback(self):
+        self.fail_batch = True
+        self.assertFalse(self.method(self.target, [self.directory], lambda: True))
+
 
 if __name__=='__main__':
     unittest.main()

@@ -753,7 +753,7 @@ class StateMachine:
         with self._lock:
             return generation == self._generation
 
-    def play_music_card(self, playlist: str) -> bool:
+    def play_music_card(self, selection: str | list[dict], *, mount_id=None) -> bool:
         """Explicit playlist selection, including when already in StatePlay.
 
         The command consumer calls this; never call from a state worker.
@@ -764,8 +764,14 @@ class StateMachine:
             with self._lock:
                 if self.state == "StateError" or not usb_present.is_set():
                     return False
-                if not mpd_control.play_playlist(playlist):
-                    oradio_log.warning("Music card playlist unavailable: %s", playlist)
+                if isinstance(selection, str):
+                    started = mpd_control.play_playlist(selection)
+                else:
+                    started = mpd_control.play_card_sources(
+                        selection, lambda: mount_id is not None and usb_mount_id() == mount_id,
+                    )
+                if not started:
+                    oradio_log.warning("Music card selection unavailable: %s", selection)
                     return False
                 self._cancel_all_delayed()
                 self._generation += 1
@@ -783,7 +789,7 @@ class StateMachine:
                 # events while the same card remains present.
                 play_sound(SOUND_PLAY)
                 oradio_log.info("Music card state: %s -> StatePlay", self.prev_state)
-                oradio_log.info("Music card started playlist: %s", playlist)
+                oradio_log.info("Music card started selection: %s", selection)
                 return True
 
     def play_web_preset_change(self, preset: str) -> None:

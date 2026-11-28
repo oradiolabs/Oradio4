@@ -33,6 +33,7 @@ from threading import Event, RLock
 from time import monotonic, sleep
 from functools import wraps
 from os import path
+from random import shuffle
 from unicodedata import normalize, category
 
 ##### Oradio modules ######################################
@@ -614,6 +615,54 @@ class MPDControl(MPDService):
         self._execute("play", 0)
         status = self._execute("status") or {}
         return status.get("state") == "play"
+
+    @_sequence
+    def play_card_sources(self, sources: list[dict], still_current) -> bool:
+        """Resolve typed sources before replacing the queue."""
+        if not sources or not self.wait_for_library(0):
+            return False
+
+        # The database gives canonical MPD paths. Restrict stored playlists
+        # to indexed tracks so URL entries and stale references cannot play.
+        indexed = None
+        if any(source["type"] == "playlist" for source in sources):
+            entries = self._execute("listall")
+            if entries is None:
+                return False
+            indexed = {entry["file"] for entry in entries if "file" in entry}
+
+        files = []
+        for source in sources:
+            kind, ref = source["type"], source["ref"]
+            if kind == "playlist":
+                entries = self._execute("listplaylistinfo", ref)
+            else:
+                entries = self._execute("find", "base", ref)
+            tracks = [
+                uri for entry in entries or []
+                if (uri := entry.get("file"))
+                and (kind == "directory" or uri in indexed)
+                and not any(ord(char) < 32 or ord(char) == 127 for char in uri)
+                and path.isfile(path.join(USB_MUSIC, uri))
+            ]
+            if not tracks:
+                oradio_log.info("Music card source unavailable or empty: %s %s", kind, ref)
+            files.extend(tracks)
+
+        if len(sources) > 1:
+            files = list(dict.fromkeys(files))
+        if len(sources) > 1 or sources[0]["type"] == "directory":
+            shuffle(files)
+        if not files or not still_current():
+            return False
+
+        self._playback_intent += 1
+        commands = [("clear",)]
+        commands.extend(("add", uri) for uri in files)
+        commands.extend((("random", 0), ("repeat", 1), ("play", 0), ("status",)))
+        results = self._execute("_command_list", commands)
+        return (results is not None and len(results) == len(commands)
+                and results[-1].get("state") == "play")
 
     @_sequence
     def play(self, preset: str | None = None) -> bool | None:  # pylint: disable=too-many-return-statements,too-many-branches,too-many-statements

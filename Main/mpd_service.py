@@ -330,6 +330,19 @@ class MPDService:
 
     # The extra exits are the circuit breaker's: fail fast on entry, and give up
     # as soon as a reconnect has opened it. Both replace time spent waiting.
+    def _send_command_list(self, commands):
+        """Send an internally built list under the MPD connection lock."""
+        try:
+            self._client.command_list_ok_begin()
+            for name, *args in commands:
+                getattr(self._client, name)(*args)
+            return self._client.command_list_end()
+        except Exception:
+            # After a truncated list or an ACK, reconnect for the next
+            # command. The current list may already have changed the queue.
+            self._drop_connection()
+            raise
+
     def _execute(self, command: str, *args, allow_reconnect: bool = True, **kwargs) -> Any | None:  # pylint: disable=too-many-return-statements,too-many-branches
         """
         Execute an MPD command safely with retry logic and lock protection.
@@ -367,7 +380,8 @@ class MPDService:
             oradio_log.debug("MPD unavailable; skipping command '%s'", command)
             return None
 
-        function = getattr(self._client, command, None)
+        is_command_list = command == "_command_list"
+        function = self._send_command_list if is_command_list else getattr(self._client, command, None)
         if not callable(function):
             oradio_log.error("Invalid MPD command: '%s'", command)
             return None
@@ -444,6 +458,9 @@ class MPDService:
                     "MPD connection error '%s' for command '%s'. Retry %d/%d...",
                     ex_err, command, attempt, MPD_RETRIES,
                 )
+                if is_command_list:
+                    Incidents.publish(IncidentMessage(MPD_SOURCE, MPD_EXECUTE_FAILED))
+                    return None
                 if allow_reconnect:
                     self._connect_client()
 
