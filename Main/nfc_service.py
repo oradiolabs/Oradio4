@@ -11,9 +11,8 @@ import threading
 import time
 import fcntl
 
+from music_card_config import CARD_CODE as CODE, parse_music_cards
 from pn7160_reader import NFCError, PN7160Reader
-
-CODE = re.compile(r'oradio:v1:card:(moment|theme|mood|artist|function):[a-z0-9]+(?:_[a-z0-9]+)*\Z')
 
 INVALID_AFTER = 3
 POLL_INTERVAL = 0.2
@@ -153,15 +152,10 @@ class NFCService:
     """Blocking reader loop. Callback receives dictionaries with event details."""
     def __init__(self, cards_path, emit, cache_path=None):
         with open(cards_path, encoding='utf-8') as source:
-            config = json.load(source)
-        if config.get('schema_version') != 1 or not isinstance(config.get('cards'), dict):
-            raise ValueError('Ongeldige music_cards.json')
+            config = parse_music_cards(json.load(source))
+        if config['schema_version'] != 1:
+            raise ValueError('De NFC-demo vereist nog schema 1 voor afspelen')
         self.cards = config['cards']
-        for code, card in self.cards.items():
-            if not CODE.fullmatch(code) or not isinstance(card, dict):
-                raise ValueError('Ongeldige kaart in configuratie')
-            if not isinstance(card.get('playlist'), str) or not card['playlist'].strip():
-                raise ValueError(f'Playlist ontbreekt voor {code}')
         self.cache = UIDCache(cache_location(cards_path, cache_path))
         self.emit = emit
         self.stop_event = threading.Event()
