@@ -1461,8 +1461,8 @@ function musicCardSourceKey(source)
 }
 
 const musicCardSourceTypes = {
-	directory: {name: "Muziekmap", symbol: "📁", icon: "fa-folder"},
-	playlist: {name: "Afspeellijst", symbol: "▤", icon: "fa-rectangle-list"},
+	directory: {name: "Muziekmap", icon: "fa-folder"},
+	playlist: {name: "Afspeellijst", icon: "fa-rectangle-list"},
 };
 
 function renderMusicCardSources()
@@ -1496,8 +1496,13 @@ function renderMusicCardSources()
 		{
 			const status = key === current ? statuses[option.status] : "";
 			const optionType = musicCardSourceTypes[option.type];
+			const sameName = choices.has(musicCardSourceKey({
+				type: option.type === "directory" ? "playlist" : "directory",
+				ref: option.ref,
+			}));
 			const label = option.ref + (status ? ` · ${status}` : "");
-			const item = new Option(`${optionType.symbol} ${label}`, key);
+			const suffix = sameName ? ` (${optionType.name})` : "";
+			const item = new Option(label + suffix, key);
 			item.setAttribute("aria-label", `${optionType.name}: ${label}`);
 			item.disabled = key !== current && musicCardDraft.some(
 				other => other && musicCardSourceKey(other) === key);
@@ -1541,8 +1546,7 @@ function renderMusicCardSources()
 		icon.hidden = !type;
 		icon.setAttribute("aria-hidden", "true");
 
-		// The native menu uses text symbols. The closed picker uses the
-		// existing Oradio icon beside a plain source name.
+		// Show the source icon beside the name in the closed picker.
 		const label = document.createElement("span");
 		label.className = "music-card-source-name";
 		label.setAttribute("aria-hidden", "true");
