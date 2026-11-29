@@ -455,3 +455,47 @@ td {
 .col2 {
 	width: 100%;			/* Use rest of space */
 }
+
+/* Music card settings */
+nav button[data-page="music-cards"] span {
+	font-size: 24px;
+}
+
+#music-card-form {
+	min-width: 0;
+	border: 0;
+	padding: 0;
+	margin: 0 0 1rem;
+}
+
+#music-card-form select {
+	width: 100%;
+	min-width: 0;
+	font: inherit;
+	min-height: 2.75rem;
+}
+
+.music-card-source {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 0.5rem;
+	margin-block: 0.5rem;
+	align-items: center;
+}
+
+#music-cards button {
+	min-height: 2.75rem;
+	margin-block: 0.25rem;
+}
+
+@media (max-width: 475px) {
+	nav {
+		gap: 3px;
+	}
+
+	nav button {
+		min-width: 0;
+		flex: 1 1 0;
+		font-size: clamp(12px, 3.3vw, 16px);
+	}
+}

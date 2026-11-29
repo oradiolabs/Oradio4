@@ -616,14 +616,72 @@ class MPDControl(MPDService):
         status = self._execute("status") or {}
         return status.get("state") == "play"
 
+    def _card_source_tracks(self, source, indexed):
+        """Resolve local MPD paths for a typed source, in source order."""
+        kind, ref = source["type"], source["ref"]
+        if kind == "playlist":
+            entries = self._execute("listplaylistinfo", ref)
+        else:
+            entries = self._execute("find", "base", ref)
+        if entries is None:
+            return None
+        return [
+            uri for entry in entries
+            if (uri := entry.get("file"))
+            and (kind == "directory" or uri in indexed)
+            and not any(ord(char) < 32 or ord(char) == 127 for char in uri)
+            and path.isfile(path.join(USB_MUSIC, uri))
+        ]
+
+    @_sequence
+    def music_card_sources(self, card):
+        """List available sources and resolve status for the selected card."""
+        if not self.wait_for_library(0) or self._execute("status") is None:
+            return {"ready": False, "options": [], "sources": []}
+
+        entries = self._execute("listall")
+        stored = self._execute("listplaylists")
+        if entries is None or stored is None:
+            return {"ready": False, "options": [], "sources": []}
+        indexed = {entry["file"] for entry in entries if "file" in entry}
+        directories = {entry["directory"] for entry in entries if "directory" in entry}
+        playlists = {entry["playlist"] for entry in stored if "playlist" in entry}
+        local_playlists = {
+            item["playlist"] for item in self.get_playlists() if not item["webradio"]
+        }
+        options = [
+            {"type": kind, "ref": ref}
+            for kind, refs in (("directory", directories), ("playlist", local_playlists))
+            for ref in sorted(refs, key=lambda value: (value.casefold(), value))
+        ]
+
+        sources = card.get("sources", [])
+        if "playlist" in card:
+            ref = card["playlist"]
+            sources = [{"type": "playlist" if ref in playlists else "directory", "ref": ref}]
+
+        statuses = []
+        for source in sources:
+            kind, ref = source["type"], source["ref"]
+            if kind == "directory":
+                exists = (not path.isabs(ref) and ".." not in ref.split("/")
+                          and path.isdir(path.join(USB_MUSIC, ref)))
+            else:
+                exists = ref in playlists
+            if exists:
+                tracks = self._card_source_tracks(source, indexed)
+                status = "unknown" if tracks is None else ("available" if tracks else "empty")
+            else:
+                status = "missing"
+            statuses.append({**source, "status": status})
+        return {"ready": True, "options": options, "sources": statuses}
+
     @_sequence
     def play_card_sources(self, sources: list[dict], still_current) -> bool:
         """Resolve typed sources before replacing the queue."""
         if not sources or not self.wait_for_library(0):
             return False
 
-        # The database gives canonical MPD paths. Restrict stored playlists
-        # to indexed tracks so URL entries and stale references cannot play.
         indexed = None
         if any(source["type"] == "playlist" for source in sources):
             entries = self._execute("listall")
@@ -633,21 +691,12 @@ class MPDControl(MPDService):
 
         files = []
         for source in sources:
-            kind, ref = source["type"], source["ref"]
-            if kind == "playlist":
-                entries = self._execute("listplaylistinfo", ref)
+            tracks = self._card_source_tracks(source, indexed)
+            if tracks:
+                files.extend(tracks)
             else:
-                entries = self._execute("find", "base", ref)
-            tracks = [
-                uri for entry in entries or []
-                if (uri := entry.get("file"))
-                and (kind == "directory" or uri in indexed)
-                and not any(ord(char) < 32 or ord(char) == 127 for char in uri)
-                and path.isfile(path.join(USB_MUSIC, uri))
-            ]
-            if not tracks:
-                oradio_log.info("Music card source unavailable or empty: %s %s", kind, ref)
-            files.extend(tracks)
+                oradio_log.info("Music card source unavailable or empty: %s %s",
+                                source["type"], source["ref"])
 
         if len(sources) > 1:
             files = list(dict.fromkeys(files))

@@ -75,6 +75,13 @@ Design choices:
 				</span>
 				<div>Lijsten</div>
 			</button>
+			<button data-page="music-cards" aria-label="Muziekkaarten">
+				<span aria-hidden="true">
+					<i class="fa-regular fa-id-card"></i>
+					<br>
+				</span>
+				<div>Kaarten</div>
+			</button>
 			<button data-page="status">
 				<!-- Span is hidden if content needs scrolling -->
 				<span>
@@ -281,6 +288,20 @@ Design choices:
 					</div>
 				</div>
 
+			</section>
+
+			<section id="music-cards" class="page">
+				<h1>Muziekkaarten</h1>
+				<p id="music-card-message" role="status" aria-live="polite"></p>
+				<fieldset id="music-card-form" disabled>
+					<label for="music-card-select">Muziekkaart</label>
+					<select id="music-card-select"></select>
+					<p id="music-card-summary"></p>
+					<div id="music-card-sources"></div>
+					<button type="button" id="music-card-add">Bron toevoegen</button>
+					<button type="button" id="music-card-save">Opslaan</button>
+				</fieldset>
+				<button type="button" id="music-card-reload">Kaarten opnieuw laden</button>
 			</section>
 
 			<!-- Status page -->

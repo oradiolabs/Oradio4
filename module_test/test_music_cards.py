@@ -218,12 +218,20 @@ class TypedSourcesTests(unittest.TestCase):
         method.decorator_list = []
         self.shuffle = Mock(side_effect=list.reverse)
         self.is_file = Mock(side_effect=lambda uri: not uri.endswith('removed.mp3'))
-        namespace = {'path': Mock(join=lambda root, uri: uri, isfile=self.is_file),
+        namespace = {'path': Mock(join=lambda root, uri: uri, isfile=self.is_file, isabs=lambda _: False),
                      'USB_MUSIC': '/media/oradio/Muziek', 'shuffle': self.shuffle,
                      'oradio_log': Mock()}
-        exec(compile(ast.Module(body=[method], type_ignores=[]), 'mpd_control.py', 'exec'), namespace)
+        helpers = [node for node in cls.body if isinstance(node, ast.FunctionDef)
+                   and node.name in ('_card_source_tracks', 'music_card_sources')]
+        for helper in helpers:
+            helper.decorator_list = []
+        exec(compile(ast.Module(body=[*helpers, method], type_ignores=[]),
+                     'mpd_control.py', 'exec'), namespace)
         self.method = namespace['play_card_sources']
+        self.view = namespace['music_card_sources']
         self.target = Mock()
+        self.target._card_source_tracks.side_effect = (
+            lambda source, indexed: namespace['_card_source_tracks'](self.target, source, indexed))
         self.target.wait_for_library.return_value = True
         self.target._playback_intent = 0
         self.directory = {'type': 'directory', 'ref': 'Pop'}
@@ -248,6 +256,27 @@ class TypedSourcesTests(unittest.TestCase):
 
     def tracks(self):
         return [value[1] for value in self.commands if value[0] == 'add']
+
+    def test_settings_options_and_status_keep_same_named_types_separate(self):
+        self.responses['listall'].append({'directory': 'Pop'})
+        self.responses['status'] = {'state': 'stop'}
+        self.responses['listplaylists'] = [{'playlist': 'Pop'}, {'playlist': 'WebRadio'}]
+        self.target.get_playlists.return_value = [
+            {'playlist': 'Pop', 'webradio': False},
+            {'playlist': 'WebRadio', 'webradio': True},
+        ]
+        self.assertEqual(self.view(self.target, {'sources': [self.directory, self.playlist]}), {
+            'ready': True,
+            'options': [self.directory, self.playlist],
+            'sources': [{**self.directory, 'status': 'available'},
+                        {**self.playlist, 'status': 'available'}],
+        })
+        self.responses['listplaylistinfo'] = []
+        self.assertEqual(self.view(self.target, {'playlist': 'Pop'})['sources'],
+                         [{**self.playlist, 'status': 'empty'}])
+        self.responses['listplaylists'] = []
+        self.assertEqual(self.view(self.target, {'sources': [self.playlist]})['sources'],
+                         [{**self.playlist, 'status': 'missing'}])
 
     def test_one_list_keeps_saved_order_and_repeats(self):
         self.assertTrue(self.method(self.target, [self.playlist], lambda: True))

@@ -364,6 +364,8 @@ document.querySelectorAll("nav button").forEach(button =>
 
 		// Show new active page
 		page.classList.add("active");
+		if (page.id === "music-cards")
+			loadMusicCards();
 
 		// Observe new active page
 		observeActivePage();
@@ -1310,4 +1312,206 @@ document.addEventListener("DOMContentLoaded", () =>
 			td.innerHTML = td.textContent.replace(/(\d)/g, zeroWidth + "$1");
 		}
 	});
+});
+
+/* ========== Music cards ========== */
+
+let musicCardSettings, musicCardView;
+let musicCardDraft = [];
+let musicCardBusy = false;
+let musicCardDirty = false;
+
+function musicCardElement(name)
+{
+	return document.getElementById("music-card-" + name);
+}
+
+function musicCardSourceKey(source)
+{
+	return JSON.stringify([source.type, source.ref]);
+}
+
+function musicCardSourceLabel(source)
+{
+	const type = source.type === "directory" ? "Muziekmap" : "Afspeellijst";
+	return `${type} — ${source.ref}`;
+}
+
+function renderMusicCardSources()
+{
+	const rows = musicCardElement("sources");
+	rows.replaceChildren();
+	const ready = musicCardView?.ready;
+	const statuses = {missing: "Ontbreekt", empty: "Leeg", unknown: "Status onbekend"};
+	const options = musicCardView?.options ?? [];
+
+	for (const [index, source] of musicCardDraft.entries())
+	{
+		const row = document.createElement("div");
+		row.className = "music-card-source";
+		const select = document.createElement("select");
+		select.setAttribute("aria-label", `Bron ${index + 1}`);
+		const current = source ? musicCardSourceKey(source) : "";
+		select.add(new Option("Kies een muziekbron", ""));
+		const choices = new Map(options.map(option => [musicCardSourceKey(option), option]));
+		if (source)
+			choices.set(current, source);
+		for (const [key, option] of choices)
+		{
+			const status = key === current ? statuses[option.status] : "";
+			const label = musicCardSourceLabel(option) + (status ? ` · ${status}` : "");
+			const item = new Option(label, key);
+			item.disabled = key !== current && musicCardDraft.some(
+				other => other && musicCardSourceKey(other) === key);
+			select.add(item);
+		}
+		select.value = current;
+		select.disabled = !ready;
+		select.addEventListener("change", () =>
+		{
+			const chosen = choices.get(select.value);
+			musicCardDraft[index] = chosen || null;
+			musicCardDirty = true;
+			renderMusicCardSources();
+			rows.children[index]?.querySelector("select").focus();
+		});
+
+		const remove = document.createElement("button");
+		remove.type = "button";
+		remove.textContent = "Verwijderen";
+		remove.disabled = !ready;
+		remove.setAttribute("aria-label", `Bron ${index + 1} verwijderen`);
+		remove.addEventListener("click", () =>
+		{
+			musicCardDraft.splice(index, 1);
+			musicCardDirty = true;
+			renderMusicCardSources();
+			const remaining = rows.children[Math.min(index, rows.children.length - 1)];
+			(remaining?.querySelector("button") || musicCardElement("add")).focus();
+		});
+		row.append(select, remove);
+		rows.append(row);
+	}
+
+	musicCardElement("summary").textContent = !musicCardView ? "" : !ready ?
+		"Bronnen kunnen tijdelijk niet worden gecontroleerd." :
+		musicCardView.legacy ? "Bestaande koppeling. Controleer het brontype voordat je opslaat." :
+		musicCardDraft.length === 0 ? "Nog in te stellen" : "";
+	musicCardElement("add").disabled = !ready || !options.length ||
+		musicCardDraft.length >= musicCardSettings.max_sources || musicCardDraft.includes(null);
+	musicCardElement("save").disabled = !ready || musicCardDraft.includes(null) ||
+		(!musicCardDirty && !musicCardView?.legacy);
+}
+
+async function runMusicCardRequest(action)
+{
+	if (musicCardBusy)
+		return;
+	musicCardBusy = true;
+	musicCardElement("form").disabled = true;
+	musicCardElement("reload").disabled = true;
+	musicCardElement("message").textContent = "";
+	try
+	{
+		await action();
+	}
+	catch (error)
+	{
+		musicCardElement("message").textContent = error.message;
+		if (!error.answered || error.status === 409 || error.status === 503)
+			musicCardView = null;
+	}
+	finally
+	{
+		musicCardBusy = false;
+		hideWaiting();
+		musicCardElement("form").disabled = !musicCardSettings;
+		musicCardElement("reload").disabled = false;
+		renderMusicCardSources();
+	}
+}
+
+function renderMusicCardList(selected)
+{
+	const select = musicCardElement("select");
+	select.replaceChildren(new Option("Kies een muziekkaart", ""));
+	for (const group of musicCardSettings.groups)
+	{
+		const element = document.createElement("optgroup");
+		element.label = group.label;
+		for (const card of group.cards)
+		{
+			const label = card.name + (card.configured ? "" : " · Nog in te stellen");
+			element.append(new Option(label, card.code));
+		}
+		select.append(element);
+	}
+	select.value = selected || "";
+}
+
+async function readMusicCardSources()
+{
+	const code = musicCardElement("select").value;
+	musicCardView = null;
+	musicCardDraft = [];
+	musicCardDirty = false;
+	if (!code)
+		return;
+	const {mount, revision} = musicCardSettings;
+	musicCardView = await postJSON("get_music_card_sources", {code, mount, revision});
+	musicCardDraft = [...musicCardView.sources];
+}
+
+function loadMusicCards()
+{
+	if (musicCardDirty && musicCardView &&
+		!window.confirm("Niet-opgeslagen wijzigingen weggooien?"))
+		return;
+	runMusicCardRequest(async () =>
+	{
+		const selected = musicCardElement("select").value;
+		musicCardSettings = null;
+		musicCardView = null;
+		musicCardDraft = [];
+		musicCardDirty = false;
+		musicCardSettings = await postJSON("get_music_cards");
+		renderMusicCardList(selected);
+		await readMusicCardSources();
+	});
+}
+
+document.addEventListener("DOMContentLoaded", () =>
+{
+	const select = musicCardElement("select");
+	select.addEventListener("focus", () => { select.dataset.previous = select.value; });
+	select.addEventListener("change", () =>
+	{
+		if (musicCardDirty && musicCardView &&
+			!window.confirm("Niet-opgeslagen wijzigingen weggooien?"))
+		{
+			select.value = select.dataset.previous;
+			return;
+		}
+		select.dataset.previous = select.value;
+		runMusicCardRequest(readMusicCardSources);
+	});
+	musicCardElement("reload").addEventListener("click", loadMusicCards);
+	musicCardElement("add").addEventListener("click", () =>
+	{
+		musicCardDraft.push(null);
+		musicCardDirty = true;
+		renderMusicCardSources();
+		musicCardElement("sources").lastElementChild.querySelector("select").focus();
+	});
+	musicCardElement("save").addEventListener("click", () => runMusicCardRequest(async () =>
+	{
+		const code = select.value;
+		const {mount, revision} = musicCardSettings;
+		const sources = musicCardDraft.map(({type, ref}) => ({type, ref}));
+		musicCardSettings = await postJSON("save_music_card", {code, mount, revision, sources});
+		musicCardDirty = false;
+		renderMusicCardList(code);
+		await readMusicCardSources();
+		musicCardElement("message").textContent = "Muziekkaart opgeslagen.";
+	}));
 });

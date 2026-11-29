@@ -26,6 +26,7 @@ Created on December 23, 2024
         https://fastapi.tiangolo.com/
 """
 import subprocess
+from ipaddress import ip_address, ip_network
 from os import path
 from time import monotonic
 from typing import Any
@@ -45,6 +46,7 @@ from utilities import get_serial, load_presets, store_presets, mask_secrets, Thr
 from wifi_service import get_wifi_networks, get_saved_network
 from wifi_listener import WIFI_INTERFACE
 from mpd_control import MPDControl
+import music_card_settings
 from messaging import (
     Commands,
     safe_put,
@@ -464,7 +466,7 @@ def _reject_line_breaks(value: Any) -> None:
             _reject_line_breaks(item)
 
 @api_app.post("/execute")
-def execute(request: ExecuteRequest):
+def execute(request: ExecuteRequest, http_request: Request):
     """
     Dispatch a command from the web interface to the appropriate handler.
 
@@ -483,7 +485,23 @@ def execute(request: ExecuteRequest):
     """
     oradio_log.info("Executing '%s' with args '%s'", request.cmd, mask_secrets(request.args))
 
+    if request.cmd == "save_music_card":
+        peer = http_request.client
+        try:
+            local_portal = peer and ip_address(peer.host) in ip_network(
+                f"{ACCESS_POINT_HOST}/24", strict=False,
+            )
+        except ValueError:
+            local_portal = False
+        if not local_portal:
+            return JSONResponse(status_code=403, content={
+                "message": "Verbind met het wifi-netwerk van Oradio om kaarten op te slaan.",
+            })
+
     commands = {
+        "get_music_cards": music_card_settings.get_music_cards,
+        "get_music_card_sources": lambda args: music_card_settings.get_music_card_sources(args, mpd_control),
+        "save_music_card": lambda args: music_card_settings.save_music_card(args, mpd_control),
         "play"       : play_song,
         "networks"   : get_networks,
         "shutdown"   : shutdown_webapp,
@@ -506,6 +524,17 @@ def execute(request: ExecuteRequest):
         with _handler_lock:
             result = commands[request.cmd](request.args)
         return result
+    except music_card_settings.CardSettingsConflict as error:
+        return JSONResponse(status_code=409, content={"message": str(error)})
+    except music_card_settings.CardSettingsUnavailable as error:
+        return JSONResponse(status_code=503, content={"message": str(error)})
+    except OSError as error:
+        if request.cmd not in {"get_music_cards", "get_music_card_sources", "save_music_card"}:
+            raise
+        oradio_log.warning("Music card settings failed: %s", error)
+        return JSONResponse(status_code=503, content={
+            "message": "USB-bestand niet toegankelijk. Laad de kaarten opnieuw.",
+        })
     except ValueError as ex_err:
         return JSONResponse(status_code=400, content={"message": str(ex_err)})
 
