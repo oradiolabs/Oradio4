@@ -605,8 +605,7 @@ nav button[data-page="music-cards"] span {
 
 #music-card-limit:empty,
 #music-card-message:empty,
-#music-card-summary:empty,
-#music-card-limit:not(:empty) + .music-card-saved {
+#music-card-summary:empty {
 	display: none;
 }
 
