@@ -524,20 +524,63 @@ nav button[data-page="music-cards"] span {
 }
 
 .music-card-source-picker {
-	position: relative;
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: center;
 	min-width: 0;
+	border: 1px solid var(--input-border-color);
+	border-radius: 5px;
+	background-color: var(--input-background-color);
 }
 
 .music-card-source-picker > i {
-	position: absolute;
-	inset-inline-start: 10px;
-	top: 50%;
-	transform: translateY(-50%);
+	grid-column: 1;
+	width: 2rem;
+	margin-inline-start: 0.5rem;
+	text-align: center;
+	font-size: 1.375rem;
+}
+
+.music-card-source-picker > i[hidden] {
+	display: none;
+}
+
+#music-card-form .music-card-source-picker > select {
+	grid-column: 2;
+	appearance: none;
+	height: 3rem;
+	padding-inline: 0.5rem 2rem;
+	border: 0;
+	background: transparent;
+	font-size: 1.125rem;
+}
+
+.music-card-source-picker::after {
+	content: "";
+	grid-column: 2;
+	grid-row: 1;
+	justify-self: end;
+	width: 0.5rem;
+	height: 0.5rem;
+	margin-inline-end: 0.875rem;
+	border: solid var(--input-text-color);
+	border-width: 0 2px 2px 0;
+	transform: translateY(-25%) rotate(45deg);
 	pointer-events: none;
 }
 
-#music-card-form .music-card-source-picker > i:not([hidden]) + select {
-	padding-inline-start: 2rem;
+#music-card-form .music-card-source-picker > select,
+.music-card-source-picker > i {
+	grid-row: 1;
+}
+
+.music-card-source-picker:focus-within {
+	border-color: var(--input-focus-color);
+	box-shadow: 0 0 0 3px var(--input-focus-glow-color);
+}
+
+#music-card-form .music-card-source-picker > select:focus {
+	box-shadow: none;
 }
 
 .music-card-source {
