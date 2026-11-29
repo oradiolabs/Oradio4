@@ -960,6 +960,7 @@ async function savePresetSources(sources, focus)
 	}
 	finally
 	{
+		hideWaiting();
 		form.disabled = false;
 		addingPresetSource = false;
 		renderPresetSources();

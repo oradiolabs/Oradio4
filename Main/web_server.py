@@ -251,6 +251,13 @@ def wifi_connect(args: dict[str, Any] | None):
         "pswd"   : pswd,
     })
 
+PRESET_CHANGE_MESSAGES = {
+    "preset1": {"playlist": WEB_PL1_PLAYLIST, "webradio": WEB_PL1_WEBRADIO},
+    "preset2": {"playlist": WEB_PL2_PLAYLIST, "webradio": WEB_PL2_WEBRADIO},
+    "preset3": {"playlist": WEB_PL3_PLAYLIST, "webradio": WEB_PL3_WEBRADIO},
+}
+
+
 def save_preset(args: dict[str, Any] | None):
     """
     Save a playlist or webradio entry as a preset and publish the change.
@@ -278,14 +285,7 @@ def save_preset(args: dict[str, Any] | None):
     if not playlist:
         raise ValueError("'preset' vereist argument 'playlist'")
 
-    # Map preset keys to their per-type messaging constants.
-    preset_map = {
-        "preset1": {"playlist": WEB_PL1_PLAYLIST, "webradio": WEB_PL1_WEBRADIO},
-        "preset2": {"playlist": WEB_PL2_PLAYLIST, "webradio": WEB_PL2_WEBRADIO},
-        "preset3": {"playlist": WEB_PL3_PLAYLIST, "webradio": WEB_PL3_WEBRADIO},
-    }
-
-    if preset not in preset_map:
+    if preset not in PRESET_CHANGE_MESSAGES:
         oradio_log.error("Unexpected preset '%s'", preset)
         raise ValueError(f"De preset '{preset}' is ongeldig")
 
@@ -297,14 +297,14 @@ def save_preset(args: dict[str, Any] | None):
     oradio_log.debug("Preset '%s' playlist changed to '%s'", preset, playlist)
     store_presets(presets)
 
-    oradio_log.debug("Send web service message: %s", preset_map[preset][preset_type])
-    Commands.publish(CommandMessage(WEB_SOURCE, preset_map[preset][preset_type]))
+    oradio_log.debug("Send web service message: %s", PRESET_CHANGE_MESSAGES[preset][preset_type])
+    Commands.publish(CommandMessage(WEB_SOURCE, PRESET_CHANGE_MESSAGES[preset][preset_type]))
 
 def save_preset_sources(args: dict[str, Any] | None):
     """Save one button's assignment against the version shown in the editor."""
     args = args or {}
     preset = args.get("preset")
-    if preset not in ("preset1", "preset2", "preset3"):
+    if not isinstance(preset, str) or preset not in PRESET_CHANGE_MESSAGES:
         raise ValueError("Kies voorkeurtoets 1, 2 of 3.")
 
     mount = usb_mount_id()
@@ -344,6 +344,11 @@ def save_preset_sources(args: dict[str, Any] | None):
         raise music_card_settings.CardSettingsConflict("De USB-stick is gewijzigd. Vernieuw de pagina.")
     presets[preset] = selection
     store_presets(presets, raise_on_error=True)
+    if isinstance(selection, dict) and selection["sources"]:
+        # Use the regular preset state worker so MPD playback can start
+        # independently of the response confirming the USB write.
+        command = PRESET_CHANGE_MESSAGES[preset]["playlist"]
+        Commands.publish(CommandMessage(WEB_SOURCE, command))
     return selection
 
 

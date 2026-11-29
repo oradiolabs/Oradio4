@@ -68,10 +68,17 @@ class PresetEditorTests(unittest.TestCase):
         self.mpd.get_playlists.return_value = [{"playlist": "ABBA", "webradio": False},
                                                {"playlist": "Radio", "webradio": True}]
         self.mpd.is_webradio.side_effect = lambda mpdlist: mpdlist == "Radio"
+        self.commands = Mock()
+        self.message = Mock(side_effect=lambda source, command: (source, command))
+        self.operations = Mock()
+        self.operations.attach_mock(self.store, "store")
+        self.operations.attach_mock(self.commands.publish, "publish")
         self.save = load_functions("web_server.py", {"save_preset_sources"}, {
             "Any": object, "load_presets": self.presets.copy, "store_presets": self.store,
             "usb_mount_id": self.mount, "mpd_control": self.mpd,
-            "validate_sources": validate_sources,
+            "validate_sources": validate_sources, "Commands": self.commands,
+            "CommandMessage": self.message, "WEB_SOURCE": "web",
+            "PRESET_CHANGE_MESSAGES": {"preset1": {"playlist": "play preset 1"}},
             "music_card_settings": SimpleNamespace(CardSettingsConflict=RuntimeError),
         })["save_preset_sources"]
 
@@ -82,6 +89,8 @@ class PresetEditorTests(unittest.TestCase):
         self.assertEqual(self.presets["preset2"], "FranseChansons")
         self.assertEqual(self.presets["preset3"], "Radio")
         self.store.assert_called_once_with(self.presets, raise_on_error=True)
+        self.commands.publish.assert_called_once_with(("web", "play preset 1"))
+        self.assertEqual([call[0] for call in self.operations.mock_calls], ["store", "publish"])
 
     def test_radio_is_saved_in_legacy_format_and_cannot_be_mixed(self):
         args = {"preset": "preset1", "mount": 8, "previous": "Old"}
@@ -89,6 +98,12 @@ class PresetEditorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.save({**args, "sources": SOURCES + [radio]})
         self.assertEqual(self.save({**args, "sources": [radio]}), "Radio")
+        self.commands.publish.assert_not_called()
+
+    def test_empty_assignment_does_not_trigger_playback(self):
+        args = {"preset": "preset1", "mount": 8, "previous": "Old", "sources": []}
+        self.assertEqual(self.save(args), {"sources": []})
+        self.commands.publish.assert_not_called()
 
     def test_stale_assignments_and_usb_swaps_do_not_write(self):
         for mount, previous in ((9, "Old"), (8, "Stale")):
@@ -105,6 +120,7 @@ class PresetEditorTests(unittest.TestCase):
         self.store.side_effect = OSError("read-only")
         with self.assertRaises(OSError):
             self.save({**args, "sources": SOURCES})
+        self.commands.publish.assert_not_called()
 
 
 class PresetDispatchTests(unittest.TestCase):
