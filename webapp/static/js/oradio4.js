@@ -1460,11 +1460,10 @@ function musicCardSourceKey(source)
 	return JSON.stringify([source.type, source.ref]);
 }
 
-function musicCardSourceLabel(source)
-{
-	const type = source.type === "directory" ? "Muziekmap" : "Afspeellijst";
-	return `${type} — ${source.ref}`;
-}
+const musicCardSourceTypes = {
+	directory: {name: "Muziekmap", symbol: "📁", icon: "fa-folder"},
+	playlist: {name: "Afspeellijst", symbol: "▤", icon: "fa-rectangle-list"},
+};
 
 function renderMusicCardSources()
 {
@@ -1484,7 +1483,8 @@ function renderMusicCardSources()
 		const row = document.createElement("div");
 		row.className = "music-card-source";
 		const select = document.createElement("select");
-		select.setAttribute("aria-label", `Bron ${index + 1}`);
+		const type = source && musicCardSourceTypes[source.type];
+		select.setAttribute("aria-label", type ? `Bron ${index + 1}, ${type.name}` : `Bron ${index + 1}`);
 		const current = source ? musicCardSourceKey(source) : "";
 		const placeholder = new Option("Kies een muziekbron", "");
 		placeholder.disabled = true;
@@ -1495,8 +1495,10 @@ function renderMusicCardSources()
 		for (const [key, option] of choices)
 		{
 			const status = key === current ? statuses[option.status] : "";
-			const label = musicCardSourceLabel(option) + (status ? ` · ${status}` : "");
-			const item = new Option(label, key);
+			const optionType = musicCardSourceTypes[option.type];
+			const label = option.ref + (status ? ` · ${status}` : "");
+			const item = new Option(`${optionType.symbol} ${label}`, key);
+			item.setAttribute("aria-label", `${optionType.name}: ${label}`);
 			item.disabled = key !== current && musicCardDraft.some(
 				other => other && musicCardSourceKey(other) === key);
 			select.add(item);
@@ -1535,12 +1537,20 @@ function renderMusicCardSources()
 			}
 		});
 		const icon = document.createElement("i");
-		icon.className = source?.type === "directory" ? "fa-regular fa-folder" : "fa-regular fa-rectangle-list";
-		icon.hidden = !source;
+		icon.className = type ? `fa-regular ${type.icon}` : "";
+		icon.hidden = !type;
 		icon.setAttribute("aria-hidden", "true");
+
+		// The native menu uses text symbols. The closed picker uses the
+		// existing Oradio icon beside a plain source name.
+		const label = document.createElement("span");
+		label.className = "music-card-source-name";
+		label.setAttribute("aria-hidden", "true");
+		const status = source && statuses[source.status];
+		label.textContent = source ? source.ref + (status ? ` · ${status}` : "") : placeholder.text;
 		const picker = document.createElement("div");
 		picker.className = "music-card-source-picker";
-		picker.append(icon, select);
+		picker.append(icon, label, select);
 		row.append(picker, remove);
 		rows.append(row);
 	}

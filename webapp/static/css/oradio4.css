@@ -584,6 +584,30 @@ nav button[data-page="music-cards"] span {
 	box-shadow: none;
 }
 
+#music-card-form .music-card-source-picker {
+	position: relative;
+	min-height: 3rem;
+}
+
+#music-card-form .music-card-source-picker > select {
+	position: absolute;
+	grid-area: auto;
+	inset: 0;
+	height: 100%;
+	opacity: 0;
+	z-index: 1;
+}
+
+.music-card-source-name {
+	grid-column: 2;
+	grid-row: 1;
+	padding-inline: 0.5rem 2rem;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font-size: 1.125rem;
+}
+
 .music-card-source {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto;
