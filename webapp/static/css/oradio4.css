@@ -461,14 +461,15 @@ nav button[data-page="music-cards"] span {
 	font-size: 24px;
 }
 
-#music-card-form {
+#music-card-form,
+#preset-form {
 	min-width: 0;
 	border: 0;
 	padding: 0;
 	margin: 0 0 1rem;
 }
 
-#music-card-form select {
+:is(#music-card-form, #preset-form) select {
 	width: 100%;
 	min-width: 0;
 	min-height: 2.75rem;
@@ -482,7 +483,7 @@ nav button[data-page="music-cards"] span {
 	color-scheme: dark;
 }
 
-#music-card-form select:focus {
+:is(#music-card-form, #preset-form) select:focus {
 	outline: none;
 	border-color: var(--input-focus-color);
 	box-shadow: 0 0 0 3px var(--input-focus-glow-color);
@@ -545,7 +546,7 @@ nav button[data-page="music-cards"] span {
 	display: none;
 }
 
-#music-card-form .music-card-source-picker > select {
+:is(#music-card-form, #preset-form) .music-card-source-picker > select {
 	grid-column: 2;
 	appearance: none;
 	height: 3rem;
@@ -569,7 +570,7 @@ nav button[data-page="music-cards"] span {
 	pointer-events: none;
 }
 
-#music-card-form .music-card-source-picker > select,
+:is(#music-card-form, #preset-form) .music-card-source-picker > select,
 .music-card-source-picker > i {
 	grid-row: 1;
 }
@@ -579,7 +580,7 @@ nav button[data-page="music-cards"] span {
 	box-shadow: 0 0 0 3px var(--input-focus-glow-color);
 }
 
-#music-card-form .music-card-source-picker > select:focus {
+:is(#music-card-form, #preset-form) .music-card-source-picker > select:focus {
 	box-shadow: none;
 }
 
@@ -591,7 +592,8 @@ nav button[data-page="music-cards"] span {
 	align-items: center;
 }
 
-#music-cards button {
+#music-cards button,
+#preset-form .icon-button {
 	min-height: 2.75rem;
 	margin-block: 0.25rem;
 }
@@ -605,7 +607,9 @@ nav button[data-page="music-cards"] span {
 
 #music-card-limit:empty,
 #music-card-message:empty,
-#music-card-summary:empty {
+#music-card-summary:empty,
+#preset-message:empty,
+#preset-limit:empty {
 	display: none;
 }
 
@@ -614,7 +618,8 @@ nav button[data-page="music-cards"] span {
 }
 
 #music-cards .icon-button:disabled,
-#music-card-form:disabled .icon-button {
+#music-card-form:disabled .icon-button,
+#preset-form .icon-button:disabled {
 	filter: grayscale(1);
 	opacity: 0.6;
 	cursor: default;
@@ -630,4 +635,34 @@ nav button[data-page="music-cards"] span {
 		flex: 1 1 0;
 		font-size: clamp(12px, 3.3vw, 16px);
 	}
+}
+
+/* The three controls follow the order of the physical buttons. */
+#preset-keys {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	justify-items: center;
+	margin-block: 0.5rem 1rem;
+}
+
+#preset-keys button {
+	width: clamp(3rem, 16vw, 4.5rem);
+	aspect-ratio: 1;
+	border: 2px solid var(--input-border-color);
+	border-radius: 50%;
+	background: var(--input-background-color);
+	color: var(--input-text-color);
+	font-size: 1.5rem;
+	font-weight: bold;
+	cursor: pointer;
+}
+
+#preset-keys button[aria-pressed="true"] {
+	border-color: var(--header-background-color);
+	box-shadow: inset 0 0 0 2px var(--header-background-color);
+}
+
+#preset-keys button:focus-visible {
+	outline: 2px solid var(--input-text-color);
+	outline-offset: 3px;
 }

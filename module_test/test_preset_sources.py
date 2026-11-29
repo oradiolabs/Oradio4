@@ -56,6 +56,57 @@ class PresetFileTests(unittest.TestCase):
         self.assertEqual(functions["_normalize_preset"]({"sources": SOURCES * 3}), "")
 
 
+class PresetEditorTests(unittest.TestCase):
+    def setUp(self):
+        from types import SimpleNamespace
+
+        self.presets = {"preset1": "Old", "preset2": "FranseChansons", "preset3": "Radio"}
+        self.mount = Mock(return_value=8)
+        self.store = Mock(side_effect=lambda values, *, raise_on_error: self.presets.update(values))
+        self.mpd = Mock()
+        self.mpd.get_directories.return_value = ["Pop_Soft_70s"]
+        self.mpd.get_playlists.return_value = [{"playlist": "ABBA", "webradio": False},
+                                               {"playlist": "Radio", "webradio": True}]
+        self.mpd.is_webradio.side_effect = lambda mpdlist: mpdlist == "Radio"
+        self.save = load_functions("web_server.py", {"save_preset_sources"}, {
+            "Any": object, "load_presets": self.presets.copy, "store_presets": self.store,
+            "usb_mount_id": self.mount, "mpd_control": self.mpd,
+            "validate_sources": validate_sources,
+            "music_card_settings": SimpleNamespace(CardSettingsConflict=RuntimeError),
+        })["save_preset_sources"]
+
+    def test_mixed_sources_save_once_and_preserve_other_keys(self):
+        args = {"preset": "preset1", "sources": SOURCES, "mount": 8, "previous": "Old"}
+        self.assertEqual(self.save(args), {"sources": SOURCES})
+        self.assertEqual(self.save(args), {"sources": SOURCES})  # request retry
+        self.assertEqual(self.presets["preset2"], "FranseChansons")
+        self.assertEqual(self.presets["preset3"], "Radio")
+        self.store.assert_called_once_with(self.presets, raise_on_error=True)
+
+    def test_radio_is_saved_in_legacy_format_and_cannot_be_mixed(self):
+        args = {"preset": "preset1", "mount": 8, "previous": "Old"}
+        radio = {"type": "radio", "ref": "Radio"}
+        with self.assertRaises(ValueError):
+            self.save({**args, "sources": SOURCES + [radio]})
+        self.assertEqual(self.save({**args, "sources": [radio]}), "Radio")
+
+    def test_stale_assignments_and_usb_swaps_do_not_write(self):
+        for mount, previous in ((9, "Old"), (8, "Stale")):
+            with self.subTest(mount=mount, previous=previous), self.assertRaises(RuntimeError):
+                self.save({"preset": "preset1", "sources": SOURCES, "mount": mount,
+                           "previous": previous})
+        self.store.assert_not_called()
+
+    def test_missing_source_and_io_failure_do_not_report_success(self):
+        args = {"preset": "preset1", "mount": 8, "previous": "Old"}
+        with self.assertRaises(ValueError):
+            self.save({**args, "sources": [{"type": "playlist", "ref": "Missing"}]})
+        self.store.assert_not_called()
+        self.store.side_effect = OSError("read-only")
+        with self.assertRaises(OSError):
+            self.save({**args, "sources": SOURCES})
+
+
 class PresetDispatchTests(unittest.TestCase):
     def setUp(self):
         self.presets = {"preset1": {"sources": SOURCES}, "preset2": "Radio"}

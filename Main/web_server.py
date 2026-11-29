@@ -47,6 +47,7 @@ from wifi_service import get_wifi_networks, get_saved_network
 from wifi_listener import WIFI_INTERFACE
 from mpd_control import MPDControl
 import music_card_settings
+from music_card_config import MAX_SOURCES, usb_mount_id, validate_sources
 from messaging import (
     Commands,
     safe_put,
@@ -299,6 +300,53 @@ def save_preset(args: dict[str, Any] | None):
     oradio_log.debug("Send web service message: %s", preset_map[preset][preset_type])
     Commands.publish(CommandMessage(WEB_SOURCE, preset_map[preset][preset_type]))
 
+def save_preset_sources(args: dict[str, Any] | None):
+    """Save one button's assignment against the version shown in the editor."""
+    args = args or {}
+    preset = args.get("preset")
+    if preset not in ("preset1", "preset2", "preset3"):
+        raise ValueError("Kies voorkeurtoets 1, 2 of 3.")
+
+    mount = usb_mount_id()
+    if mount is None or mount != args.get("mount"):
+        raise music_card_settings.CardSettingsConflict("De USB-stick is gewijzigd. Vernieuw de pagina.")
+
+    sources = args.get("sources")
+    if (isinstance(sources, list) and len(sources) == 1
+            and isinstance(sources[0], dict) and sources[0].get("type") == "radio"):
+        ref = sources[0].get("ref")
+        validate_sources([{"type": "playlist", "ref": ref}])
+        if not mpd_control.is_webradio(mpdlist=ref):
+            raise ValueError("Deze radiozender is niet beschikbaar.")
+        selection = ref
+    else:
+        validate_sources(sources)
+        selection = {"sources": [{"type": item["type"], "ref": item["ref"]} for item in sources]}
+
+    presets = load_presets()
+    current = presets[preset]
+    if current == selection:
+        return selection
+    if current != args.get("previous"):
+        raise music_card_settings.CardSettingsConflict("Deze toets is al gewijzigd. Vernieuw de pagina.")
+
+    if isinstance(selection, dict):
+        previous_sources = current.get("sources", []) if isinstance(current, dict) else []
+        additions = [source for source in selection["sources"] if source not in previous_sources]
+        if additions:
+            directories = set(mpd_control.get_directories())
+            playlists = {item["playlist"] for item in mpd_control.get_playlists() if not item["webradio"]}
+            available = {"directory": directories, "playlist": playlists}
+            if any(source["ref"] not in available[source["type"]] for source in additions):
+                raise ValueError("Een gekozen bron is niet meer beschikbaar.")
+
+    if usb_mount_id() != mount:
+        raise music_card_settings.CardSettingsConflict("De USB-stick is gewijzigd. Vernieuw de pagina.")
+    presets[preset] = selection
+    store_presets(presets, raise_on_error=True)
+    return selection
+
+
 def get_playlist_songs(args: dict[str, Any] | None):
     """
     Return all songs contained in a given playlist.
@@ -507,6 +555,7 @@ def execute(request: ExecuteRequest, http_request: Request):
         "shutdown"   : shutdown_webapp,
         "connect"    : wifi_connect,
         "preset"     : save_preset,
+        "save_preset_sources": save_preset_sources,
         "playlist"   : get_playlist_songs,
         "search"     : get_search_songs,
         "modify"     : modify_playlist,
@@ -529,6 +578,9 @@ def execute(request: ExecuteRequest, http_request: Request):
     except music_card_settings.CardSettingsUnavailable as error:
         return JSONResponse(status_code=503, content={"message": str(error)})
     except OSError as error:
+        if request.cmd == "save_preset_sources":
+            oradio_log.warning("Preset settings failed: %s", error)
+            return JSONResponse(status_code=503, content={"message": "Voorkeurtoets kon niet worden opgeslagen."})
         if request.cmd not in {"get_music_cards", "get_music_card_sources", "save_music_card"}:
             raise
         oradio_log.warning("Music card settings failed: %s", error)
@@ -564,20 +616,13 @@ def oradio4_page(request: Request):
     sw_info = _get_sw_info()
 
     with _handler_lock:
-        presets = {
-            key: ", ".join(source["ref"] for source in value["sources"])
-            if isinstance(value, dict) else value
-            for key, value in load_presets().items()
-        }
+        preset_mount = usb_mount_id()
+        presets = load_presets()
         context = {
             "oldssid"    : oldssid,
             "presets"    : presets,
-            # Which of those presets point at nothing, so the page can say so
-            # instead of showing a playlist name that no longer exists. Asked of
-            # mpd_control rather than worked out here or in the browser: it is the
-            # same question the button press asks, and one definition of "invalid"
-            # is the point.
-            "invalid"    : mpd_control.validate_presets(),
+            "preset_mount": preset_mount,
+            "preset_max_sources": MAX_SOURCES,
             "directories": mpd_control.get_directories(),
             "playlists"  : mpd_control.get_playlists(),
             "hw_serial"  : get_serial(),

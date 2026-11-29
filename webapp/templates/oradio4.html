@@ -34,6 +34,9 @@ Design choices:
 			// Buttons & playlists page
 			const directories = {{ directories|tojson }};
 			let playlists = {{ playlists|tojson }};
+			const presetAssignments = {{ presets|tojson }};
+			const presetMount = {{ preset_mount|tojson }};
+			const presetMaxSources = {{ preset_max_sources|tojson }};
 		</script>
 
 		<title>Oradio4</title>
@@ -145,86 +148,23 @@ Design choices:
 
 			<!-- Buttons page -->
 			<section id="buttons" class="page active">
-				<h1>Speellijst aan knop koppelen</h1>
-
-				<!-- Link playlists to presets -->
-				{% for preset in presets %}
-					<div class="presets-grid">
-						<label for="{{ preset }}">Knop {{ loop.index }}:</label>
-						<div class="presets custom-select" data-action="{{ preset }}">
-							<div class="input-icon">
-								<input
-									readonly
-									type="text"
-									id="{{ preset }}"
-									name="{{ preset }}"
-									value="{% if preset in invalid %}&lt;leeg&gt;{% else %}{{ presets[preset] }}{% endif %}"
-									placeholder="Kies een speellijst"
-								/>
-								<span class="custom-icon">&#x25BC;</span> <!-- ▼ icon -->
-							</div>
-							<!-- Show preset options -->
-							<div class="scrollbox dropdown" role="listbox">
-								<!-- Will be filled by Javascript -->
-							</div>
-						</div>
+				<fieldset id="preset-form">
+					<div id="preset-keys" role="group" aria-label="Voorkeurtoetsen">
+						{% for number in range(1, 4) %}
+							<button type="button" data-preset="preset{{ number }}"
+								aria-label="Voorkeurtoets {{ number }}"
+								aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ number }}</button>
+						{% endfor %}
 					</div>
-				{% endfor %}
-
-				<!-- Show notifcation, if any -->
-				<!--
-					Rendered here when a preset points at nothing, rather than left to
-					Javascript: the page already knows, and the user opening this page is
-					the moment to say so. The inline display is needed because
-					.notification is hidden until showNotification() reveals it; saving a
-					preset calls hideNotification() and clears this, which is right -- by
-					then they are fixing it.
-				-->
-				<div id="notification_presets" class="notification"{% if invalid %} style="display: block"{% endif %}>
-				{% if invalid %}
-					<span class="error">
-						{% if invalid|length == 1 %}Een knop heeft geen geldige speellijst{% else %}{{ invalid|length }} knoppen hebben geen geldige speellijst{% endif %}
-					</span>
-				{% endif %}
-					<!-- Will be filled by Javascript -->
-				</div>
-
-				<!-- Show playlist songs title bar -->
-				<h1>Liedjes van speellijst bekijken</h1>
-
-				<!-- Select playlist -->
-				<div class="presets custom-select" data-action="playlist-input" data-notification="notification_presets">
-					<!-- No label -->
-					<div class="input-icon">
-						<input
-							readonly
-							type="text"
-							id="playlist-input"
-							name="playlist-input"
-							placeholder="Kies een speellijst"
-						/>
-						<span class="custom-icon">&#x25BC;</span> <!-- ▼ icon -->
+					<h1 id="preset-heading">Bronnen voor toets 1</h1>
+					<div id="preset-sources"></div>
+					<div class="music-card-actions">
+						<button type="button" id="preset-add" class="icon-button save-button-large"
+							aria-label="Bron toevoegen" aria-describedby="preset-limit" title="Bron toevoegen"></button>
+						<span id="preset-message" role="status"></span>
+						<span id="preset-limit"></span>
 					</div>
-					<!-- Show playlist options -->
-					<div class="scrollbox dropdown" role="listbox">
-						<!-- Will be filled by Javascript -->
-					</div>
-				</div>
-
-				<!-- Show notifcation, if any -->
-				<div id="notification_playlist" class="notification">
-					<!-- Will be filled by Javascript -->
-				</div>
-
-				<!-- Show playlist songs -->
-				<div class="songs custom-select" data-action="play" data-notification="notification_playlist">
-					<!-- No label -->
-					<!-- No input -->
-					<!-- No icon -->
-					<div id="playlist-songs" class="scrollbox" role="listbox">
-						<!-- Will be filled by Javascript -->
-					</div>
-				</div>
+				</fieldset>
 
 			</section>
 
@@ -262,6 +202,43 @@ Design choices:
 					<!-- No input -->
 					<!-- No icon -->
 					<div id="custom-songs" class="scrollbox" role="listbox">
+						<!-- Will be filled by Javascript -->
+					</div>
+				</div>
+
+				<!-- Show playlist songs title bar -->
+				<h1>Liedjes van speellijst bekijken</h1>
+
+				<!-- Select playlist -->
+				<div class="presets custom-select" data-action="playlist-input" data-notification="notification_playlist">
+					<!-- No label -->
+					<div class="input-icon">
+						<input
+							readonly
+							type="text"
+							id="playlist-input"
+							name="playlist-input"
+							placeholder="Kies een speellijst"
+						/>
+						<span class="custom-icon">&#x25BC;</span> <!-- ▼ icon -->
+					</div>
+					<!-- Show playlist options -->
+					<div class="scrollbox dropdown" role="listbox">
+						<!-- Will be filled by Javascript -->
+					</div>
+				</div>
+
+				<!-- Show notifcation, if any -->
+				<div id="notification_playlist" class="notification">
+					<!-- Will be filled by Javascript -->
+				</div>
+
+				<!-- Show playlist songs -->
+				<div class="songs custom-select" data-action="play" data-notification="notification_playlist">
+					<!-- No label -->
+					<!-- No input -->
+					<!-- No icon -->
+					<div id="playlist-songs" class="scrollbox" role="listbox">
 						<!-- Will be filled by Javascript -->
 					</div>
 				</div>

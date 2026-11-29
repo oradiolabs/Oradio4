@@ -206,7 +206,6 @@ async function postJSON(cmd, args = {})
 
 // Global variables
 let networks = [], networksPromise, networkInput, networkNotification, passwordBlock, passwordInput;	// Network
-let presetsNotification;																				// Presets
 let playlistInput, playlistSongs, playlistNotification;													// Playlist songs
 let customPlaylists, customList, customInput, customSongs, customNotification;							// Custom playlists
 let searchInput, searchSongs, searchNotification;														// Search songs
@@ -234,7 +233,6 @@ document.addEventListener("DOMContentLoaded", () =>
 	playlistInput = document.getElementById("playlist-input"); 
 	playlistSongs = document.getElementById("playlist-songs"); 
 	playlistNotification = document.getElementById("notification_playlist");
-	presetsNotification = document.getElementById("notification_presets");
 	// Playlists page
 	customInput = document.getElementById("custom-input");
 	customList = document.getElementById("custom-list");
@@ -678,15 +676,6 @@ function onRowSelect(action, row, notification)
 			showPassword(ssid);
 			break;
 
-		case "preset1":
-		case "preset2":
-		case "preset3":
-			// Get playlist
-			var playlist = row.querySelector(".scrollbox-row-text").textContent.trim();
-			// Update preset button playlist
-			savePreset(action, playlist);
-			break;
-
 		case "playlist-input":
 			// Get input
 			const input = document.getElementById(row.dataset.input);
@@ -824,7 +813,6 @@ function populatePresetLists()
 	// Create dropdown lists with options and actions
 	document.querySelectorAll(".presets").forEach(container =>
 	{
-		const input = container.querySelector("input");
 		const dropdown = container.querySelector(".scrollbox.dropdown");
 
 		const fragment = document.createDocumentFragment();
@@ -839,30 +827,173 @@ function populatePresetLists()
 	});
 }
 
-// CALLBACK entry point: Submit the changed preset
-async function savePreset(preset, playlist)
+let selectedPreset = "preset1";
+let addingPresetSource = false;
+
+function presetOptions()
 {
-	// Clear notification
-	hideNotification(presetsNotification);
+	const sources = directories.map(ref => ({type: "directory", ref}));
+	for (const item of playlists)
+		sources.push({type: item.webradio ? "radio" : "playlist", ref: item.playlist});
+	return sources.sort((a, b) => a.ref.localeCompare(b.ref, "nl"));
+}
 
-	// Set error template
-	const errorMessage = `Koppelen van '${preset}' is mislukt`;
+function presetSources(options)
+{
+	const value = presetAssignments[selectedPreset];
+	if (typeof value !== "string")
+		return value?.sources ?? [];
+	if (!value)
+		return [];
+	// Legacy names resolve stored playlists before directories in MPD.
+	return [options.find(source => source.ref === value && source.type !== "directory") ??
+		{type: "directory", ref: value}];
+}
 
+function renderPresetSources()
+{
+	const options = presetOptions();
+	const saved = presetSources(options);
+	const rows = document.getElementById("preset-sources");
+	const sources = addingPresetSource ? [...saved, null] : saved;
+	for (const button of document.querySelectorAll("#preset-keys button"))
+		button.setAttribute("aria-pressed", String(button.dataset.preset === selectedPreset));
+	document.getElementById("preset-heading").textContent =
+		`Bronnen voor toets ${selectedPreset.at(-1)}`;
+	rows.replaceChildren();
+
+	const icons = {directory: "fa-folder", playlist: "fa-rectangle-list", radio: "fa-circle-play"};
+	const types = {directory: "Map", playlist: "Speellijst", radio: "Radio"};
+	for (const [index, source] of sources.entries())
+	{
+		const row = document.createElement("div");
+		row.className = "music-card-source";
+		const picker = document.createElement("div");
+		picker.className = "music-card-source-picker";
+		const icon = document.createElement("i");
+		icon.className = `fa-regular ${icons[source?.type] ?? "fa-folder"}`;
+		icon.hidden = !source;
+		icon.setAttribute("aria-hidden", "true");
+
+		const select = document.createElement("select");
+		select.setAttribute("aria-label", `Bron ${index + 1}${source ? ", " + types[source.type] : ""}`);
+		const placeholder = new Option("Kies een bron", "");
+		placeholder.disabled = true;
+		select.add(placeholder);
+		const current = source ? musicCardSourceKey(source) : "";
+		const choices = new Map(options
+			.filter(option => option.type !== "radio" || sources.length === 1)
+			.map(option => [musicCardSourceKey(option), option]));
+		const missing = source && !choices.has(current);
+		if (missing)
+			choices.set(current, source);
+		for (const [key, option] of choices)
+		{
+			const sameName = options.some(other => other.ref === option.ref && other.type !== option.type);
+			const label = option.ref + (sameName ? ` (${types[option.type]})` : "") +
+				(missing && key === current ? " · Ontbreekt" : "");
+			const item = new Option(label, key);
+			item.disabled = key !== current && saved.some(other => musicCardSourceKey(other) === key);
+			select.add(item);
+		}
+		select.value = current;
+		select.addEventListener("change", () =>
+		{
+			const next = [...sources];
+			next[index] = choices.get(select.value);
+			savePresetSources(next, () => rows.children[index]?.querySelector("select"));
+		});
+
+		const remove = document.createElement("button");
+		remove.type = "button";
+		remove.className = "icon-button delete-button-large";
+		remove.title = "Bron verwijderen";
+		remove.setAttribute("aria-label", `Bron ${index + 1} verwijderen`);
+		remove.addEventListener("click", () =>
+		{
+			const focus = () => rows.children[Math.min(index, rows.children.length - 1)]
+				?.querySelector("button") ?? document.getElementById("preset-add");
+			if (source)
+				savePresetSources(saved.filter((_source, position) => position !== index), focus);
+			else
+			{
+				addingPresetSource = false;
+				renderPresetSources();
+				focus().focus();
+			}
+		});
+		picker.append(icon, select);
+		row.append(picker, remove);
+		rows.append(row);
+	}
+
+	const limit = document.getElementById("preset-limit");
+	const radio = saved.some(source => source.type === "radio");
+	const full = saved.length >= presetMaxSources;
+	limit.textContent = full ? `Maximaal ${presetMaxSources} bronnen` :
+		radio ? "Eén radiozender per toets" : "";
+	document.getElementById("preset-add").disabled = full || radio || addingPresetSource ||
+		!options.some(option => (option.type !== "radio" || !saved.length) &&
+			!saved.some(source => musicCardSourceKey(option) === musicCardSourceKey(source)));
+}
+
+async function savePresetSources(sources, focus)
+{
+	const form = document.getElementById("preset-form");
+	const message = document.getElementById("preset-message");
+	const preset = selectedPreset;
+	form.disabled = true;
+	message.className = "";
+	message.textContent = "Opslaan…";
 	try
 	{
-		const cmd = "preset";
-		const args = { "preset": preset, "playlist": playlist };
-		await postJSON(cmd, args);
+		presetAssignments[preset] = await postJSON("save_preset_sources", {
+			preset, sources, mount: presetMount, previous: presetAssignments[preset],
+		});
+		message.className = "music-card-saved";
+		message.textContent = "✓ Opgeslagen";
 	}
-	catch (err)
+	catch (error)
 	{
-		showNotification(presetsNotification, `<span class="error">${errorMessage}<br>${err.message || "Onbekende fout"}</span>`);
-		console.error(err);
+		message.className = "error";
+		message.textContent = error.message || "Opslaan mislukt";
 	}
-
-	// Hide waiting indicator
-	hideWaiting();
+	finally
+	{
+		form.disabled = false;
+		addingPresetSource = false;
+		renderPresetSources();
+		focus()?.focus();
+	}
 }
+
+document.addEventListener("DOMContentLoaded", () =>
+{
+	const form = document.getElementById("preset-form");
+	for (const button of document.querySelectorAll("#preset-keys button"))
+		button.addEventListener("click", () =>
+		{
+			if (selectedPreset === button.dataset.preset)
+				return;
+			selectedPreset = button.dataset.preset;
+			addingPresetSource = false;
+			document.getElementById("preset-message").textContent = "";
+			renderPresetSources();
+		});
+	document.getElementById("preset-add").addEventListener("click", () =>
+	{
+		addingPresetSource = true;
+		document.getElementById("preset-message").textContent = "";
+		renderPresetSources();
+		document.querySelector("#preset-sources > :last-child select").focus();
+	});
+	renderPresetSources();
+	if (presetMount === null)
+	{
+		form.disabled = true;
+		document.getElementById("preset-message").textContent = "Plaats de USB-stick en vernieuw de pagina.";
+	}
+});
 
 /* ========== Buttons page - playlist songs & Playlists page - search songs ========== */
 
@@ -1022,6 +1153,7 @@ function updateAddButtons()
 
 	// Custom playlists may have been added
 	populatePresetLists();
+	renderPresetSources();
 }
 
 // Add delete buttons to remove songs from playlist
@@ -1043,6 +1175,7 @@ function updateDelButtons()
 
 	// Custom playlists may have been removed
 	populatePresetLists();
+	renderPresetSources();
 }
 
 // Populate dropdown with custom playlists
@@ -1117,13 +1250,9 @@ async function delCustomPlaylist()
 		return;
 	}
 
-	// Warn if playlist is in use by preset
-	var inUse = false;
-	document.querySelectorAll(".presets").forEach(container =>
-	{
-		if (playlist === container.querySelector("input").value.trim())
-			inUse = true;
-	});
+	// Typed directory references do not point at stored playlists.
+	const inUse = Object.values(presetAssignments).some(value => value === playlist ||
+		value?.sources?.some(source => source.type === "playlist" && source.ref === playlist));
 	if (inUse)
 	{
 		showNotification(customNotification, `<span class="warning"> Speellijst '${playlist}' niet verwijderd, want gekoppeld aan voorkeursknop(pen)</span>`);
@@ -1147,7 +1276,7 @@ async function delCustomPlaylist()
 	// Show/hide save buttons
 	updateAddButtons();
 
-	// On buttons page, remove playlist from and songs list
+	// Clear the playlist viewer when its list is deleted
 	if (playlist === playlistInput.value.trim())
 	{
 		playlistInput.value = "";

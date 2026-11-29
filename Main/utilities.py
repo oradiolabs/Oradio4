@@ -1343,7 +1343,7 @@ def load_presets() -> dict[str, str | dict]:
     oradio_log.debug("Presets loaded (case-insensitive): %s", presets_dict)
     return presets_dict
 
-def store_presets(presets: dict[str, str | dict]) -> None:
+def store_presets(presets: dict[str, str | dict], *, raise_on_error=False) -> None:
     """
     Save the provided presets dictionary to the presets.json file in the USB_SYSTEM folder.
 
@@ -1355,6 +1355,8 @@ def store_presets(presets: dict[str, str | dict]) -> None:
         Path(USB_SYSTEM).mkdir(parents=True, exist_ok=True)
     except OSError as ex_err:
         oradio_log.error("Presets cannot be saved. Error: %s", ex_err)
+        if raise_on_error:
+            raise
         return
 
     # Prepare the data to save, ensuring all expected keys exist.
@@ -1385,6 +1387,8 @@ def store_presets(presets: dict[str, str | dict]) -> None:
             os.remove(tmp_file)
         except OSError:
             pass
+        if raise_on_error:
+            raise
 
 def input_prompt(prompt: str, cast: Callable[[str], T], default: T) -> T:
     """
