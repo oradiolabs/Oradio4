@@ -1383,7 +1383,8 @@ function renderMusicCardSources()
 
 		const remove = document.createElement("button");
 		remove.type = "button";
-		remove.textContent = "Verwijderen";
+		remove.className = "icon-button delete-button-large";
+		remove.title = "Bron verwijderen";
 		remove.disabled = !ready;
 		remove.setAttribute("aria-label", `Bron ${index + 1} verwijderen`);
 		remove.addEventListener("click", () =>
@@ -1408,8 +1409,11 @@ function renderMusicCardSources()
 		"Bronnen kunnen tijdelijk niet worden gecontroleerd." :
 		musicCardView.legacy ? "Bestaande koppeling. Een wijziging wordt direct opgeslagen." :
 		musicCardDraft.length === 0 ? "Nog in te stellen" : "";
+	const limit = musicCardSettings?.max_sources;
+	const limitReached = musicCardDraft.filter(Boolean).length >= limit;
+	musicCardElement("limit").textContent = limitReached ? `Maximaal ${limit} bronnen` : "";
 	musicCardElement("add").disabled = !ready || !options.length ||
-		musicCardDraft.length >= musicCardSettings.max_sources || musicCardDraft.includes(null);
+		limitReached || musicCardDraft.includes(null);
 }
 
 async function runMusicCardRequest(action, pendingMessage = "")

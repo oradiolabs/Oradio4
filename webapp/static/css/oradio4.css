@@ -471,8 +471,21 @@ nav button[data-page="music-cards"] span {
 #music-card-form select {
 	width: 100%;
 	min-width: 0;
-	font: inherit;
 	min-height: 2.75rem;
+	padding-inline: 10px;
+	font: inherit;
+	font-size: 16px;
+	border-radius: 5px;
+	border: 1px solid var(--input-border-color);
+	background-color: var(--input-background-color);
+	color: var(--input-text-color);
+	color-scheme: dark;
+}
+
+#music-card-form select:focus {
+	outline: none;
+	border-color: var(--input-focus-color);
+	box-shadow: 0 0 0 3px var(--input-focus-glow-color);
 }
 
 .music-card-source {
@@ -486,6 +499,19 @@ nav button[data-page="music-cards"] span {
 #music-cards button {
 	min-height: 2.75rem;
 	margin-block: 0.25rem;
+}
+
+.music-card-actions {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+#music-cards .icon-button:disabled,
+#music-card-form:disabled .icon-button {
+	filter: grayscale(1);
+	opacity: 0.6;
+	cursor: default;
 }
 
 @media (max-width: 475px) {
