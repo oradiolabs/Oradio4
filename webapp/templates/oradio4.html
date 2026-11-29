@@ -290,18 +290,21 @@ Design choices:
 
 			</section>
 
-			<section id="music-cards" class="page">
-				<h1>Muziekkaarten</h1>
-				<p id="music-card-message" role="status" aria-live="polite"></p>
+			<section id="music-cards" class="page" aria-label="Muziekkaarten">
 				<fieldset id="music-card-form" disabled>
-					<label for="music-card-select">Muziekkaart</label>
-					<select id="music-card-select"></select>
+					<div class="music-card-tile">
+						<i class="fa-regular fa-id-card" aria-hidden="true"></i>
+						<select id="music-card-select" aria-label="Muziekkaart"></select>
+					</div>
+					<h2 id="music-card-sources-heading" hidden>Bronnen</h2>
 					<p id="music-card-summary"></p>
 					<div id="music-card-sources"></div>
 					<div class="music-card-actions">
 						<button type="button" id="music-card-add" class="icon-button save-button-large"
-							aria-label="Bron toevoegen" aria-describedby="music-card-limit" title="Bron toevoegen"></button>
+							aria-label="Bron toevoegen" aria-describedby="music-card-limit"
+							title="Bron toevoegen" hidden></button>
 						<span id="music-card-limit" role="status"></span>
+						<span id="music-card-message" role="status" aria-live="polite"></span>
 					</div>
 				</fieldset>
 				<button type="button" id="music-card-reload" hidden>Opnieuw laden</button>

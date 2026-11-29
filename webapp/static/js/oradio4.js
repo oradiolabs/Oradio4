@@ -1341,6 +1341,9 @@ function renderMusicCardSources()
 	const rows = musicCardElement("sources");
 	rows.replaceChildren();
 	const ready = musicCardView?.ready;
+	const cardSelected = Boolean(musicCardElement("select").value);
+	musicCardElement("sources-heading").hidden = !cardSelected;
+	musicCardElement("add").hidden = !cardSelected;
 	if (musicCardView && !ready)
 		musicCardElement("reload").hidden = false;
 	const statuses = {missing: "Ontbreekt", empty: "Leeg", unknown: "Status onbekend"};
@@ -1401,7 +1404,14 @@ function renderMusicCardSources()
 				focus().focus();
 			}
 		});
-		row.append(select, remove);
+		const icon = document.createElement("i");
+		icon.className = source?.type === "directory" ? "fa-regular fa-folder" : "fa-regular fa-rectangle-list";
+		icon.hidden = !source;
+		icon.setAttribute("aria-hidden", "true");
+		const picker = document.createElement("div");
+		picker.className = "music-card-source-picker";
+		picker.append(icon, select);
+		row.append(picker, remove);
 		rows.append(row);
 	}
 
@@ -1423,14 +1433,16 @@ async function runMusicCardRequest(action, pendingMessage = "")
 	musicCardBusy = true;
 	musicCardElement("form").disabled = true;
 	musicCardElement("reload").hidden = true;
-	musicCardElement("message").textContent = pendingMessage;
+	const message = musicCardElement("message");
+	message.classList.remove("music-card-saved");
+	message.textContent = pendingMessage;
 	try
 	{
 		await action();
 	}
 	catch (error)
 	{
-		musicCardElement("message").textContent = error.message;
+		message.textContent = error.message;
 		if (!musicCardView || !error.answered || error.status === 409 || error.status === 503)
 		{
 			musicCardView = null;
@@ -1509,8 +1521,10 @@ async function saveMusicCardSources(draft, focus)
 			error.message = "Muziekkaart opgeslagen. Opnieuw laden mislukt. " + error.message;
 			throw error;
 		}
-		musicCardElement("message").textContent = "Muziekkaart opgeslagen.";
-	}, "Muziekkaart opslaan…");
+		const message = musicCardElement("message");
+		message.classList.add("music-card-saved");
+		message.textContent = "✓ Opgeslagen";
+	}, "Opslaan…");
 	if (musicCardView && document.getElementById("music-cards").classList.contains("active"))
 		focus()?.focus();
 }
