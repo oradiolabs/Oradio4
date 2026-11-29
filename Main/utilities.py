@@ -42,6 +42,7 @@ from threading import Thread, Event, Lock
 
 ##### Oradio modules ######################################
 from log_service import oradio_log
+from music_card_config import validate_sources
 
 ##### GLOBAL constants ####################################
 from constants import (
@@ -1297,21 +1298,20 @@ def sync_usb(reason: str) -> None:
     oradio_log.debug("Buffered writes flushed to disk (%s) in %.0f ms",
                      reason, (monotonic() - start) * 1000)
 
-def load_presets() -> dict[str, str]:
-    """
-    Retrieve the playlist names associated with the presets from a JSON file.
-    Returns:
-        dict[str, str]: A dictionary mapping lowercase preset_key -> listname,
-                        always with all three keys preset1..preset3.
-                        If a preset value is missing or invalid, listname will be an empty string "".
-                        A missing, unreadable or corrupt file gives "" for all three.
-                        Keys are normalized to lowercase for case-insensitive lookup.
+def _normalize_preset(raw_value) -> str | dict:
+    """Read a legacy name or a typed local source selection."""
+    if isinstance(raw_value, dict):
+        try:
+            validate_sources(raw_value.get("sources"))
+        except ValueError as error:
+            oradio_log.warning("Invalid preset sources: %s", error)
+            return ""
+        return raw_value
+    return _normalize_listname(raw_value)
 
-    Every key is always present, also when the file cannot be read: callers that
-    walk the presets (mpd_control.validate_presets()) must see three unusable
-    presets then, not an empty dict that reads as "nothing configured, nothing
-    wrong".
-    """
+
+def load_presets() -> dict[str, str | dict]:
+    """Read the three preset values, using empty names for absent or invalid entries."""
     preset_keys = ["preset1", "preset2", "preset3"]
     try:
         with open(PRESETS_FILE, encoding='utf-8') as file:
@@ -1333,22 +1333,22 @@ def load_presets() -> dict[str, str]:
     for key in preset_keys:
         # Fetch raw value from JSON, default to empty string if missing
         raw_value = presets.get(key, "")
-        listname = _normalize_listname(raw_value)
-        if not listname:
+        selection = _normalize_preset(raw_value)
+        if not selection:
             oradio_log.warning("Preset '%s' is missing or has an empty listname in %s", key, PRESETS_FILE)
 
         # Store in dictionary using lowercase key for case-insensitive lookups
-        presets_dict[key.lower()] = listname
+        presets_dict[key.lower()] = selection
 
     oradio_log.debug("Presets loaded (case-insensitive): %s", presets_dict)
     return presets_dict
 
-def store_presets(presets: dict[str, str]) -> None:
+def store_presets(presets: dict[str, str | dict]) -> None:
     """
     Save the provided presets dictionary to the presets.json file in the USB_SYSTEM folder.
 
     Args:
-        presets (dict): Dictionary containing keys 'preset1', 'preset2', 'preset3' with playlist values.
+        presets (dict): Dictionary containing keys 'preset1', 'preset2', 'preset3' with legacy names or typed sources.
     """
     # Ensure the USB_SYSTEM directory exists
     try:
@@ -1365,7 +1365,7 @@ def store_presets(presets: dict[str, str]) -> None:
     for key in ["preset1", "preset2", "preset3"]:
         # Fetch raw value from the given presets, default to empty string if missing
         raw_value = presets.get(key, "")
-        data_to_save[key] = _normalize_listname(raw_value)
+        data_to_save[key] = _normalize_preset(raw_value)
 
     # Write the JSON file via a temporary file and a rename.
     # Writing PRESETS_FILE directly first truncates it, and without a sync

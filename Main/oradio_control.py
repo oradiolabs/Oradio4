@@ -614,6 +614,9 @@ class StateMachine:
 
         preset = requested_state[len("State"):] if requested_state in PRESETS_BY_STATE else None
 
+        if preset and mpd_control.typed_preset_needs_reload(preset):
+            return False
+
         if preset and mpd_control.is_webradio(preset=preset):
             # Handled here rather than by letting the transition re-enter the
             # state, so that pressing the same button twice sounds the same

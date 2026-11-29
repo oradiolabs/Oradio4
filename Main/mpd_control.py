@@ -41,6 +41,7 @@ from singleton import singleton
 from log_service import oradio_log
 from utilities import load_presets, sync_usb, ThreadTemplate
 from mpd_service import MPDService
+from music_card_config import usb_mount_id
 ##### GLOBAL constants ####################################
 from constants import USB_MUSIC
 
@@ -276,6 +277,7 @@ class MPDControl(MPDService):
         # play() without a preset does not bump: the monitor's own resume uses
         # it, as do resumes that do not override a user's choice.
         self._playback_intent = 0
+        self._loaded_typed_preset = None
 
         # Set the first time initialise_library() completes, and never cleared.
         # A preset pressed before that has nothing to play from, so this is what
@@ -343,12 +345,16 @@ class MPDControl(MPDService):
         directories = self._disk_directories()
 
         # Stage 1: Update MPD database for each preset's directory (if it exists).
-        for preset, mpdlist in presets.items():
-            if mpdlist and mpdlist in directories:
-                _ = self._execute("update", mpdlist)
-                oradio_log.debug("Updating MPD database for preset '%s' (directory: '%s')", preset, mpdlist)
+        for preset, selection in presets.items():
+            if isinstance(selection, dict):
+                refs = [source["ref"] for source in selection["sources"]
+                        if source["type"] == "directory"
+                        and path.isdir(path.join(USB_MUSIC, source["ref"]))]
             else:
-                oradio_log.debug("Skipping MPD update for preset '%s' (invalid or missing directory: '%s')", preset, mpdlist)
+                refs = [selection] if selection in directories else []
+            for ref in refs:
+                self._execute("update", ref)
+                oradio_log.debug("Updating MPD database for preset '%s' (directory: '%s')", preset, ref)
 
         # Stage 2: Update the rest of the MPD database.
         _ = self._execute("update")
@@ -492,7 +498,14 @@ class MPDControl(MPDService):
 
             invalid = []
             for preset, listname in presets.items():
-                if not listname:
+                if isinstance(listname, dict):
+                    if not any(
+                            source["ref"] in playlist_names if source["type"] == "playlist"
+                            else path.isdir(path.join(USB_MUSIC, source["ref"]))
+                            for source in listname["sources"]):
+                        oradio_log.warning("Preset '%s' has no available local sources", preset)
+                        invalid.append(preset)
+                elif not listname:
                     oradio_log.warning("Preset '%s' has no listname configured", preset)
                     invalid.append(preset)
                 elif listname not in playlist_names and listname not in directories:
@@ -713,6 +726,15 @@ class MPDControl(MPDService):
         return (results is not None and len(results) == len(commands)
                 and results[-1].get("state") == "play")
 
+    def typed_preset_needs_reload(self, preset: str) -> bool:
+        """A repeat press can skip only after the current typed selection loaded."""
+        key = preset.lower()
+        selection = load_presets().get(key)
+        loaded = self._loaded_typed_preset
+        if isinstance(selection, dict):
+            return loaded != (key, usb_mount_id(), selection["sources"])
+        return loaded is not None and loaded[0] == key
+
     @_sequence
     def play(self, preset: str | None = None) -> bool | None:  # pylint: disable=too-many-return-statements,too-many-branches,too-many-statements
         """
@@ -795,11 +817,22 @@ class MPDControl(MPDService):
             preset = DEFAULT_PRESET
             oradio_log.info("No current playlist, using default preset '%s'", preset)
 
+        mount = usb_mount_id()
+        key = preset.lower()
+        listname = load_presets().get(key)
+        self._loaded_typed_preset = None
+        if isinstance(listname, dict):
+            if mount is None or not self.wait_for_library(0):
+                return None
+            sources = listname["sources"]
+            played = self.play_card_sources(
+                sources, still_current=lambda: usb_mount_id() == mount,
+            )
+            if played:
+                self._loaded_typed_preset = (key, mount, sources)
+            return played
+
         _ = self._execute("clear")
-
-        presets  = load_presets()
-        listname = presets.get(preset.lower())
-
         if not listname:
             oradio_log.warning("Preset '%s' does not resolve to a playlist", preset)
             return False
@@ -1205,6 +1238,8 @@ class MPDControl(MPDService):
         if preset:
             presets_map = load_presets()
             mpdlist = presets_map.get(preset.lower())
+            if isinstance(mpdlist, dict):
+                return False
             if not mpdlist:
                 oradio_log.warning("No playlist found for preset: %s", preset)
                 return False

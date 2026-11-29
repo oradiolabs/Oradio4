@@ -134,6 +134,9 @@ class _FakeMpd:
         """Record a next."""
         self._recorder.calls.append(("next",))
 
+    def typed_preset_needs_reload(self, preset: str) -> bool:
+        return False
+
     def is_webradio(self, preset: str | None = None) -> bool:
         """No preset is a web radio here; the current song is when self.webradio is set."""
         return preset is None and self.webradio

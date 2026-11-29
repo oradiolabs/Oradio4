@@ -564,9 +564,14 @@ def oradio4_page(request: Request):
     sw_info = _get_sw_info()
 
     with _handler_lock:
+        presets = {
+            key: ", ".join(source["ref"] for source in value["sources"])
+            if isinstance(value, dict) else value
+            for key, value in load_presets().items()
+        }
         context = {
             "oldssid"    : oldssid,
-            "presets"    : load_presets(),
+            "presets"    : presets,
             # Which of those presets point at nothing, so the page can say so
             # instead of showing a playlist name that no longer exists. Asked of
             # mpd_control rather than worked out here or in the browser: it is the

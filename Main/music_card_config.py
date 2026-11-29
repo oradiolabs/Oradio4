@@ -38,7 +38,8 @@ CARD_CATALOG = {
 }
 
 
-def _validate_sources(sources):
+def validate_sources(sources):
+    """Validate typed local source references shared by cards and presets."""
     if not isinstance(sources, list) or len(sources) > MAX_SOURCES:
         raise ValueError('sources moet een lijst met nul tot vijf bronnen zijn')
     seen = set()
@@ -79,7 +80,7 @@ def parse_music_cards(config):
         if 'sources' in card:
             if version != 2 or 'playlist' in card:
                 raise ValueError(f'Ongeldige combinatie van bronvelden voor {code}')
-            _validate_sources(card['sources'])
+            validate_sources(card['sources'])
         elif not isinstance(card.get('playlist'), str) or not card['playlist'].strip():
             raise ValueError(f'Playlist ontbreekt voor {code}')
     return config
