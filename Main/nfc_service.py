@@ -13,7 +13,8 @@ import fcntl
 
 from music_card_config import CARD_CODE as CODE
 from music_card_config import MUSIC_CARDS_PATH, USB_MOUNT, parse_music_cards, usb_mount_id
-from pn7160_reader import NFCError, PN7160Reader
+from nfc_bridge import NFC_UNAVAILABLE_EXIT
+from pn7160_reader import NFCError, PN7160Reader, ReaderUnavailable
 
 INVALID_AFTER = 3
 POLL_INTERVAL = 0.2
@@ -346,6 +347,9 @@ def main():
 if __name__ == '__main__':
     try:
         main()
+    except ReaderUnavailable as error:
+        print(f'STOP: {error}', flush=True)
+        raise SystemExit(NFC_UNAVAILABLE_EXIT)
     except Exception as error:
         print(f'STOP: {error}', flush=True)
         raise SystemExit(1)

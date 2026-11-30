@@ -11,6 +11,9 @@ import threading
 from pathlib import Path
 
 
+NFC_UNAVAILABLE_EXIT = 3
+
+
 class NFCBridge:
     def __init__(self, publish, log, ready=lambda: True, command=None, log_path=None, restart_delays=(2, 5, 10)):
         self.publish = publish
@@ -112,6 +115,10 @@ class NFCBridge:
                         return
                     code, cause = self._read_process(output, recovering=restarts > 0)
                     if self.stop_event.is_set():
+                        return
+                    if restarts == 0 and code == NFC_UNAVAILABLE_EXIT:
+                        self.log.info('NFC unavailable at startup; Oradio continues without NFC: %s',
+                                      cause or 'see NFC log')
                         return
                     self.log.warning('NFC reader stopped unexpectedly (exit %s): %s; Oradio continues',
                                      code, cause or 'no STOP detail; see NFC log')

@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'Main'))
-from nfc_bridge import NFCBridge
+from nfc_bridge import NFCBridge, NFC_UNAVAILABLE_EXIT
 
 class BridgeTests(unittest.TestCase):
     def make_bridge(self, source, **kwargs):
@@ -52,6 +52,30 @@ class BridgeTests(unittest.TestCase):
         bridge.start(); bridge.thread.join(5)
         self.assertFalse(bridge.thread.is_alive())
         self.assertIsNotNone(bridge._process.poll())
+
+    def test_optional_reader_unavailable_does_not_restart(self):
+        source = f'print("STOP: No reset acknowledgement"); raise SystemExit({NFC_UNAVAILABLE_EXIT})'
+        bridge, events = self.make_bridge(source, restart_delays=(0, 0, 0))
+        bridge.start()
+        bridge.thread.join(5)
+        self.assertFalse(bridge.thread.is_alive())
+        self.assertEqual(events, [])
+        self.assertEqual(bridge.log_path.read_text().count('--- NFC reader started ---'), 1)
+        bridge.log.warning.assert_not_called()
+        bridge.log.error.assert_not_called()
+        self.assertTrue(any('continues without NFC' in str(call) for call in bridge.log.info.call_args_list))
+
+    def test_unavailable_during_recovery_keeps_failure_visible(self):
+        bridge, _ = self.make_bridge('', restart_delays=(0,))
+        bridge._read_process = Mock(side_effect=[
+            (1, 'Reader stopped after READY'),
+            (NFC_UNAVAILABLE_EXIT, 'No reset acknowledgement'),
+        ])
+        bridge.start()
+        bridge.thread.join(5)
+        self.assertFalse(bridge.thread.is_alive())
+        self.assertEqual(bridge._read_process.call_count, 2)
+        bridge.log.error.assert_called_once()
 
     def test_failed_reader_restarts_with_bounded_budget(self):
         bridge,events=self.make_bridge('print("STOP: NFC_EIO (-1)"); raise SystemExit(1)',

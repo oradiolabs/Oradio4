@@ -1,4 +1,5 @@
 """Hardware-free tests for the standalone reader."""
+import errno
 import sys
 import unittest
 from pathlib import Path
@@ -93,6 +94,25 @@ class ReaderTests(unittest.TestCase):
             with self.assertRaises(nfc.ReaderOffline):
                 self.reader.poll()
         self.assertEqual(self.transport.reset_init.call_count, 3)
+
+    def test_reset_address_nack_reports_unavailable(self):
+        transport = nfc._NCITransport(8, 0x28, '/dev/gpiochip0', 17, 27, Mock())
+        transport.gpio = Mock()
+        transport._active, transport._inactive = True, False
+        with patch.object(nfc.time, 'sleep'), patch.object(transport, 'write') as write:
+            for code in (errno.ENXIO, getattr(errno, "EREMOTEIO", errno.ENXIO)):
+                with self.subTest(errno=code), self.assertRaises(nfc.ReaderUnavailable):
+                    write.side_effect = OSError(code, 'NACK')
+                    transport.reset_init()
+
+            write.side_effect = OSError(errno.EIO, 'bus fault')
+            with self.assertRaises(OSError):
+                transport.reset_init()
+
+            write.side_effect = None
+            with patch.object(transport, 'read_packet', return_value=None):
+                with self.assertRaisesRegex(nfc.NFCError, 'Timeout waiting'):
+                    transport.reset_init()
 
     def test_initialization_failure_releases_transport(self):
         transport = nfc._NCITransport(8, 0x28, '/dev/gpiochip0', 17, 27, Mock())

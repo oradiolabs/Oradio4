@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import sys
 import time
 from dataclasses import dataclass
@@ -20,6 +21,10 @@ CMD_DEACT_IDLE = bytes.fromhex("21 06 01 00")
 
 class NFCError(Exception):
     """Recoverable PN7160, NCI or tag-read problem."""
+
+
+class ReaderUnavailable(NFCError):
+    """The optional I²C bus or reader did not respond at startup."""
 
 
 class TagReadTimeout(NFCError):
@@ -147,9 +152,11 @@ class _NCITransport:
         )
         try:
             self.bus = SMBus(self.bus_id)
-        except Exception:
+        except Exception as exc:
             self.gpio.release()
             self.gpio = None
+            if isinstance(exc, FileNotFoundError):
+                raise ReaderUnavailable(f"/dev/i2c-{self.bus_id} unavailable") from exc
             raise
         return self
 
@@ -236,7 +243,14 @@ class _NCITransport:
         time.sleep(0.15)
         self.state = "IDLE"
         self.credits = 0
-        self.write(CMD_RESET)
+        try:
+            self.write(CMD_RESET)
+        except OSError as exc:
+            if exc.errno in (errno.ENXIO, getattr(errno, "EREMOTEIO", errno.ENXIO)):
+                raise ReaderUnavailable(
+                    f"No reset acknowledgement on I²C bus {self.bus_id} at 0x{self.address:02x}"
+                ) from exc
+            raise
         self.wait_for(b"\x40\x00")
         ntf = self.read_packet(1.5)
         if ntf is None or ntf[:2] != b"\x60\x00":
