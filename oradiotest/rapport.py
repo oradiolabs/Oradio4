@@ -159,7 +159,7 @@ def _als_tekst(data: dict) -> str:
 
 def _als_excel(data: dict, pad: Path) -> None:
     from openpyxl import Workbook  # pylint: disable=import-outside-toplevel
-    from openpyxl.styles import Font  # pylint: disable=import-outside-toplevel
+    from openpyxl.styles import Alignment, Font  # pylint: disable=import-outside-toplevel
 
     boek = Workbook()
     blad = boek.active
@@ -193,6 +193,11 @@ def _als_excel(data: dict, pad: Path) -> None:
                          stap.get("opmerking", ""), stap.get("status", ""), stap.get("issue", ""),
                          data["getest_door"], datum, release, swid])
 
-    for kolom, breedte in zip("ABCDEFGHIJ", (12, 50, 50, 40, 13, 12, 14, 11, 14, 10)):
+    # Meerdere regels in een cel (bijv. één regel per mislukte test): tekstterugloop aan
+    for rij in blad.iter_rows(min_row=2):
+        for cel in rij:
+            cel.alignment = Alignment(wrap_text=True, vertical="top")
+    for kolom, breedte in zip("ABCDEFGHIJ", (16, 50, 40, 70, 13, 12, 14, 11, 22, 10)):
         blad.column_dimensions[kolom].width = breedte
+    blad.freeze_panes = "B2"
     boek.save(pad)
