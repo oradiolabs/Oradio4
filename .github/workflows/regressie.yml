@@ -47,6 +47,12 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           cat rapporten/regressie_*.txt >> "$GITHUB_STEP_SUMMARY" || echo "Geen rapport" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+          if [ -f rapporten/coverage.md ]; then
+            echo '<details><summary>Coverage per module (laagste eerst)</summary>' >> "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+            cat rapporten/coverage.md >> "$GITHUB_STEP_SUMMARY"
+            echo '</details>' >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Rapport bewaren (JSON, txt, Excel, coverage)
         if: always()
@@ -58,6 +64,7 @@ jobs:
             rapporten/*.txt
             rapporten/*.xlsx
             rapporten/coverage.xml
+            rapporten/coverage.md
           retention-days: 90
           if-no-files-found: warn
 

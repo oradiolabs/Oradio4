@@ -204,7 +204,7 @@ class GPIOService:
             oradio_log.error("Unknown led name: %s", led_name)
         else:
             with self._lock:
-                GPIO.output(LEDS[led_name], GPIO.LOW)
+                GPIO.output(LEDS[led_name], GPIO.HIGH)
 
     def set_led_off(self, led_name: str) -> None:
         """

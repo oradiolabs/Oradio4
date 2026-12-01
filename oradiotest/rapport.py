@@ -11,6 +11,7 @@ centraal gemaskeerd, vóórdat er iets wordt weggeschreven.
 """
 
 import json
+import os
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -44,15 +45,29 @@ def maskeer(waarde: Any) -> Any:
 
 
 def git_info(repo: Path) -> dict:
-    """Branch en korte commit van de repo waaruit getest wordt."""
+    """
+    Branch en korte commit van de code die getest is.
+
+    Bij een pull request test GitHub Actions een tijdelijke merge-commit van de
+    branch met main, zonder branchnaam ('HEAD'). Dan komen branch en commit uit
+    de pull request zelf; de merge-commit staat erbij als 'getest_als'.
+    """
+    event = os.environ.get("GITHUB_EVENT_PATH")
+    if os.environ.get("GITHUB_HEAD_REF") and event and Path(event).is_file():
+        pr = json.loads(Path(event).read_text(encoding="utf-8")).get("pull_request", {})
+        return {"versie": os.environ["GITHUB_HEAD_REF"],
+                "commit": pr.get("head", {}).get("sha", "onbekend")[:7],
+                "pull_request": pr.get("number"),
+                "getest_als": os.environ.get("GITHUB_SHA", "")[:7]}
+
     def git(*args):
         try:
             return subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True,
                                   timeout=10, check=False).stdout.strip()
         except (OSError, subprocess.SubprocessError):
             return ""
-    return {"versie": git("rev-parse", "--abbrev-ref", "HEAD") or "onbekend",
-            "commit": git("rev-parse", "--short", "HEAD") or "onbekend"}
+    branch = os.environ.get("GITHUB_REF_NAME") or git("rev-parse", "--abbrev-ref", "HEAD")
+    return {"versie": branch or "onbekend", "commit": git("rev-parse", "--short", "HEAD") or "onbekend"}
 
 
 @dataclass
@@ -123,15 +138,17 @@ def _als_tekst(data: dict) -> str:
     regels = [
         f"Suite:        {data['suite']}",
         f"Datum:        {data['datum_tijd']}",
-        f"Software:     {data['software'].get('versie')} ({data['software'].get('commit')})",
+        f"Software:     {data['software'].get('versie')} ({data['software'].get('commit')})"
+        + (f", pull request #{data['software']['pull_request']}" if data['software'].get('pull_request') else ""),
         f"Apparaat:     {data['apparaat'].get('serienummer')} - {data['apparaat'].get('hardware', '')}",
         f"Bediening:    {data['bediening']}",
         f"Getest door:  {data['getest_door']}",
         f"Eindstatus:   {data['eindstatus'].upper()}",
         "",
     ]
+    breedte = max((len(i) for i in data["checks"]), default=8) + 2
     for check_id, c in data["checks"].items():
-        regel = f"{c['status']:<13} {check_id:<12} {c['titel']}"
+        regel = f"{c['status']:<13} {check_id:<{breedte}} {c['titel']}"
         if c.get("opmerking"):
             regel += f"  -- {c['opmerking']}"
         if c.get("issue"):
@@ -157,8 +174,18 @@ def _als_excel(data: dict, pad: Path) -> None:
     for check_id, c in data["checks"].items():
         stappen = c.get("stappen") or []
         if not stappen:
-            actual = c.get("opmerking") or (json.dumps(c["bewijs"], ensure_ascii=False) if c.get("bewijs") else "")
-            blad.append([check_id, c["titel"], "", actual, c["status"], c.get("issue", ""),
+            bewijs = c.get("bewijs") or {}
+            if isinstance(bewijs, dict) and "tests" in bewijs:
+                # Regressie: een check is een groep pytest-tests
+                expected = f"{bewijs['tests']} test(s) geslaagd"
+                actual = (f"{bewijs['geslaagd']} geslaagd, {bewijs['afgekeurd']} afgekeurd, "
+                          f"{bewijs['overgeslagen']} overgeslagen")
+            else:
+                expected = ""
+                actual = json.dumps(bewijs, ensure_ascii=False) if bewijs else ""
+            if c.get("opmerking"):
+                actual = f"{actual}\n{c['opmerking']}".strip()
+            blad.append([check_id, c["titel"], expected, actual, c["status"], c.get("issue", ""),
                          data["getest_door"], datum, release, swid])
             continue
         for nr, stap in enumerate(stappen, start=1):

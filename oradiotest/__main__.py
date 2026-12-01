@@ -65,6 +65,9 @@ def run_regressie(args) -> int:
                        cwd=REPO, check=False)
         subprocess.run([sys.executable, "-m", "coverage", "xml", "-o", str(rapporten / "coverage.xml")],
                        cwd=REPO, check=False, capture_output=True)
+        markdown = subprocess.run([sys.executable, "-m", "coverage", "report", "--format=markdown",
+                                   "--sort=cover"], cwd=REPO, check=False, capture_output=True, text=True)
+        (rapporten / "coverage.md").write_text(markdown.stdout, encoding="utf-8")
 
     rapport = Rapport(
         suite="regressie", software=git_info(REPO),
