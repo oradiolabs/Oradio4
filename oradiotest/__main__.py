@@ -78,9 +78,11 @@ def run_regressie(args) -> int:
     for deel in sorted(delen_map.glob("*.json")):
         for check_id, u in sorted(json.loads(deel.read_text(encoding="utf-8")).items()):
             status = AFGEKEURD if u["afgekeurd"] else GESLAAGD if u["geslaagd"] else OVERGESLAGEN
+            bewijs = {k: u[k] for k in ("tests", "geslaagd", "afgekeurd", "overgeslagen")}
+            if u["fouten"]:
+                bewijs["details"] = u["fouten"]          # volledige pytest-uitvoer, alleen in de JSON
             rapport.check(check_id, u["titel"], status, duur_s=round(u["duur_s"], 2),
-                          bewijs={k: u[k] for k in ("tests", "geslaagd", "afgekeurd", "overgeslagen")},
-                          opmerking="\n".join(u["fouten"])[:2000])
+                          bewijs=bewijs, opmerking="\n".join(u.get("kort", [])))
     pad = rapport.schrijf(rapporten)
     print(f"\nRapport: {pad}\nEindstatus: {rapport.eindstatus.upper()}")
 

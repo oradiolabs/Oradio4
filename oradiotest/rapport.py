@@ -149,11 +149,11 @@ def _als_tekst(data: dict) -> str:
     breedte = max((len(i) for i in data["checks"]), default=8) + 2
     for check_id, c in data["checks"].items():
         regel = f"{c['status']:<13} {check_id:<{breedte}} {c['titel']}"
-        if c.get("opmerking"):
-            regel += f"  -- {c['opmerking']}"
         if c.get("issue"):
             regel += f"  [{c['issue']}]"
         regels.append(regel)
+        for opmerking in (c.get("opmerking") or "").splitlines():
+            regels.append(" " * (15 + breedte) + f"- {opmerking}")
     return "\n".join(regels) + "\n"
 
 

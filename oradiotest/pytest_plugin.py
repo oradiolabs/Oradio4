@@ -28,7 +28,7 @@ simulatie.activeer()
 
 _uitkomsten: dict[str, dict] = defaultdict(lambda: {"titel": "", "tests": 0, "geslaagd": 0,
                                                      "afgekeurd": 0, "overgeslagen": 0,
-                                                     "duur_s": 0.0, "fouten": []})
+                                                     "duur_s": 0.0, "fouten": [], "kort": []})
 
 
 def pytest_addoption(parser):
@@ -127,6 +127,7 @@ def pytest_collectreport(report):
         u["tests"] += 1
         u["afgekeurd"] += 1
         u["fouten"].append(str(report.longrepr)[-600:])
+        u["kort"].append(f"{stam}: laden mislukt ({str(report.longrepr).strip().splitlines()[-1][:150]})")
 
 
 @pytest.hookimpl(hookwrapper=True)
@@ -146,7 +147,26 @@ def pytest_runtest_makereport(item, call):
         else:
             u["afgekeurd"] += 1
             u["fouten"].append(f"{item.name}: {str(verslag.longrepr)[-600:]}")
+            naam, melding = _naam(item), _kort(verslag)
+            u["kort"].append(melding if naam in melding else f"{naam}: {melding}")
     del call
+
+
+def _naam(item) -> str:
+    """Parameter van de test (LedPlay) of anders de testnaam."""
+    callspec = getattr(item, "callspec", None)
+    return callspec.id if callspec else item.name
+
+
+def _kort(verslag) -> str:
+    """Eén regel: de foutmelding uit de assert, zonder 'AssertionError:' en traceback."""
+    crash = getattr(verslag.longrepr, "reprcrash", None)
+    tekst = crash.message if crash else str(verslag.longrepr)
+    regel = tekst.strip().splitlines()[0] if tekst.strip() else "onbekende fout"
+    for voorvoegsel in ("AssertionError: ", "Failed: "):
+        if regel.startswith(voorvoegsel):
+            regel = regel[len(voorvoegsel):]
+    return regel[:200]
 
 
 def pytest_sessionfinish(session, exitstatus):
