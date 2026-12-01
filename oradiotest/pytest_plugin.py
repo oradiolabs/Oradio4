@@ -115,18 +115,31 @@ def _check_van(item) -> tuple[str, str]:
         titel = marker.args[1] if len(marker.args) > 1 else item.name
         return marker.args[0], titel
     stam = Path(str(item.fspath)).stem
-    return f"UNIT-{stam}", f"Module-test {stam}"
+    return f"UNIT-{_kort_stam(stam)}", f"Module-test {stam}"
+
+
+def _kort_stam(stam: str) -> str:
+    """test_rms_service -> rms_service, state_machine_race_test -> state_machine_race."""
+    return stam.removeprefix("test_").removesuffix("_test")
+
+
+def _staart(tekst: str, maximaal: int = 1200) -> str:
+    """Het laatste deel van een lange tekst, beginnend aan het begin van een regel."""
+    if len(tekst) <= maximaal:
+        return tekst
+    stuk = tekst[-maximaal:]
+    return "…\n" + stuk[stuk.find("\n") + 1:] if "\n" in stuk else stuk
 
 
 def pytest_collectreport(report):
     """Een testbestand dat niet eens laadt, telt als afgekeurd."""
     if report.failed and str(report.fspath).endswith(".py"):
         stam = Path(str(report.fspath)).stem
-        u = _uitkomsten[f"UNIT-{stam}" if "module_test" in str(report.fspath) else f"LAAD-{stam}"]
+        u = _uitkomsten[f"UNIT-{_kort_stam(stam)}" if "module_test" in str(report.fspath) else f"LAAD-{stam}"]
         u["titel"] = u["titel"] or f"Testbestand {stam} laden"
         u["tests"] += 1
         u["afgekeurd"] += 1
-        u["fouten"].append(str(report.longrepr)[-600:])
+        u["fouten"].append(_staart(str(report.longrepr)))
         u["kort"].append(f"{stam}: laden mislukt ({str(report.longrepr).strip().splitlines()[-1][:150]})")
 
 
@@ -146,7 +159,7 @@ def pytest_runtest_makereport(item, call):
             u["overgeslagen"] += 1
         else:
             u["afgekeurd"] += 1
-            u["fouten"].append(f"{item.name}: {str(verslag.longrepr)[-600:]}")
+            u["fouten"].append(f"{item.name}:\n{_staart(str(verslag.longrepr))}")
             naam, melding = _naam(item), _kort(verslag)
             u["kort"].append(melding if naam in melding else f"{naam}: {melding}")
     del call

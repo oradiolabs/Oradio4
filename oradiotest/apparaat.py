@@ -8,9 +8,12 @@ verbinding (ControlMaster), zodat het wachtwoord maar één keer nodig is.
 """
 
 import ast
+import ipaddress
 import json
 import os
 import shlex
+import shutil
+import socket
 import subprocess
 from pathlib import Path
 
@@ -21,6 +24,72 @@ VERSIEBESTAND = "/var/log/oradio_sw_version.log"
 
 class GeenVerbinding(RuntimeError):
     """De Oradio is niet bereikbaar via SSH."""
+
+
+def zoek_adres(host: str) -> tuple[str | None, str]:
+    """
+    Zet de host om in een IPv4-adres. Overgenomen uit de Oradio3-eindcontrole.
+
+    Onder WSL wordt een .local-naam via Windows opgezocht: WSL2 geeft mDNS niet
+    door, en de gewone opzoeking in Linux wacht dan eerst seconden op een
+    DNS-time-out. Elders (Linux, macOS) via de eigen naamopzoeking.
+    Geeft (ip, methode) terug, of (None, uitleg) als het niet lukt.
+    """
+    try:
+        ipaddress.ip_address(host)
+        return host, "IP-adres opgegeven"
+    except ValueError:
+        pass
+
+    pogingen = []
+
+    def via_windows():
+        exe = shutil.which("powershell.exe")
+        if not exe:
+            pogingen.append("powershell.exe niet gevonden in PATH")
+            return None
+        try:
+            # stdin dicht: anders blijft powershell.exe vanuit WSL soms op de terminal wachten
+            p = subprocess.run(
+                [exe, "-NoProfile", "-NonInteractive", "-Command",
+                 f"[System.Net.Dns]::GetHostAddresses('{host}') | "
+                 "Where-Object { $_.AddressFamily -eq 'InterNetwork' } | "
+                 "Select-Object -First 1 -ExpandProperty IPAddressToString"],
+                stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=False)
+            uit = p.stdout.decode("utf-8", errors="replace").replace("\x00", "").replace("\ufeff", "")
+            for regel in (r.strip() for r in uit.splitlines() if r.strip()):
+                try:
+                    ipaddress.IPv4Address(regel)
+                    return regel
+                except ValueError:
+                    continue
+            pogingen.append(f"Windows gaf geen IPv4-adres (code {p.returncode})")
+        except subprocess.TimeoutExpired:
+            pogingen.append("Windows-opzoeking duurde langer dan 30 s")
+        except OSError as fout:
+            pogingen.append(f"powershell.exe niet te starten: {fout}")
+        return None
+
+    def via_systeem():
+        try:
+            return socket.getaddrinfo(host, 22, socket.AF_INET)[0][4][0]
+        except OSError as fout:
+            pogingen.append(f"eigen naamopzoeking: {fout}")
+            return None
+
+    versie = Path("/proc/version")
+    is_wsl = versie.exists() and "microsoft" in versie.read_text(errors="ignore").lower()
+    if is_wsl and host.endswith(".local"):
+        volgorde = ((via_windows, "via Windows (mDNS)"), (via_systeem, "eigen naamopzoeking"))
+    else:
+        volgorde = ((via_systeem, "eigen naamopzoeking"),)
+    for functie, methode in volgorde:
+        ip = functie()
+        if ip:
+            return ip, methode
+    return None, (f"'{host}' niet gevonden ({'; '.join(pogingen)}). Staat de Oradio aan en op "
+                  "hetzelfde netwerk? Gebruik anders het IP-adres: --host 192.168.x.y "
+                  "(hostname -I op de Oradio).")
 
 
 class EchteOradio:

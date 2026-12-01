@@ -197,7 +197,7 @@ def _als_excel(data: dict, pad: Path) -> None:
     for rij in blad.iter_rows(min_row=2):
         for cel in rij:
             cel.alignment = Alignment(wrap_text=True, vertical="top")
-    for kolom, breedte in zip("ABCDEFGHIJ", (16, 50, 40, 70, 13, 12, 14, 11, 22, 10)):
+    for kolom, breedte in zip("ABCDEFGHIJ", (24, 50, 40, 70, 13, 12, 14, 11, 22, 10)):
         blad.column_dimensions[kolom].width = breedte
     blad.freeze_panes = "B2"
     boek.save(pad)

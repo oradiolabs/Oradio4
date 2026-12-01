@@ -104,7 +104,14 @@ def run_op_oradio(args) -> int:
     bediening.zeg(f"\n== {args.suite}: {len(cases)} testcases ==\n")
     naam = bediening.vraag_tekst(f"{rol}, je naam:")
 
-    oradio = EchteOradio(args.host, args.gebruiker)
+    from oradiotest.apparaat import zoek_adres
+    ip, methode = zoek_adres(args.host)
+    if ip is None:
+        bediening.zeg(f"STOP: {methode}")
+        return 2
+    if ip != args.host:
+        bediening.zeg(f"{args.host} = {ip} ({methode})")
+    oradio = EchteOradio(ip, args.gebruiker)
     try:
         oradio.verbind()
     except GeenVerbinding as fout:
@@ -116,7 +123,7 @@ def run_op_oradio(args) -> int:
         suite=args.suite,
         software={**oradio.software(), "tests": git_info(REPO)},
         apparaat={"serienummer": oradio.serienummer(), "hardware": "Oradio4",
-                  "host": args.host, "python": python},
+                  "host": args.host, "ip": ip, "python": python},
         bediening="mens via terminal", getest_door=naam)
 
     def klaar(code: int) -> int:
