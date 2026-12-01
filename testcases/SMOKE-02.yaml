@@ -1,0 +1,14 @@
+# Uit VR_Smoke_tests_Oradio3_V2.0.0.xlsx. Controleer de verwachtingen voor de Oradio4.
+id: SMOKE-02
+titel: Oradio aanzetten en uitzetten
+suites: [functioneel]
+voorwaarde: SMOKE-01 (cold boot) geslaagd; de Oradio staat uit
+stappen:
+  - doe: Druk op de aan-knop (Play).
+    verwacht: |
+      Vrijwel direct een klik en de opstarttune.
+      De Play-led brandt.
+  - doe: Speel muziek en druk op de uit-knop (Stop).
+    verwacht: |
+      De muziek stopt, klik en uittune.
+      De Stop-led brandt.
