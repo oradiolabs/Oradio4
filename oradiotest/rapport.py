@@ -80,6 +80,8 @@ class Rapport:
     bediening: str
     getest_door: str = ""
     checks: dict = field(default_factory=dict)
+    extra: dict = field(default_factory=dict)   # wat een suite verder vastlegt (adres, oplevering, ...)
+    kop: dict = field(default_factory=dict)     # extra regels bovenaan de tekstversie: {label: waarde}
     start: datetime = field(default_factory=lambda: datetime.now().astimezone())
 
     def check(self, check_id: str, titel: str, status: str, *, duur_s: float | None = None,
@@ -115,6 +117,8 @@ class Rapport:
             "getest_door": self.getest_door,
             "checks": self.checks,
             "eindstatus": self.eindstatus,
+            **({"extra": maskeer(self.extra)} if self.extra else {}),
+            **({"kop": maskeer(self.kop)} if self.kop else {}),
         }
 
     def schrijf(self, map_: Path) -> Path:
@@ -138,14 +142,17 @@ def _als_tekst(data: dict) -> str:
     regels = [
         f"Suite:        {data['suite']}",
         f"Datum:        {data['datum_tijd']}",
-        f"Software:     {data['software'].get('versie')} ({data['software'].get('commit')})"
+        f"Software:     {data['software'].get('versie')}"
+        + (f" ({data['software']['commit']})" if data['software'].get('commit') else "")
         + (f", pull request #{data['software']['pull_request']}" if data['software'].get('pull_request') else ""),
         f"Apparaat:     {data['apparaat'].get('serienummer')} - {data['apparaat'].get('hardware', '')}",
         f"Bediening:    {data['bediening']}",
         f"Getest door:  {data['getest_door']}",
         f"Eindstatus:   {data['eindstatus'].upper()}",
-        "",
     ]
+    for label, waarde in (data.get("kop") or {}).items():
+        regels.append(f"{label + ':':<14}{waarde}")
+    regels.append("")
     breedte = max((len(i) for i in data["checks"]), default=8) + 2
     for check_id, c in data["checks"].items():
         regel = f"{c['status']:<13} {check_id:<{breedte}} {c['titel']}"
@@ -182,7 +189,11 @@ def _als_excel(data: dict, pad: Path) -> None:
                           f"{bewijs['overgeslagen']} overgeslagen")
             else:
                 expected = ""
-                actual = json.dumps(bewijs, ensure_ascii=False) if bewijs else ""
+                if isinstance(bewijs, dict):
+                    actual = "\n".join(f"{k}: {json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v}"
+                                        for k, v in bewijs.items())
+                else:
+                    actual = str(bewijs) if bewijs else ""
             if c.get("opmerking"):
                 actual = f"{actual}\n{c['opmerking']}".strip()
             blad.append([check_id, c["titel"], expected, actual, c["status"], c.get("issue", ""),

@@ -56,7 +56,7 @@ def test_informatiescherm(page, web_url):
     expect(status.get_by_text("5a3c9e01")).to_be_visible()
 
 
-@pytest.mark.check("WEB-NAV", "Navigatie werkt ook op een telefoonscherm")
+@pytest.mark.check("WEB-12", "Navigatie in de webinterface werkt op een telefoonscherm")
 def test_navigatie_smal_scherm(browser, web_url):
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     page = context.new_page()

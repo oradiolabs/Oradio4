@@ -1,0 +1,67 @@
+{
+  "_uitleg": "Instellingen voor de eindcontrole en de functionele test van de Oradio4. Uitleg per instelling: DEFAULT_CONFIG in oradiotest/eindcontrole.py. --host en --gebruiker op de opdrachtregel gaan voor.",
+  "host": "oradio.local",
+  "ssh_user": "pi",
+  "approved_versions": [],
+  "test_wifi_ssid": "Oradio",
+  "remove_test_wifi": false,
+  "i2c_bus": 1,
+  "supply_voltage": 12,
+  "max_temperature_c": 80,
+  "min_free_disk_mb": 500,
+  "usb": {
+    "timeout_s": 10
+  },
+  "volume": {
+    "timeout_s": 20,
+    "min_range_adc": 300,
+    "min_range_mixer": 30,
+    "min_correlation": 0.8
+  },
+  "light": {
+    "min_ambient": 50,
+    "max_ratio_covered": 0.3
+  },
+  "channel_test": true,
+  "channel_to_speaker": {
+    "1": "l",
+    "2": "r"
+  },
+  "phase_test": true,
+  "phase_test_frequency_hz": 200,
+  "phase_test_duration_s": 3,
+  "fresh_start": true,
+  "fresh_start_timeout_s": 30,
+  "test_wifi_return_timeout_s": 30,
+  "log_lines": {
+    "oradio_allowed": [],
+    "system_reject": [
+      "Undervoltage detected",
+      "FAT-fs",
+      "I/O error",
+      "Out of memory",
+      "EXT4-fs error",
+      "Remounting filesystem read-only",
+      "mmc0: Timeout"
+    ],
+    "system_allowed": [
+      "reserved mem: Skipping dt linux,cma-default",
+      "fchmod() of /sys/kernel/debug failed",
+      "90-alsa-restore.rules",
+      "nl80211: kernel reports: Registration to specific type not supported",
+      "bgscan simple: Failed to enable signal strength monitoring",
+      "brcmf_vif_set_mgmt_ie: vndr ie set error : -52",
+      "brcmf_p2p_send_action_frame: Unknown Frame"
+    ]
+  },
+  "rms": {
+    "automatic": true,
+    "url": "",
+    "key": "",
+    "timeout_s": 30
+  },
+  "music_overview": {
+    "enabled": true,
+    "timeout_s": 120
+  }
+}

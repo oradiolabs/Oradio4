@@ -65,7 +65,7 @@ jobs:
       - name: Run Linters and Deprecated Checks
         run: |
           source ~/.venv/bin/activate
-          export PYTHONPATH="$GITHUB_WORKSPACE/Main:$GITHUB_WORKSPACE/module_test"
+          export PYTHONPATH="$GITHUB_WORKSPACE/Main:$GITHUB_WORKSPACE/module_test:$GITHUB_WORKSPACE/tests/unit"
 
           # Collect all output into a single result file
           RESULT_FILE=lint_deprecated_result.txt
@@ -75,10 +75,10 @@ jobs:
           set +e
 
           # -----------------------------------------------------------------
-          # Pylint – covers Main/ and module_test/
+          # Pylint – covers Main/, module_test/ and tests/unit/
           # -----------------------------------------------------------------
           echo "### 🧹 Pylint analysis results" >> "$RESULT_FILE"
-          pylint Main/*.py module_test/*.py \
+          pylint Main/*.py module_test/*.py tests/unit/*.py \
             --rcfile=.github/workflows/.pylintrc \
             --output-format=text >> "$RESULT_FILE" 2>&1
           pylint_count=$(grep -Ec '^[^:]+:[0-9]+:[0-9]+: [A-Z][0-9]{4}:' "$RESULT_FILE" || true)
@@ -90,10 +90,10 @@ jobs:
           # -----------------------------------------------------------------
           # Ruff – static deprecation check via UP (pyupgrade) ruleset.
           # UP, fix diff flags deprecated builtins, stdlib aliases, and typing constructs.
-          # Covers both Main/ and module_test/.
+          # Covers Main/, module_test/ and tests/unit/.
           # -----------------------------------------------------------------
           echo "### 🧹 Ruff static deprecation analysis results" >> "$RESULT_FILE"
-          ruff check Main/*.py module_test/*.py \
+          ruff check Main/*.py module_test/*.py tests/unit/*.py \
             --select UP \
             --output-format=concise >> "$RESULT_FILE" 2>&1
           count_ruff=$(grep -Ec '^[^:]+:[0-9]+:[0-9]+: UP[0-9]{3,4}' "$RESULT_FILE" || true)
@@ -106,7 +106,7 @@ jobs:
           # Mypy – static type checking (deprecated typed APIs surfaced here)
           # -----------------------------------------------------------------
           echo "### 🧹 Mypy type-check results" >> "$RESULT_FILE"
-          mypy Main/*.py module_test/*.py \
+          mypy Main/*.py module_test/*.py tests/unit/*.py \
             --ignore-missing-imports \
             --enable-error-code=deprecated --report-deprecated-as-note \
             --no-error-summary >> "$RESULT_FILE" 2>&1
@@ -122,7 +122,7 @@ jobs:
           # The script exits 1 when any deprecations are found.
           # -----------------------------------------------------------------
           echo "### 🧹 Runtime deprecation analysis results" >> "$RESULT_FILE"
-          python3 module_test/deprecation_check.py Main/*.py module_test/*.py >> "$RESULT_FILE" 2>&1
+          python3 module_test/deprecation_check.py Main/*.py module_test/*.py tests/unit/*.py >> "$RESULT_FILE" 2>&1
           runtime_exit=$?
           count_runtime=$(grep -Ec '^DEPRECATION \(' "$RESULT_FILE" || true)
           if [ "$count_runtime" -eq 0 ] && [ "$runtime_exit" -eq 0 ]; then

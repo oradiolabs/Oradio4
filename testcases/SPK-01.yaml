@@ -1,8 +1,0 @@
-id: SPK-01
-titel: Beide luidsprekers aangesloten
-suites: [eindcontrole, functioneel]
-stappen:
-  - doe: Er speelt een toon, eerst links, dan rechts.
-    actie: speel_kanaal_toon
-    verwacht: Je hoort de toon eerst uit de linker, dan uit de rechter luidspreker.
-    vraag: Klonk de toon uit de juiste luidspreker, in de juiste volgorde?

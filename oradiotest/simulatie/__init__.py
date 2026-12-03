@@ -39,7 +39,7 @@ def activeer() -> None:
     if _actief:
         return
 
-    for pad in (str(MAIN), str(REPO / "module_test"), str(MODULES)):
+    for pad in (str(MAIN), str(MODULES)):
         if pad not in sys.path:
             sys.path.insert(0, pad)
 

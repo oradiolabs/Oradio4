@@ -1,8 +1,0 @@
-# Zelfde ID als de regressietest VOL-01.
-id: VOL-01
-titel: Volumeknop is aangesloten en regelt het volume
-suites: [eindcontrole, functioneel]
-voorwaarde: Er speelt muziek
-stappen:
-  - doe: Draai de volumeknop langzaam helemaal naar links en dan helemaal naar rechts.
-    verwacht: Het volume gaat vloeiend van zacht naar hard, zonder kraken of sprongen.

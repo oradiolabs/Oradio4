@@ -2,7 +2,7 @@
 # (het auto-blok); dat vraagt bouwblok 1 (een Oradio die je kunt starten).
 id: USB-03
 titel: USB-stick zonder ORADIO-label
-suites: [functioneel]
+suites: [functioneel]          # regressie erbij zodra het auto-blok draait (bouwblok 1)
 testdata: usb/zonder-label
 voorwaarde: Testschijf USB #2, schoongemaakt volgens PREP-03
 stappen:

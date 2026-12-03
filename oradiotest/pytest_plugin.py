@@ -3,13 +3,18 @@ pytest-plugin voor de regressie: zet de gesimuleerde Oradio klaar, geeft
 tests de bouwblokken als fixtures en schrijft na afloop het rapport.
 
 Wordt geladen door 'python -m oradiotest run --suite regressie' (met -p). De
-runner draait elk testbestand van module_test/ in een eigen pytest-proces,
+runner draait elk testbestand van tests/unit/ in een eigen pytest-proces,
 omdat die bestanden modules in sys.modules vervangen door stubs; elk proces
 schrijft een deel, en de runner maakt daar één rapport van.
 
 Een test koppelt zich aan een vaste check-ID met:
     @pytest.mark.check("VOL-01", "Volumeknop regelt het volume")
-Tests zonder marker (de bestaande module-tests) komen per bestand in het
+De ID-regel: een test met een functionele bedoeling krijgt het ID van de functionele testcase
+(een YAML-testcase of een stap van de eindcontrole). Hoort er geen functionele testcase bij
+(foutinjectie, een test op één component, de testbibliotheek zelf), dan technisch=True:
+    @pytest.mark.check("VOL-02", "Kapotte volumeknop geeft een incident", technisch=True)
+TST-03 controleert die regel.
+Tests zonder marker (de unittests in tests/unit/) komen per bestand in het
 rapport, als UNIT-<bestandsnaam>.
 """
 
@@ -38,7 +43,8 @@ def pytest_addoption(parser):
 
 
 def pytest_configure(config):
-    config.addinivalue_line("markers", "check(id, titel): koppel deze test aan een vaste check-ID")
+    config.addinivalue_line("markers", "check(id, titel, technisch=False): koppel deze test aan een vaste check-ID;"
+                            " technisch=True als er geen functionele testcase bij hoort")
 
 
 ##### Fixtures: de bouwblokken ############################
@@ -115,7 +121,7 @@ def _check_van(item) -> tuple[str, str]:
         titel = marker.args[1] if len(marker.args) > 1 else item.name
         return marker.args[0], titel
     stam = Path(str(item.fspath)).stem
-    return f"UNIT-{_kort_stam(stam)}", f"Module-test {stam}"
+    return f"UNIT-{_kort_stam(stam)}", f"Unittest {stam}"
 
 
 def _kort_stam(stam: str) -> str:
@@ -135,7 +141,7 @@ def pytest_collectreport(report):
     """Een testbestand dat niet eens laadt, telt als afgekeurd."""
     if report.failed and str(report.fspath).endswith(".py"):
         stam = Path(str(report.fspath)).stem
-        u = _uitkomsten[f"UNIT-{_kort_stam(stam)}" if "module_test" in str(report.fspath) else f"LAAD-{stam}"]
+        u = _uitkomsten[f"UNIT-{_kort_stam(stam)}" if "unit" in Path(str(report.fspath)).parts else f"LAAD-{stam}"]
         u["titel"] = u["titel"] or f"Testbestand {stam} laden"
         u["tests"] += 1
         u["afgekeurd"] += 1

@@ -41,7 +41,7 @@ def test_knop_regelt_volume(i2c, volume, sonde, commandos):
     assert sonde.command(VOLUME_CHANGED), "Geen VOLUME_CHANGED op de bus na draaien"
 
 
-@pytest.mark.check("VOL-02", "Kapotte volumeknop geeft een incident en de Oradio blijft draaien")
+@pytest.mark.check("VOL-02", "Kapotte volumeknop geeft een incident en de Oradio blijft draaien", technisch=True)
 def test_knop_kapot(i2c, volume, sonde):
     i2c.laat_falen(MCP3021_ADDRESS)
     try:

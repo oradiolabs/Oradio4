@@ -15,18 +15,13 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 
-# De bestaande niet-interactieve module-tests draaien mee in de regressie
-MODULE_TESTS = [
-    "module_test/state_machine_race_test.py",
-    "module_test/test_rms_service.py",
-    "module_test/test_wifi_service.py",
-    "module_test/test_thread_template.py",
-]
+# De unittests (voorheen in module_test/) draaien mee in de regressie, elk in een eigen proces
+UNIT_TESTS = sorted(f"tests/unit/{p.name}" for p in (REPO / "tests" / "unit").glob("test_*.py"))
 
 
 def run_regressie(args) -> int:
     """
-    Draai tests/regressie in één pytest-proces en elk module_test-bestand in
+    Draai tests/regressie in één pytest-proces en elk bestand in tests/unit/ in
     een eigen proces (die bestanden zetten stubs in sys.modules). Elk proces
     schrijft een deel; daarvan wordt één rapport gemaakt.
     """
@@ -49,7 +44,7 @@ def run_regressie(args) -> int:
         coverage = False
         print("pytest-cov niet geïnstalleerd: geen coverage-rapport")
 
-    groepen = [["tests/regressie"]] + [[m] for m in MODULE_TESTS]
+    groepen = [["tests/regressie"]] + [[u] for u in UNIT_TESTS]
     exitcodes = []
     for nr, groep in enumerate(groepen):
         opdracht = [sys.executable, "-m", "pytest", "-p", "oradiotest.pytest_plugin", *groep,
@@ -91,120 +86,9 @@ def run_regressie(args) -> int:
 
 
 def run_op_oradio(args) -> int:
-    # pylint: disable=import-outside-toplevel,too-many-locals,too-many-branches,too-many-statements
-    from oradiotest.apparaat import EchteOradio, GeenVerbinding
-    from oradiotest.bediening import ConsoleBediening, Stoppen
-    from oradiotest.rapport import (Rapport, git_info, GESLAAGD, AFGEKEURD,
-                                    ONVOLLEDIG, OVERGESLAGEN)
-    from oradiotest import testcases as tc
-
-    bediening = ConsoleBediening()
-    cases = tc.laad(Path(args.testcases), args.suite, args.alleen)
-    rol = "Productiemedewerker" if args.suite == "eindcontrole" else "Tester"
-    bediening.zeg(f"\n== {args.suite}: {len(cases)} testcases ==\n")
-    naam = bediening.vraag_tekst(f"{rol}, je naam:")
-
-    from oradiotest.apparaat import zoek_adres
-    ip, methode = zoek_adres(args.host)
-    if ip is None:
-        bediening.zeg(f"STOP: {methode}")
-        return 2
-    if ip != args.host:
-        bediening.zeg(f"{args.host} = {ip} ({methode})")
-    oradio = EchteOradio(ip, args.gebruiker)
-    try:
-        oradio.verbind()
-    except GeenVerbinding as fout:
-        bediening.zeg(f"STOP: {fout}")
-        return 2
-
-    python = oradio.python_versie()
-    rapport = Rapport(
-        suite=args.suite,
-        software={**oradio.software(), "tests": git_info(REPO)},
-        apparaat={"serienummer": oradio.serienummer(), "hardware": "Oradio4",
-                  "host": args.host, "ip": ip, "python": python},
-        bediening="mens via terminal", getest_door=naam)
-
-    def klaar(code: int) -> int:
-        for case in cases:
-            if case["id"] not in rapport.checks:
-                rapport.check(case["id"], case["titel"], ONVOLLEDIG, opmerking="Niet uitgevoerd")
-        pad = rapport.schrijf(Path(args.rapporten))
-        bediening.zeg(f"\nRapport: {pad}\nEindstatus: {rapport.eindstatus.upper()}")
-        return code
-
-    # 1. Is dit een Oradio4?
-    is_oradio4, uit = oradio.is_oradio4()
-    rapport.check("ID-01", "Apparaat is een Oradio4", GESLAAGD if is_oradio4 else AFGEKEURD,
-                  bewijs={"map": "~/Oradio4/Main", "gevonden": is_oradio4})
-    if not is_oradio4:
-        bediening.zeg(f"STOP: {args.host} is geen Oradio4 (geen ~/Oradio4/Main). {uit}")
-        return klaar(1)
-
-    # 2. Is het de Oradio voor je? Leds knipperen, de mens antwoordt j.
-    try:
-        while True:
-            bediening.zeg("De leds van de verbonden Oradio gaan nu knipperen...")
-            oradio.knipper_leds()
-            antwoord = bediening.vraag_ja("Knipperden de leds op de Oradio voor je?", opnieuw=True)
-            if antwoord is not None:
-                break
-    except Stoppen:
-        antwoord = False
-    except RuntimeError as fout:
-        bediening.zeg(f"STOP: {fout}")
-        rapport.check("ID-02", "Leds knipperen op de Oradio voor de tester", ONVOLLEDIG, opmerking=str(fout))
-        return klaar(1)
-    rapport.check("ID-02", "Leds knipperen op de Oradio voor de tester", GESLAAGD if antwoord else AFGEKEURD)
-    if not antwoord:
-        bediening.zeg("STOP: verbonden met een andere Oradio. Controleer het adres (--host).")
-        return klaar(1)
-
-    # 3. SYS-02: dezelfde Python als de regressie
-    verwacht = (REPO / ".python-version").read_text(encoding="utf-8").strip()
-    rapport.check("SYS-02", "Python-versie gelijk aan .python-version",
-                  GESLAAGD if python == verwacht else AFGEKEURD,
-                  bewijs={"oradio": python, "verwacht": verwacht})
-    if python != verwacht:
-        bediening.zeg(f"LET OP: Python {python} op de Oradio, {verwacht} verwacht (SYS-02 afgekeurd)")
-
-    # 4. De testcases, stap voor stap
-    gestopt = False
-    for case in cases:
-        if gestopt:
-            rapport.check(case["id"], case["titel"], ONVOLLEDIG, opmerking="Run afgebroken")
-            continue
-        bediening.zeg(f"\n--- {case['id']}: {case['titel']} ---")
-        if case.get("voorwaarde"):
-            bediening.zeg(f"Voorwaarde: {case['voorwaarde']}")
-        stappen = []
-        try:
-            for nr, stap in enumerate(case["stappen"], start=1):
-                bediening.zeg(f"\nStap {nr}: {stap['doe']}")
-                if stap.get("actie"):
-                    oradio.actie(stap["actie"])
-                bediening.zeg(f"Verwacht: {str(stap['verwacht']).strip()}")
-                a = bediening.beoordeel(stap.get("vraag", "Klopt dit?"))
-                stappen.append({"doe": stap["doe"], "verwacht": str(stap["verwacht"]).strip(),
-                                "status": a.status, "opmerking": a.opmerking, "issue": a.issue})
-        except Stoppen:
-            gestopt = True
-        statussen = [s["status"] for s in stappen]
-        if AFGEKEURD in statussen:
-            status = AFGEKEURD
-        elif gestopt:
-            status = ONVOLLEDIG
-        elif statussen and all(s == OVERGESLAGEN for s in statussen):
-            status = OVERGESLAGEN
-        else:
-            status = GESLAAGD
-        issues = ", ".join(s["issue"] for s in stappen if s["issue"])
-        opmerkingen = "; ".join(s["opmerking"] for s in stappen if s["opmerking"])
-        rapport.check(case["id"], case["titel"], status, stappen=stappen,
-                      opmerking=opmerkingen, issue=issues)
-
-    return klaar(0 if rapport.eindstatus == GESLAAGD else 1)
+    """Eindcontrole of functionele test op een echte Oradio4 (zie oradiotest/eindcontrole.py)."""
+    from oradiotest.eindcontrole import start  # pylint: disable=import-outside-toplevel
+    return start(args, args.suite)
 
 
 def compare(args) -> int:
@@ -238,10 +122,12 @@ def main() -> int:
     run.add_argument("--suite", required=True, choices=["regressie", "functioneel", "eindcontrole"])
     run.add_argument("--device", choices=["simulatie", "oradio"],
                      help="Standaard: simulatie voor regressie, oradio voor de andere suites")
-    run.add_argument("--host", default="oradio.local", help="Adres van de Oradio (standaard oradio.local)")
-    run.add_argument("--gebruiker", default="pi", help="SSH-gebruiker (standaard pi)")
+    run.add_argument("--host", help="Adres van de Oradio (standaard uit de config: oradio.local)")
+    run.add_argument("--gebruiker", help="SSH-gebruiker (standaard uit de config: pi)")
+    run.add_argument("--config", help="Config voor eindcontrole en functionele test"
+                                      " (standaard oradiotest/eindcontrole_config.json)")
     run.add_argument("--rapporten", default="rapporten", help="Map voor de rapporten")
-    run.add_argument("--testcases", default=str(REPO / "testcases"), help="Map met YAML-testcases")
+    run.add_argument("--testcases", default=str(REPO / "tests" / "functioneel"), help="Map met YAML-testcases")
     run.add_argument("--alleen", nargs="*", help="Alleen deze testcase-ID's")
     run.add_argument("--uitgebreid", action="store_true", help="Regressie: toon elke test")
 
