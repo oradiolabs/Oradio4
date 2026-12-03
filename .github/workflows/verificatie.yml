@@ -1,0 +1,91 @@
+name: Verify main
+
+# Step 6 of "How we work": after every merge to main a "Verify main" issue appears.
+# A tester, or any team member other than the maker, runs the functional tests on a
+# real Oradio4 and closes the issue. Three days without verification: a reminder to the
+# team (repository variable VERIFIERS: GitHub logins, comma separated), except the maker.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 7 * * *'     # daily at 07:17 UTC: look for issues that need a reminder
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+
+jobs:
+  new-verification:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Open a "Verify main" issue, close the previous one
+        run: |
+          gh label create verify --repo "$REPO" --color FBCA04 \
+            --description "main waiting for verification on a real Oradio4" --force
+          gh label create reminded --repo "$REPO" --color C5DEF5 \
+            --description "reminder sent" --force
+
+          SHA="${GITHUB_SHA::7}"
+          PR=$(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" --jq '.[0].number // empty')
+          MAKER=$(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" --jq '.[0].user.login // empty')
+          [ -z "$MAKER" ] && MAKER="$GITHUB_ACTOR"
+          TITLE=$(git log -1 --format=%s 2>/dev/null || true)
+          [ -z "$TITLE" ] && TITLE=$(gh api "repos/$REPO/commits/$GITHUB_SHA" --jq '.commit.message' | head -1)
+
+          {
+            echo "\`main\` @ $SHA is waiting for verification on a real Oradio4."
+            echo
+            echo "Change: $TITLE${PR:+ (#$PR)}"
+            echo "Maker: $MAKER"
+            echo
+            echo "**Who:** a tester, or otherwise any team member other than the maker."
+            echo
+            echo "**What:**"
+            echo "1. Install \`main\` @ $SHA on an Oradio4."
+            echo "2. Run the functional tests: \`python -m oradiotest run --suite functioneel --host <oradio>\` (see \`oradiotest/README.md\`), plus what the PR asks under *For the verifier*."
+            echo "3. Close this issue with a comment: passed, or the bug issues you opened. Attach the report (txt or xlsx)."
+            echo
+            echo "Something fails? Open a bug issue; it goes through the same steps."
+          } > body.md
+
+          NEW=$(gh issue create --repo "$REPO" --title "Verify main @ $SHA" --label verify --body-file body.md)
+          echo "Opened $NEW"
+
+          # A verification of the newest main also covers the earlier merges
+          for n in $(gh issue list --repo "$REPO" --label verify --state open --json number,url \
+                       --jq ".[] | select(.url != \"$NEW\") | .number"); do
+            gh issue close "$n" --repo "$REPO" --comment "Superseded by $NEW: verifying the newest main covers this one too."
+          done
+
+  reminder:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remind the team after three days
+        env:
+          VERIFIERS: ${{ vars.VERIFIERS }}
+        run: |
+          if [ -z "$VERIFIERS" ]; then
+            echo "::warning::Repository variable VERIFIERS is empty; no reminders sent."
+            exit 0
+          fi
+          LIMIT=$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          gh issue list --repo "$REPO" --label verify --state open --json number,createdAt,body,labels \
+            --jq ".[] | select(.createdAt < \"$LIMIT\") | select([.labels[].name] | index(\"reminded\") | not)
+                 | \"\(.number) \(.body | capture(\"Maker: (?<m>[^\\\\s]+)\").m // \"\")\"" |
+          while read -r NUMBER MAKER; do
+            MENTIONS=""
+            for login in $(echo "$VERIFIERS" | tr ',' ' '); do
+              [ "$login" != "$MAKER" ] && MENTIONS="$MENTIONS @$login"
+            done
+            gh issue comment "$NUMBER" --repo "$REPO" \
+              --body "Reminder: this \`main\` has not been verified for three days.$MENTIONS, can one of you verify it on a real Oradio4?"
+            gh issue edit "$NUMBER" --repo "$REPO" --add-label reminded
+          done

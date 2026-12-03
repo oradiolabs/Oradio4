@@ -9,13 +9,30 @@ Oradio4 is the successor of [Oradio3](https://github.com/oradiolabs/Oradio3).
 It started as a copy of Oradio3 `main` at commit `084f719`, without its history.
 Oradio3 continues to exist and is maintained separately.
 
-### Working in the research phase
+### How we work: the test is the agreement
 
-- Each experiment lives in its own branch, named `exp/<topic>`.
-- Pull requests to `main` are only checked on one thing: `main` still installs
-  and the Oradio4 starts.
-- Describe in each pull request what the experiment wanted to find out and what
-  it showed, also when the result is negative.
+There are no separate requirement or test-plan documents. The agreement about what
+Oradio4 does is the functional test itself. A wish goes from the longlist via one
+issue, one branch and one pull request to `main`; a verified `main` is a release.
+
+1. **Pick.** Take an item from the longlist, a bug or an idea. Open an issue with the
+   *Change* template (or *Bug report*) and assign yourself.
+2. **Scope.** Two sentences in the issue: the problem we solve, and what we
+   deliberately do *not* do. In doubt? Ask for a reaction in the issue before building.
+3. **Build.** In your own branch, with AI where it helps. Keep it small: two pull
+   requests of a few days rather than one of a month.
+4. **Deliver.** The pull request holds the code *and* the functional test, new or
+   changed (see `tests/` and `oradiotest/README.md`). CI runs the lint check and the
+   regression test; a colleague reviews.
+5. **Merge.** Green and approved goes to `main` (squash, with the title of the PR).
+6. **Verify.** After every merge a *Verify main* issue appears. A tester, or otherwise
+   any team member other than the maker, runs the functional tests on a real Oradio4
+   and closes the issue with the result. Something fails: open a bug issue. After three
+   days without verification the team gets a reminder.
+7. **Release.** A verified `main` gets a tag.
+
+Research experiments may still live in an `exp/<topic>` branch (use the *Experiment*
+template); whatever goes to `main` follows the steps above.
 
 ## Installation
 
