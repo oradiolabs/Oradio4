@@ -1,0 +1,16 @@
+# Uit VR_Oradio3_V2.0.0.xlsx. In de simulatie wordt dit later automatisch
+# (het auto-blok); dat vraagt bouwblok 1 (een Oradio die je kunt starten).
+id: USB-03
+titel: USB-stick zonder ORADIO-label
+suites: [functioneel]          # regressie erbij zodra het auto-blok draait (bouwblok 1)
+testdata: usb/zonder-label
+voorwaarde: Testschijf USB #2, schoongemaakt volgens PREP-03
+stappen:
+  - doe: De stick zit in de Oradio en de voeding is los. Sluit de voeding aan.
+    verwacht: De opstartcyclus begint.
+  - doe: Wacht tot het opstarten klaar is.
+    verwacht: Aankondiging dat de USB-stick ontbreekt; de Stop-led knippert.
+    auto:
+      toestand: StateUSBAbsent
+      geluid: usb_removed
+      led: {stop: knipperen}

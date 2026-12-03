@@ -1,0 +1,8 @@
+# Voor oradiotest: regressie (simulatie), functionele test en eindcontrole.
+# De Oradio-pakketten zelf staan in .github/workflows/oradio_modules.txt.
+pytest
+pytest-cov
+pytest-playwright
+openpyxl
+pyyaml
+httpx

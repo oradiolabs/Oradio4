@@ -1,0 +1,14 @@
+# Nieuw (staat niet in de Excel). In de regressie getest met Playwright op een
+# nagebootst telefoonscherm (tests/regressie/test_web.py); hier op echte telefoons.
+id: WEB-12
+titel: Navigatie in de webinterface op een telefoonscherm
+suites: [functioneel]
+voorwaarde: De webinterface is actief (WEB-01); test op ten minste een iPhone en een Android-telefoon
+stappen:
+  - doe: Tik onderin op Netwerk.
+    verwacht: Het scherm "Verbind Oradio met WiFi-netwerk" verschijnt.
+  - doe: Tik op Speellijsten.
+    verwacht: Het scherm "Speellijsten beheren" verschijnt.
+  - doe: Tik op Knoppen.
+    verwacht: Het scherm "Speellijst aan knop koppelen" verschijnt.
+    vraag: Klopt dit, en past alles op het scherm zonder zijwaarts te scrollen?

@@ -1,0 +1,85 @@
+name: Regressie
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write          # bij rood op main maakt de workflow een issue
+
+jobs:
+  regressie:
+    runs-on: ubuntu-24.04-arm          # 64-bit ARM, net als de Oradio4 (Raspberry Pi OS 64-bit)
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Python, dezelfde versie als op de Oradio
+        uses: actions/setup-python@v6
+        with:
+          python-version-file: .python-version
+
+      - name: Cache pip
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: pip-arm-${{ hashFiles('.github/workflows/oradio_modules.txt', 'requirements-test.txt') }}
+
+      - name: Pakketten
+        run: |
+          pip install --upgrade pip
+          pip install -r .github/workflows/oradio_modules.txt -r requirements-test.txt
+
+      - name: Browser voor de webtests
+        run: playwright install --with-deps chromium
+
+      - name: Regressie op de gesimuleerde Oradio
+        run: python -m oradiotest run --suite regressie
+
+      - name: Samenvatting
+        if: always()
+        run: |
+          echo '### Regressie' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat rapporten/regressie_*.txt >> "$GITHUB_STEP_SUMMARY" || echo "Geen rapport" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          if [ -f rapporten/coverage.md ]; then
+            echo '<details><summary>Coverage per module (laagste eerst)</summary>' >> "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+            cat rapporten/coverage.md >> "$GITHUB_STEP_SUMMARY"
+            echo '</details>' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Rapport bewaren (JSON, txt, Excel, coverage)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: regressie-rapport
+          path: |
+            rapporten/*.json
+            rapporten/*.txt
+            rapporten/*.xlsx
+            rapporten/coverage.xml
+            rapporten/coverage.md
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Issue bij rood op main
+        if: failure() && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "De regressie op \`main\` is rood na commit ${GITHUB_SHA::7}."
+            echo
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo
+            echo '```'
+            cat rapporten/regressie_*.txt 2>/dev/null || echo "Geen rapport"
+            echo '```'
+          } > issue.md
+          gh issue create --title "Regressie rood op main (${GITHUB_SHA::7})" --body-file issue.md
