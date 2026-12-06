@@ -1,9 +1,9 @@
 """
 Bouwblok Apparaat, uitvoering 'echte Oradio': hulpmiddelen voor de Oradio4 via SSH.
 
-De SSH-verbinding zelf, het opzoeken van het adres en de stappen staan in eindcontrole.py
-(overgezet uit de Oradio3-eindcontrole). Hier staat wat uit de Oradio4-code van deze
-checkout wordt afgeleid.
+De SSH-verbinding zelf, het opzoeken en knipperen van de Oradio's en de stappen staan in
+eindcontrole.py (overgezet uit de Oradio3-eindcontrole). Hier staat wat uit de Oradio4-code
+van deze checkout wordt afgeleid.
 """
 
 import ast
@@ -36,25 +36,3 @@ def led_pins() -> list[int]:
             return pins
     raise RuntimeError("LEDS niet gevonden in Main/gpio_service.py")
 
-
-def knipper_script(pins: list[int], keer: int = 5) -> str:
-    """
-    Shell-script voor op de Oradio: alle leds een paar keer laten knipperen met pinctrl
-    (leds zijn actief laag: dl = aan, dh = uit) en daarna terugzetten zoals ze stonden.
-    """
-    lijst = " ".join(str(p) for p in pins)
-    return f"""
-PINS="{lijst}"
-STAND=""
-for p in $PINS; do
-  if pinctrl get $p | grep -q '| hi'; then STAND="$STAND dh"; else STAND="$STAND dl"; fi
-done
-i=0
-while [ $i -lt {keer} ]; do
-  for p in $PINS; do pinctrl set $p op dl; done; sleep 0.3
-  for p in $PINS; do pinctrl set $p op dh; done; sleep 0.3
-  i=$((i+1))
-done
-set -- $STAND
-for p in $PINS; do pinctrl set $p op $1; shift; done
-"""
