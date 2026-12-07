@@ -50,7 +50,7 @@ jobs:
             echo "**What:**"
             echo "1. Install \`main\` @ $SHA on an Oradio4."
             echo "2. Run the functional tests: \`python -m oradiotest run --suite functioneel --host <oradio>\` (see \`oradiotest/README.md\`), plus what the PR asks under *For the verifier*."
-            echo "3. Close this issue with a comment: passed, or the bug issues you opened. Attach the report (txt or xlsx)."
+            echo "3. Close this issue with a comment: passed, or the reverts and bug issues that followed. Attach the report."
             echo
             echo "Fails because of one pull request? Revert it and reopen its issue. No single cause? Open a bug issue; it starts again at step 1."
           } > body.md
