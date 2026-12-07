@@ -52,16 +52,17 @@ jobs:
             echo "2. Run the functional tests: \`python -m oradiotest run --suite functioneel --host <oradio>\` (see \`oradiotest/README.md\`), plus what the PR asks under *For the verifier*."
             echo "3. Close this issue with a comment: passed, or the bug issues you opened. Attach the report (txt or xlsx)."
             echo
-            echo "Something fails? Open a bug issue; it goes through the same steps."
+            echo "Fails because of one pull request? Revert it and reopen its issue. No single cause? Open a bug issue; it starts again at step 1."
           } > body.md
 
           NEW=$(gh issue create --repo "$REPO" --title "Verify main @ $SHA" --label verify --body-file body.md)
           echo "Opened $NEW"
 
-          # A verification of the newest main also covers the earlier merges
+          # Point earlier, still open verifications to the newest main; a person decides to close them
           for n in $(gh issue list --repo "$REPO" --label verify --state open --json number,url \
                        --jq ".[] | select(.url != \"$NEW\") | .number"); do
-            gh issue close "$n" --repo "$REPO" --comment "Superseded by $NEW: verifying the newest main covers this one too."
+            gh issue comment "$n" --repo "$REPO" \
+              --body "A newer \`main\` is waiting in $NEW. If you verify that one, close this issue with a link to its report."
           done
 
   reminder:
