@@ -14,6 +14,7 @@ Oradio3 continues to exist and is maintained separately.
 There are no separate requirement or test-plan documents. The agreement about what
 Oradio4 does is the functional test itself. A wish goes from the longlist via one
 issue, one branch and one pull request to `main`; a verified `main` is a release.
+To learn more about why we work this way: see [Oradio4: De test is de afspraak](https://stichtingoradio.sharepoint.com/sites/StichtingOradioOneDrive/_layouts/15/Doc.aspx?sourcedoc=%7BF20BBF2D-F64E-494D-9086-1422879FC13F%7D).
 
 1. **Pick.** Take an item from the longlist, a bug or an idea. Open an issue with the
    *Change* template (or *Bug report*) and assign yourself.
@@ -22,13 +23,16 @@ issue, one branch and one pull request to `main`; a verified `main` is a release
 3. **Build.** In your own branch, with AI where it helps. Keep it small: two pull
    requests of a few days rather than one of a month.
 4. **Deliver.** The pull request holds the code *and* the functional test, new or
-   changed (see `tests/` and `oradiotest/README.md`). CI runs the lint check and the
-   regression test; a colleague reviews.
+   changed (see `tests/` and `oradiotest/README.md`). The description says what
+   changed, what the risk is and how to test it. CI runs the lint check and the
+   regression test; a colleague reviews, and a tester looks at the functional test.
 5. **Merge.** Green and approved goes to `main` (squash, with the title of the PR).
 6. **Verify.** After every merge a *Verify main* issue appears. A tester, or otherwise
    any team member other than the maker, runs the functional tests on a real Oradio4
-   and closes the issue with the result. Something fails: open a bug issue. After three
-   days without verification the team gets a reminder.
+   and closes the issue with the report; the report names the commit.
+   If the test fails because of one pull request: revert it and reopen its issue.
+   No single cause: open a bug issue, which starts again at step 1. After three days
+   without verification the team gets a reminder.
 7. **Release.** A verified `main` gets a tag.
 
 Research experiments may still live in an `exp/<topic>` branch (use the *Experiment*
