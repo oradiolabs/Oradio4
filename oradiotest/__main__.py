@@ -87,7 +87,12 @@ def run_regressie(args) -> int:
 
 def run_op_oradio(args) -> int:
     """Eindcontrole of functionele test op een echte Oradio4 (zie oradiotest/eindcontrole.py)."""
-    from oradiotest.eindcontrole import start  # pylint: disable=import-outside-toplevel
+    try:
+        from oradiotest.eindcontrole import start  # pylint: disable=import-outside-toplevel
+    except ModuleNotFoundError as e:
+        pakket = {"yaml": "pyyaml"}.get(e.name or "", e.name)
+        print(f"Python-pakket {pakket} ontbreekt. Installeer eerst: pip install openpyxl pyyaml")
+        return 1
     return start(args, args.suite)
 
 
@@ -127,8 +132,7 @@ def main() -> int:
     run.add_argument("--config", help="Config voor eindcontrole en functionele test"
                                       " (standaard oradiotest/eindcontrole_config.json)")
     run.add_argument("--rapporten", default="rapporten", help="Map voor de rapporten")
-    run.add_argument("--testcases", default=str(REPO / "tests" / "functioneel"), help="Map met YAML-testcases")
-    run.add_argument("--alleen", nargs="*", help="Alleen deze testcase-ID's")
+    run.add_argument("--alleen", nargs="*", help="Functionele test: van de checks met stappen alleen deze ID's")
     run.add_argument("--uitgebreid", action="store_true", help="Regressie: toon elke test")
 
     cmp_ = sub.add_parser("compare", help="Vergelijk rapporten")

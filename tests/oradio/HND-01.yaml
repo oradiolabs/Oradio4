@@ -1,0 +1,8 @@
+id: HND-01
+titel: Klantwifi opgeslagen
+suites: [eindcontrole]
+volgorde: 130
+stap: 13 Klantwifi
+uitvoering: eindcontrole.s13_handover
+verwacht: >-
+  Het wifinetwerk van de klant is opgeslagen op de Oradio. Alleen als de hele test geslaagd is.

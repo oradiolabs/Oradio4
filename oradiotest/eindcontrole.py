@@ -29,8 +29,8 @@ Wat veranderd is ten opzichte van de Oradio3-versie:
 - Elke stap heeft een vaste check-ID; het rapport is het gemeenschappelijke oradiotest-formaat
   (JSON, txt, Excel). Rapport, logarchief en muziekoverzicht van een run beginnen met dezelfde
   naam: <suite>_<serienummer>_<starttijd>.
-- De functionele test draait dezelfde stappen zonder oplevering en zonder USB-leestest, en
-  daarna de YAML-testcases.
+- Welke checks in welke suite draaien, en in welke volgorde, staat in de catalogus
+  (tests/oradio/<id>.yaml); de functionele test draait daarmee ook de checks met stappen.
 - Het muziekoverzicht gebruikt tools/USB_Muziek2pdf.sh uit deze repo.
 
 Status: de stappen, commando's en logmeldingen komen uit de Oradio3-eindcontrole en zijn
@@ -59,9 +59,10 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+from oradiotest import catalogus
 from oradiotest import testcases as tc
 from oradiotest.apparaat import led_pins
-from oradiotest.bediening import ConsoleBediening
+from oradiotest.bediening import ConsoleBediening, Stoppen
 from oradiotest.rapport import Rapport, git_info
 
 REPO = Path(__file__).resolve().parent.parent
@@ -257,18 +258,6 @@ def read_line(prompt: str, secret: bool = False) -> str:
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
         os.close(fd)
-
-
-QUIT_ANSWERS = ("q", "quit")
-
-
-def ask_line(prompt: str) -> str:
-    """A question to the tester. The answer q (or quit) does the same as Ctrl-C: it stops the test,
-    after which the script asks whether the data collected so far should be removed."""
-    answer = read_line(prompt).strip()
-    if answer.lower() in QUIT_ANSWERS:
-        raise KeyboardInterrupt
-    return answer
 
 
 def password_input(prompt: str) -> str:
@@ -501,9 +490,12 @@ def resolve_address(host: str, every: bool = False):
                 except ValueError:
                     continue
             if not found:
-                error = p.stderr.decode("utf-8", errors="replace").strip().splitlines()
-                attempts.append(f"Windows gaf geen IPv4-adres (code {p.returncode}"
-                                f"{': ' + error[0][:120] if error else ''}; uitvoer {output.strip()[:80]!r})")
+                error = p.stderr.decode("utf-8", errors="replace")
+                if re.search(r"onbekend|No such host|not known|niet bekend", error, re.I):
+                    attempts.append("Windows kent de naam niet")
+                else:
+                    first = (error.strip().splitlines() or [output.strip()] or [""])[0]
+                    attempts.append(f"Windows gaf geen adres (code {p.returncode}{': ' + first[:80] if first else ''})")
             return found
         except subprocess.TimeoutExpired:
             attempts.append("Windows-opzoeking duurde langer dan 30 s")
@@ -528,7 +520,10 @@ def resolve_address(host: str, every: bool = False):
         try:
             return [a[4][0] for a in socket.getaddrinfo(host, 22, socket.AF_INET)]
         except OSError as e:
-            attempts.append(f"eigen naamopzoeking: {e}")
+            if isinstance(e, socket.gaierror) and e.errno in (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", -5)):
+                attempts.append(f"{'Linux' if sys.platform.startswith('linux') else 'deze computer'} kent de naam niet")
+            else:
+                attempts.append(f"eigen naamopzoeking: {e.strerror or e}")
             return []
 
     def ssh_port_open(ip: str) -> bool:
@@ -558,7 +553,7 @@ def resolve_address(host: str, every: bool = False):
                         found.append((ip, method))
         if found or not tried:
             return found, "" if found else f"niet gevonden ({'; '.join(attempts)})"
-        return found, f"gevonden als {', '.join(tried)}, maar geen SSH (poort 22)"
+        return found, f"gevonden als {', '.join(tried)}, maar SSH (poort 22) antwoordt niet"
     for func, method in order:
         candidates = list(dict.fromkeys(func()))
         for ip in candidates:
@@ -572,11 +567,8 @@ def resolve_address(host: str, every: bool = False):
                 note += f"; ook gevonden: {', '.join(others)}" if others else ""
                 return ip, method + note
     if tried:
-        return None, (f"'{host}' gevonden als {', '.join(tried)}, maar daar antwoordt niemand op poort 22 (SSH). "
-                      "Staat de Oradio aan en op het testnetwerk? Vul anders het IP-adres in bij \"host\" in de config "
-                      "(hostname -I op de Oradio).")
-    return None, (f"'{host}' niet gevonden ({'; '.join(attempts)}). Staat de Oradio aan en op het "
-                  "testnetwerk? Vul anders het IP-adres in bij \"host\" in de config (hostname -I op de Oradio).")
+        return None, f"{host} gevonden als {', '.join(tried)}, maar SSH (poort 22) antwoordt niet"
+    return None, f"{host} niet gevonden ({'; '.join(attempts)})"
 
 
 def rms_call(base_url: str, key: str, path: str, body: dict | None = None) -> dict:
@@ -815,8 +807,8 @@ class Ticker:
     when the step ends. say() prints a normal line without garbling the status line."""
     FRAMES = "|/-\\"
 
-    def __init__(self, clock, text: str, limit: float | None = None):
-        self.clock, self.text, self.limit = clock, text, limit
+    def __init__(self, text: str, limit: float | None = None):
+        self.text, self.limit = text, limit
         self.t0 = time.monotonic()
         self.on_screen = False
         self.lock = threading.Lock()
@@ -849,7 +841,7 @@ class Ticker:
         while not self.done.is_set():
             s = int(time.monotonic() - self.t0)
             limit = f" (max {int(self.limit)} s)" if self.limit else ""
-            line = f"{self.clock()} {self.FRAMES[frame % 4]} {self.text}  {s} s{limit}"
+            line = f"{self.FRAMES[frame % 4]} {self.text}  {s} s{limit}"
             with self.lock:
                 sys.stdout.write("\r\033[K" + line[:shutil.get_terminal_size((100, 20)).columns - 1])
                 sys.stdout.flush()
@@ -913,6 +905,30 @@ def sort_probes(probes: list[tuple[str, str, str, int, str]]) -> tuple[list[dict
             seen[entry["serienummer"]] = f"{name} ({ip})"
             oradio4s.append(entry)
     return oradio4s, others, failed
+
+
+TIP_NOT_FOUND = ("Staat de Oradio aan en op het testnetwerk? Geef anders het IP-adres mee: --host <ip>"
+                 " (op de Oradio: hostname -I)")
+
+
+class TestcaseOradio:
+    """What a step of a check may do on the Oradio (oradiotest.testcases): run a command,
+    and wait for messages in oradio.log."""
+
+    def __init__(self, check: "FinalCheck"):
+        self.check = check
+
+    def nu(self) -> int:
+        try:
+            return self.check.remote_now()
+        except (ValueError, IndexError):  # no answer from the Oradio: then from this computer
+            return int(time.time()) - 5
+
+    def actie(self, script: str) -> tuple[int, str]:
+        return self.check.r(script, 60)
+
+    def wacht_op_log(self, meldingen: list[str], sinds: int, binnen: float) -> tuple[bool, list[str]]:
+        return self.check.wait_for_log(meldingen, sinds, binnen)
 
 
 class NotChosen(Exception):
@@ -1010,46 +1026,39 @@ class Oradio:
         shutil.rmtree(self.tmp, ignore_errors=True)
 
 
-# Vaste check-ID's per stap: dezelfde ID's als in de regressie waar het om hetzelfde gaat
-# (BTN-01, VOL-01, ...), zodat 'oradiotest compare' ze naast elkaar zet.
-STAP_IDS = {
-    "01 Verbinding":                ("CON-01", "Verbinding met de Oradio"),
-    "Verbinding":                   ("CON-02", "Oradio bleef bereikbaar tijdens de test"),
-    "01 Oradio4":                   ("ID-01", "Apparaat is een Oradio4"),
-    "01 Leds knipperen":            ("ID-02", "Leds knipperen op de Oradio voor de tester"),
-    "01 Identiteit":                ("ID-03", "Serienummer leesbaar"),
-    "01 Python":                    ("SYS-02", "Python-versie gelijk aan .python-version"),
-    "01 Softwareversie":            ("SW-01", "Softwareversie en commit bekend (eindcontrole: goedgekeurd)"),
-    "01 Testwifi":                  ("NET-01", "Verbonden met de testwifi"),
-    "02 Verse start":               ("FRS-01", "Verse start met lege logs"),
-    "03 Voeding":                   ("PWR-01", "Voeding: 12V-contract, geen onderspanning"),
-    "03 Diensten":                  ("SVC-01", "Diensten actief, geen herstarts"),
-    "03 Opslag":                    ("STO-01", "Opslag schrijfbaar en genoeg vrije ruimte"),
-    "04 USB presets":               ("STK-01", "Presets op de stick wijzen naar muziek"),
-    "04 USB ongeldige bestanden":   ("STK-02", "Geen ongeldige bestanden op de stick"),
-    "04 USB hardware":              ("STK-03", "Stick is een USB 2-stick met vfat en een serienummer"),
-    "04 USB leestest":              ("STK-04", "Leestest over de hele stick, gemiddeld minstens 20 MB/s"),
-    "04 USB communicatie":          ("STK-05", "Geen USB-resets, ontkoppelingen of FAT-waarschuwingen"),
-    "05 Logs bij opstart":          ("LOG-01", "Geen foutmeldingen bij het opstarten"),
-    "06 Knoppen":                   ("BTN-01", "Knoppen Play, 1, 2, 3 en Stop werken"),
-    "07 Volume":                    ("VOL-01", "Volumeknop regelt het volume"),
-    "08 Luidsprekers":              ("SPK-01", "Beide luidsprekers aangesloten, juiste kant"),
-    "08 Fase luidsprekers":         ("SPK-02", "Luidsprekers in fase"),
-    "09 Lichtsensor":               ("LGT-01", "Lichtsensor en achtergrondlicht"),
-    "10 Webinterface":              ("WEB-01", "Webinterface via OradioAP"),
-    "11 RMS":                       ("RMS-03", "SYS_INFO komt aan in RMS"),
-    "12 Systeem na test":           ("SYS-01", "Geen onderspanning, temperatuur en diensten na de test"),
-    "12 Logs tijdens test":         ("LOG-02", "Geen foutmeldingen tijdens de test"),
-    "12 Geen crash of traceback":   ("LOG-03", "Geen crash of traceback"),
-    "13 Klantwifi":                 ("HND-01", "Klantwifi opgeslagen"),
-    "13 Oradio Identifier":         ("HND-02", "Oradio Identifier in RMS"),
-    "13 Omgeving":                  ("HND-03", "Omgeving in RMS"),
-    "13 Bewaartermijn":             ("HND-04", "Bewaartermijn in RMS"),
-    "13 Muziekoverzicht":           ("HND-05", "Muziekoverzicht op de stick"),
-    # Alleen bij een fout in het script in een stap die uit meer controles bestaat
-    "03 Voeding, diensten, opslag, USB en logs": ("RUN-03", "Stap 03 uitgevoerd zonder fout in het script"),
-    "12 Systeem en logs na de test":             ("RUN-12", "Stap 12 uitgevoerd zonder fout in het script"),
-}
+# The checks come from the catalogue (tests/oradio/<id>.yaml): per check the ID, title, suites,
+# the order on the Oradio, and the step name under which this script records the result.
+CATALOGUS = catalogus.laad()
+STAP_IDS = {c["stap"]: (c["id"], c["titel"]) for c in CATALOGUS if c.get("stap")}
+TITELS = {c["id"]: c["titel"] for c in CATALOGUS}
+# Code that is not a step of its own: choosing the Oradio happens before the test, run() is the test
+NIET_IN_DE_LUS = {"choose_oradio", "run"}
+NA_GESLAAGDE_TEST = {"s13_handover"}  # the handover only after a complete pass
+
+
+def plan(suite: str, alleen: list[str] | None = None) -> list[tuple[int, str, object]]:
+    """What runs on the Oradio in this suite, in order: (volgorde, "code", method name) once per
+    method of the final check, and (volgorde, "stappen", check) per check with steps. With
+    alleen, only those checks with steps run (the steps of the final check always run)."""
+    code: dict[str, int] = {}
+    stappen = []
+    for c in catalogus.voor_suite(CATALOGUS, suite):
+        for methode in catalogus.eindcontrole_code(c):
+            if methode not in NIET_IN_DE_LUS:
+                code[methode] = min(code.get(methode, 10**6), catalogus.volgorde(c))
+        if c.get("stappen") and not catalogus.eindcontrole_code(c) and (not alleen or c["id"] in alleen):
+            stappen.append((catalogus.volgorde(c), "stappen", c))
+    items = [(v, "code", m) for m, v in code.items()] + stappen
+    return sorted(items, key=lambda i: (i[0], 0 if i[1] == "code" else 1, str(i[2] if i[1] == "code" else i[2]["id"])))
+
+
+def checks_van(methode: str, suite: str) -> list[dict]:
+    """The checks that one method of the final check records in this suite."""
+    return [c for c in catalogus.voor_suite(CATALOGUS, suite) if methode in catalogus.eindcontrole_code(c)]
+
+
+def in_suite(check_id: str, suite: str) -> bool:
+    return any(c["id"] == check_id and suite in c["suites"] for c in CATALOGUS)
 
 
 def check_id(naam: str) -> tuple[str, str]:
@@ -1064,7 +1073,10 @@ class FinalCheck:
         self.args, self.cfg, self.suite = args, cfg, suite
         self.python_on_device = ""
         self.software_commit = ""  # commit of the software on the Oradio (from its version file)
-        self.yaml_resultaten: list[dict] = []  # functionele test: de YAML-testcases
+        self.yaml_resultaten: list[dict] = []  # checks with steps (oradiotest.testcases)
+        self.usb_device: str | None = None     # from s04_usb, for s04_usb_read_test
+        self.ui = ConsoleBediening(invoer=read_line)
+        self.tester_notes: list[dict] = []     # from judge(), for the next record_step
         self.start = time.monotonic()
         self.stamp = datetime.now()  # start of the test; the same for every file of this run
         self.steps: dict[str, dict] = {}
@@ -1094,29 +1106,36 @@ class FinalCheck:
         serial = str(self.report.get("serienummer") or "onbekend").replace("/", "-")
         return folder / f"{self.suite}_{serial}_{self.stamp:%Y%m%d-%H%M%S}_{suffix}"
 
-    def clock(self) -> str:
-        s = int(time.monotonic() - self.start)
-        return f"[{s // 60}:{s % 60:02d}]"
-
     def record_step(self, name: str, status: str, **evidence):
+        # What the tester saw (judge() with n) goes with the step that asked it
+        if self.tester_notes:
+            notes = "\n".join(n["opmerking"] for n in self.tester_notes if n["opmerking"])
+            issues = ", ".join(n["issue"] for n in self.tester_notes if n["issue"])
+            if notes:
+                evidence["opmerking"] = "\n".join(x for x in (evidence.get("opmerking"), notes) if x)
+            if issues:
+                evidence["issue"] = issues
+            self.tester_notes = []
         self.steps[name] = {"status": status, "t_s": round(time.monotonic() - self.start, 1), **evidence}
-        colour = {"geslaagd": "\033[32m", "afgekeurd": "\033[31m"}.get(status, "\033[33m")
-        reason = evidence.get("reden", "")
         cid, _ = check_id(name)
-        print(f"{self.clock()} {colour}{status.upper():10}\033[0m {cid:<7} {name}" + (f" — {reason}" if reason else ""))
+        self.ui.status(status, cid, name, evidence.get("reden", ""), evidence.get("opmerking", ""))
 
+    # All questions go through oradiotest.bediening, the same as in the checks with steps:
+    # ">> question", answers j / n / q (q stops the test, exactly as Ctrl-C does).
     def ask(self, text: str) -> str:
-        """Ask the tester; q (or quit) stops the test, exactly as Ctrl-C does."""
-        return ask_line(f"{self.clock()} >> {text} ")
+        return self.ui.vraag(text)
 
     def yes_no(self, text: str) -> bool:
-        """True for j/ja, False for n/nee; asks again for anything else."""
-        while True:
-            a = self.ask(text + " [j/n/q]").lower()
-            if a in ("j", "ja", "y"):
-                return True
-            if a in ("n", "nee"):
-                return False
+        """A choice (another Oradio, clean up, try again): j or n."""
+        return self.ui.ja_nee(text)
+
+    def judge(self, text: str) -> bool:
+        """A verdict about the Oradio. With n the tester says what he saw and gives a GitHub issue;
+        both go with the step that is recorded next (record_step)."""
+        answer = self.ui.beoordeel(text)
+        if not answer.ja:
+            self.tester_notes.append({"opmerking": answer.opmerking, "issue": answer.issue})
+        return answer.ja
 
     def r(self, script, timeout=10, stdin=None):
         return self.o.run(script, timeout=timeout, stdin=stdin)
@@ -1210,7 +1229,7 @@ true  # the exit code must reflect the SSH connection, not whether the last look
             version, gitinfo = "ongeldig", ""
         self.report["softwareversie"] = version
         self.software_commit = software_commit(gitinfo)
-        print(f"{self.clock()} Serienummer: {serial}   Versie: {version}   Netwerk: {info.get('WIFI')}")
+        print(f"Serienummer: {serial}   Versie: {version}   Netwerk: {info.get('WIFI')}")
         # The serial number comes from the Oradio itself (OTP memory, same source as RMS)
         if re.fullmatch(r"[0-9a-fA-F]{8}", serial):
             self.record_step("01 Identiteit", PASSED, serienummer=serial)
@@ -1285,11 +1304,11 @@ true  # the exit code must reflect the SSH connection, not whether the last look
         url = rms["url"] or re.sub(r"/records/?$", "", info.get("RMS_SERVER_URL", "").strip())
         key = rms["key"] or info.get("RMS_SERVER_KEY", "").strip()
         if not (url and key):
-            print(f"{self.clock()} RMS: adres of sleutel niet gevonden; RMS wordt handmatig gecontroleerd")
+            print(f"RMS: adres of sleutel niet gevonden; RMS wordt handmatig gecontroleerd")
             return
         ok, text = rms_check_key(url, key)
         self.report["rms_api"] = {"url": url, "controle": text}   # the key itself is not reported
-        print(f"{self.clock()} RMS: {text}" + ("" if ok else "; RMS wordt handmatig gecontroleerd"))
+        print(f"RMS: {text}" + ("" if ok else "; RMS wordt handmatig gecontroleerd"))
         if ok:
             self.rms_url, self.rms_key = url, key
 
@@ -1318,7 +1337,7 @@ true  # the exit code must reflect the SSH connection, not whether the last look
             self.record_step("02 Verse start", REJECTED, reden=f"logs niet veiliggesteld ({e}); geen verse start, niets gewist")
             return
         # 2. Stop, empty, start
-        print(f"{self.clock()} Verse start: Oradio en MPD worden herstart, wacht op het startgeluid...")
+        print(f"Verse start: Oradio en MPD worden herstart, wacht op het startgeluid...")
         # Same order as tools/USB_sync.sh: stop oradio, mpd, mpd.socket (otherwise
         # the socket starts mpd again as soon as someone connects); start in reverse order,
         # so that mpd takes over its sockets from mpd.socket. This makes the Oradio really silent.
@@ -1356,7 +1375,7 @@ true  # the exit code must reflect the SSH connection, not whether the last look
         self.report["diensten_voor_verse_start"] = {
             "gestopt": re.findall(r"GESTOPT=(\S+)", out), "draaiden_niet": not_active}
         if not_active:
-            print(f"{self.clock()} Let op: draaiden niet voor de verse start: {', '.join(not_active)}")
+            print(f"Let op: draaiden niet voor de verse start: {', '.join(not_active)}")
         # 3. Wait until start-up is complete (last STARTUP step in oradio_control.py)
         t0 = time.monotonic()
         limit = self.cfg["fresh_start_timeout_s"]
@@ -1368,8 +1387,11 @@ true  # the exit code must reflect the SSH connection, not whether the last look
         else:
             self.record_step("02 Verse start", REJECTED, reden=f"opstart niet binnen {limit} s afgerond", archief=str(archive))
 
-    def s03_automatic(self):
-        # Power supply: log line from the current boot + independent register readout + undervoltage
+    # Steps 03-05 used to be one method (s03_automatic). Each now has its own code, so that an error
+    # in one does not make the others incomplete, and the catalogue decides per check in which suite
+    # and order it runs (the read test only in the final check).
+    def s03_power(self):
+        """PWR-01: log line from the current boot + independent register readout + undervoltage."""
         lines = self.log_lines_since(self.start_epoch)  # since fresh start (or boot)
         pwr = [r for r in lines if "Power supply:" in r or "operating profiles" in r]
         i2c = self.i2c()
@@ -1398,7 +1420,9 @@ true  # the exit code must reflect the SSH connection, not whether the last look
             self.record_step("03 Voeding", INCOMPLETE, reden="PD-register niet leesbaar en geen 12V-logregel", **evidence)
         self.report["i2c_start"] = i2c
 
-        # Services
+    def s03_services(self):
+        """SVC-01: Oradio, MPD and NetworkManager active, no restarts, no StateError, no failed units."""
+        lines = self.log_lines_since(self.start_epoch)
         code, out = self.r("for s in oradio mpd NetworkManager; do echo \"$s=$(systemctl is-active $s)\"; done;"
                            " echo NRESTART=$(systemctl show oradio -p NRestarts --value)", 8)
         d = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
@@ -1412,7 +1436,8 @@ true  # the exit code must reflect the SSH connection, not whether the last look
         else:
             self.record_step("03 Diensten", PASSED, diensten=d)
 
-        # Storage: root file system writable and enough free space
+    def s03_storage(self):
+        """STO-01: root file system writable and enough free space."""
         _, out = self.r("echo \"OPTIONS=$(findmnt -no OPTIONS /)\"; echo \"FREE_KB=$(df -Pk / | awk 'NR==2{print $4}')\"", 5)
         d = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
         options = d.get("OPTIONS", "").split(",")
@@ -1427,14 +1452,26 @@ true  # the exit code must reflect the SSH connection, not whether the last look
         else:
             self.record_step("03 Opslag", PASSED, **evidence)
 
-        # USB stick: presets and invalid files, the stick itself, a read test, kernel messages
+    def s04_usb(self):
+        """STK-01/02 (presets, invalid files) and STK-03 (the stick itself)."""
         self.usb_content()
-        device = self.usb_hardware()
-        if device:
-            self.usb_read_test(device)
+        self.usb_device = self.usb_hardware()
+
+    def s04_usb_read_test(self):
+        """STK-04, after s04_usb (needs the device) and before s04_usb_communication (which then also
+        sees USB resets caused by reading)."""
+        if self.usb_device:
+            self.usb_read_test(self.usb_device)
+        elif self.cfg["usb"]["read_test"]:
+            self.record_step("04 USB leestest", INCOMPLETE, reden="niet uitgevoerd: geen stick gevonden (zie STK-03)")
+
+    def s04_usb_communication(self):
+        """STK-05: kernel messages about the stick since the fresh start."""
         self.usb_communication()
 
-        # Logs: system/kernel (journald, priority err+) and Oradio ERROR/CRITICAL from oradio.log
+    def s05_logs_at_start(self):
+        """LOG-01: system/kernel (journald, priority err+) and Oradio ERROR/CRITICAL from oradio.log."""
+        lines = self.log_lines_since(self.start_epoch)
         _, sysout = self.r("sudo -n journalctl -b -p err -o cat --no-pager | grep -v '^$' | tail -200", 8)
         ora = [r for r in lines if re.search(r" - (ERROR|CRITICAL) - ", r)]
         self.classify_logs("05 Logs bij opstart", sysout.splitlines(), ora)
@@ -1445,7 +1482,7 @@ true  # the exit code must reflect the SSH connection, not whether the last look
            this shows the stick is readable and correctly configured;
         2. invalid files: nothing in Muziek that Muziek/.mpdignore excludes."""
         t0 = time.monotonic()
-        with Ticker(self.clock, "USB-inhoud controleren (presets, ongeldige bestanden)", self.cfg["usb"]["timeout_s"]):
+        with Ticker("USB-inhoud controleren (presets, ongeldige bestanden)", self.cfg["usb"]["timeout_s"]):
             code, out = self.r(f"python3 -c {shlex.quote(USB_CONTENT_PY)}", self.cfg["usb"]["timeout_s"])
         self.report["usb_controle_duur_s"] = round(time.monotonic() - t0, 1)
         try:
@@ -1504,7 +1541,7 @@ while [ -n "$SYS" ] && [ "$SYS" != "/" ]; do
 done
 true
 '''
-        with Ticker(self.clock, "USB-stick zelf controleren", 10):
+        with Ticker("USB-stick zelf controleren", 10):
             code, out = self.r(script, 10)
         info = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
         self.report["usb_hardware"] = info
@@ -1534,11 +1571,11 @@ true
         a test that does not finish or a stick that is too slow is incomplete."""
         u = self.cfg["usb"]
         if not u["read_test"]:
-            return
+            return  # off in the config; in which suites it runs is in tests/oradio/STK-04.yaml
         blocks, block_mb, min_speed = u["read_blocks"], u["read_block_mb"], u["min_read_mb_s"]
         # Per block: twice the time it takes at the minimum speed, at least 15 s
         per_block = max(15, int(2 * block_mb / min_speed))
-        print(f"{self.clock()} USB-leestest: {blocks} x {block_mb} MB lezen (hoogstens {blocks * per_block} s)...")
+        print(f"USB-leestest: {blocks} x {block_mb} MB lezen (hoogstens {blocks * per_block} s)...")
         count = block_mb // 4  # dd blocks of 4 MiB
         script = f'''
 export LC_ALL=C
@@ -1579,7 +1616,7 @@ echo "KLAAR"
                            f"  {int(done_mb)}/{total_mb} MB")
 
         t0 = time.monotonic()
-        with Ticker(self.clock, f"USB-leestest {progress_bar(0)}  blok 1/{blocks}  0/{total_mb} MB",
+        with Ticker(f"USB-leestest {progress_bar(0)}  blok 1/{blocks}  0/{total_mb} MB",
                     blocks * per_block) as ticker:
             code, out = self.o.run_stream(script, blocks * per_block + 30, show)
         duration = round(time.monotonic() - t0, 1)
@@ -1649,7 +1686,7 @@ echo "KLAAR"
             self.record_step(name, REJECTED, reden=f"{len(rejected)} afkeurmelding(en)", afkeur=rejected[:20], te_beoordelen=rest[:20])
         elif rest:
             print("\n".join("     | " + r[:160] for r in rest[:15]))
-            verdict = self.yes_no(f"{len(rest)} onbekende foutmelding(en) hierboven. Zijn deze bekend en onschuldig?")
+            verdict = self.judge(f"{len(rest)} onbekende foutmelding(en) hierboven. Zijn deze bekend en onschuldig?")
             self.record_step(name, PASSED if verdict else REJECTED,
                              reden="" if verdict else "onbekende logmeldingen niet vrijgegeven",
                              te_beoordelen=rest[:20], oordeel_testpersoon=verdict)
@@ -1679,7 +1716,7 @@ echo "KLAAR"
                 missing.append(label)
         mpc = self.mpc_status()
         silent = "[playing]" not in mpc
-        led = self.yes_no("Brandde bij elke knop de juiste LED, en hoorde je bij Play, 1, 2 en 3 muziek?")
+        led = self.judge("Brandde bij elke knop de juiste LED, en hoorde je bij Play, 1, 2 en 3 muziek?")
         evidence = dict(knoppen=per_button, mpc_na_stop=mpc.splitlines()[:2], leds_bevestigd=led)
         if missing:
             self.record_step("06 Knoppen", REJECTED,
@@ -1699,7 +1736,7 @@ echo "KLAAR"
         limit = float(v.get("timeout_s", 20))
         step_min = v.get("min_range_mixer", 30)
         self.ask("Druk op Play en wacht tot je muziek hoort. Druk dan op Enter")
-        print(f"{self.clock()} Draai de volumeknop een keer flink zachter en weer harder (of andersom)")
+        print(f"Draai de volumeknop een keer flink zachter en weer harder (of andersom)")
         command = self.o._base() + ["bash -c " + shlex.quote(
             f"$HOME/.venv/bin/python3 -c {shlex.quote(VOLUME_PY)} {self.cfg['i2c_bus']} {limit}")]
         process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -1725,10 +1762,10 @@ echo "KLAAR"
                 bottom = mix if bottom is None else min(bottom, mix)
                 if not down and top - mix >= step_min:
                     down = True
-                    print(f"{self.clock()}   zachter: gezien")
+                    print(f"  zachter: gezien")
                 if not up and mix - bottom >= step_min:
                     up = True
-                    print(f"{self.clock()}   harder: gezien")
+                    print(f"  harder: gezien")
                 if down and up and self.volume_follows(points, v)[0]:
                     followed = True
                     break
@@ -1738,15 +1775,15 @@ echo "KLAAR"
             process.kill()
             process.wait()
         if followed:
-            print(f"{self.clock()}   volume volgt de knop, je kunt stoppen met draaien")
+            print(f"  volume volgt de knop, je kunt stoppen met draaien")
         else:
-            print(f"{self.clock()}   geen goede volumeverandering gezien binnen {int(limit)} s")
+            print(f"  geen goede volumeverandering gezien binnen {int(limit)} s")
         ok, errors, measured = self.volume_follows(points, v)
         if not (down and up):
             errors.insert(0, "volume ging niet beide kanten op mee ("
                              + ", ".join(r for r, seen in (("zachter", down), ("harder", up)) if not seen)
                              + " niet gezien)")
-        heard = self.yes_no("Volgde het hoorbare volume de knop, zonder vervorming?")
+        heard = self.judge("Volgde het hoorbare volume de knop, zonder vervorming?")
         evidence = dict(metingen=len(points), zachter_gezien=down, harder_gezien=up, gehoord=heard, **measured)
         if measured["metingen_geldig"] < 5:
             self.record_step("07 Volume", INCOMPLETE, reden="te weinig metingen",
@@ -1805,7 +1842,7 @@ echo "KLAAR"
         channel is set in channel_to_speaker."""
         evidence = {}
         if self.cfg["channel_test"]:
-            print(f"{self.clock()} Druk op Stop (muziek uit) en ga VOOR de Oradio staan.")
+            print(f"Druk op Stop (muziek uit) en ga VOOR de Oradio staan.")
             self.ask("Druk op Enter om te beginnen. Luister vlakbij elke luidspreker")
             answers = []
             mapping = self.cfg.get("channel_to_speaker", {"1": "l", "2": "r"})
@@ -1824,8 +1861,8 @@ echo "KLAAR"
                 answers.append(a)
             all_answers = answers
         else:
-            left = self.yes_no("Luister dicht bij de LINKER luidspreker. Hoorbaar en zonder vervorming?")
-            right = self.yes_no("Luister dicht bij de RECHTER luidspreker. Hoorbaar en zonder vervorming?")
+            left = self.judge("Luister dicht bij de LINKER luidspreker. Hoorbaar en zonder vervorming?")
+            right = self.judge("Luister dicht bij de RECHTER luidspreker. Hoorbaar en zonder vervorming?")
             evidence = {"links": left, "rechts": right}
             all_answers = [left, right]
         if all(all_answers):
@@ -1845,7 +1882,7 @@ echo "KLAAR"
         results = {}
         while True:
             for name, polarity in (("in fase", 1), ("tegenfase", -1)):
-                print(f"{self.clock()} Speelt nu: {name}")
+                print(f"Speelt nu: {name}")
                 code, _ = self.play_wav(phase_wav(f, duration, polarity), duration + 8)
                 results[name] = code
                 time.sleep(0.5)
@@ -1889,7 +1926,7 @@ echo "KLAAR"
         covered, _ = measure()
         time.sleep(3)
         _, dac_covered = measure(1)
-        seen = self.yes_no("Houd nog even afgedekt: werd het achtergrondlicht zwakker?")
+        seen = self.judge("Houd nog even afgedekt: werd het achtergrondlicht zwakker?")
         self.ask("Maak de lichtsensor weer vrij en druk op Enter")
         evidence = dict(licht_open=uncovered, licht_afgedekt=covered, dac_open=dac_uncovered, dac_afgedekt=dac_covered,
                         achtergrondlicht_gezien=seen)
@@ -1907,11 +1944,11 @@ echo "KLAAR"
     def s10_web_interface(self):
         """Long Play -> OradioAP + portal. SSH drops out; the tester uses a phone."""
         t0 = self.remote_now()
-        print(f"{self.clock()} Webinterface: de SSH-verbinding valt nu tijdelijk weg (Oradio schakelt naar OradioAP).")
+        print(f"Webinterface: de SSH-verbinding valt nu tijdelijk weg (Oradio schakelt naar OradioAP).")
         self.ask("Houd Play LANG ingedrukt tot de Play-LED knippert, en druk op Enter")
         self.ask("Verbind de testtelefoon met wifi 'OradioAP', wacht tot de 'Knoppen'-pagina opent, kies een speellijst,"
                  " klik op een nummer om af te spelen. Enter als je het hoort")
-        heard = self.yes_no("Opende de pagina en speelt het gekozen nummer?")
+        heard = self.judge("Opende de pagina en speelt het gekozen nummer?")
         self.ask("Druk KORT op Stop (portal sluit, Oradio gaat terug naar testwifi) en druk op Enter")
         # Wait until the Oradio is reachable again via the test wifi
         limit = self.cfg["test_wifi_return_timeout_s"]
@@ -1951,8 +1988,8 @@ echo "KLAAR"
         failed = [r for r in lines if "Failed to POST" in r]
         serial = self.report.get("serienummer")
         if not self.rms_auto():
-            print(f"{self.clock()} Open RMS en zoek serienummer {serial}.")
-            confirmed = self.yes_no(f"Toont RMS {serial} met een SYS_INFO van vandaag?")
+            print(f"Open RMS en zoek serienummer {serial}.")
+            confirmed = self.judge(f"Toont RMS {serial} met een SYS_INFO van vandaag?")
             evidence = dict(methode="handmatig", sys_info_verstuurd=sent, mislukte_posts=failed[-3:],
                             rms_bevestigd=confirmed)
             if sent and not failed and confirmed:
@@ -1973,7 +2010,7 @@ echo "KLAAR"
         skew = 60
         version = self.report.get("softwareversie")
         evidence = dict(methode="automatisch", sys_info_verstuurd=sent, mislukte_posts=failed[-3:])
-        print(f"{self.clock()} RMS: wachten op SYS_INFO van {serial}...")
+        print(f"RMS: wachten op SYS_INFO van {serial}...")
         limit = self.cfg["rms"]["timeout_s"]
         wait_start = time.monotonic()
         status, problem = None, None
@@ -2078,9 +2115,9 @@ echo "KLAAR"
         ssid = self.ask("Wifi-netwerk (SSID) van de klant (leeg = overslaan):")
         if not ssid:
             self.report["klantwifi"] = "niet ingesteld (geen SSID opgegeven)"
-            print(f"{self.clock()} Klantwifi: overgeslagen")
+            print(f"Klantwifi: overgeslagen")
             return
-        password = read_line(f"{self.clock()} >> Wachtwoord van '{ssid}' (leeg = open netwerk): ")
+        password = read_line(f">> Wachtwoord van '{ssid}' (leeg = open netwerk): ")
         script = f'''IFS= read -r PW
 S={shlex.quote(ssid)}
 if nmcli -t -f NAME connection show | grep -Fxq -- "$S"; then
@@ -2118,14 +2155,14 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
                   "k": ("quarter", "afgelopen kwartaal"), "m": ("month", "afgelopen maand")}
 
     def s13_identifier(self):
-        self.rms_setting("identification", "Oradio Identifier", "rms_id", lambda v: v,
+        self.rms_setting("identification", "13 Oradio Identifier", "rms_id", lambda v: v,
                          lambda hint: self.ask(f"Oradio Identifier ({hint}):"))
 
     def s13_environment(self):
-        self.rms_option("environment", "Omgeving", "rms_omgeving", self.ENVIRONMENTS)
+        self.rms_option("environment", "13 Omgeving", "rms_omgeving", self.ENVIRONMENTS)
 
     def s13_retention(self):
-        self.rms_option("retention", "Bewaartermijn", "rms_bewaartermijn", self.RETENTIONS)
+        self.rms_option("retention", "13 Bewaartermijn", "rms_bewaartermijn", self.RETENTIONS)
 
     def rms_option(self, field: str, label: str, report_key: str, options: dict):
         """A setting with fixed choices: asked by letter, stored as the RMS value."""
@@ -2134,7 +2171,7 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
 
         def ask(hint):
             while True:
-                choice = self.ask(f"{label} [{letters} / q=stoppen] ({hint}):").lower()
+                choice = self.ask(f"{label.split(' ', 1)[1]} [{letters} / q=stoppen] ({hint}):").lower()
                 if choice == "" or choice in options:
                     return options[choice][0] if choice else ""
 
@@ -2148,9 +2185,9 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         Without RMS access the entered value only goes into the report.
         show() turns a stored value into the text for screen and report; ask(hint) asks the
         question and returns the entered value ("" = empty)."""
+        name, label = label, label.split(" ", 1)[1]  # "13 Omgeving": step name, and the label without number
         noun = label if label.startswith("Oradio") else label.lower()
         not_set = f"niet ingesteld (geen {noun} opgegeven)"
-        name = f"13 {label}"
         serial = self.report.get("serienummer")
         in_rms, problem = None, None
         if self.rms_auto():
@@ -2204,7 +2241,7 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         if not mo["enabled"]:
             self.report["muziekoverzicht"] = "niet gemaakt: music_overview staat uit"
             return
-        print(f"{self.clock()} Muziekoverzicht maken...")
+        print(f"Muziekoverzicht maken...")
         source = mo["script"]
         try:
             script = fetch_tool(source, os.path.basename(source.rstrip("/")))
@@ -2342,15 +2379,16 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
             ip, method = resolve_address(host)
             if ip is None:
                 self.report["adres"] = {"host": host, "ip": None, "gevonden": method}
-                self.record_step("01 Verbinding", REJECTED, reden=method)
+                self.record_step("01 Verbinding", REJECTED, reden="Oradio niet bereikbaar",
+                                 opmerking=f"{method}\n{TIP_NOT_FOUND}")
                 return None
             if ip != host:
-                print(f"{self.clock()} {host} = {ip} ({method})")
+                print(f"{host} = {ip} ({method})")
             addresses[ip] = (host, method)
         else:
             from concurrent.futures import ThreadPoolExecutor
             names = [host] + [f"{base.group(1)}-{i}.local" for i in range(2, SEARCH_MAX + 1)]
-            print(f"{self.clock()} Zoeken naar Oradio's op het netwerk ({names[0]}, {names[1]} ... {names[-1]})...")
+            print(f"Zoeken naar Oradio's op het netwerk ({names[0]}, {names[1]} ... {names[-1]})...")
             with ThreadPoolExecutor(max_workers=len(names)) as pool:
                 lookups = list(pool.map(lambda n: (n, resolve_address(n, every=True)), names))
             for name, (found, _) in lookups:
@@ -2376,28 +2414,34 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         self.report["zoeken"] = {"namen": f"{names[0]} t/m {names[-1]}",
                                  "gevonden": [e for e, _ in oradio4s] + others + failed}
         for e in others + failed:
-            print(f"{self.clock()}   overgeslagen: {e['naam']} ({e['ip']}): {e['resultaat']}")
+            print(f"  overgeslagen: {e['naam']} ({e['ip']}): {e['resultaat']}")
 
         if not oradio4s:
+            # Short reason on the step line; per address what happened, and what to do, below it
             if failed:
-                why = "; ".join(f"{e['naam']} ({e['ip']}): {e['resultaat']}" for e in failed)
+                why = "inloggen mislukt"
+                lines = [f"{e['naam']} ({e['ip']}): {e['resultaat']}" for e in failed]
+                tip = "Klopt het SSH-wachtwoord? Probeer: ssh pi@<adres>"
             elif others:
-                why = "geen Oradio4 gevonden, alleen: " + ", ".join(f"{e['naam']} ({e['resultaat']})" for e in others)
+                why = "geen Oradio4 gevonden"
+                lines = [f"{e['naam']} ({e['ip']}): {e['resultaat']}" for e in others]
+                tip = "Zet de Oradio4 aan en op het testnetwerk, of geef zijn IP-adres mee met --host"
             else:
-                why = (f"geen Oradio gevonden ({host} {not_found.get(host, 'niet gevonden')}). Staat de Oradio aan en op "
-                       "het testnetwerk? Geef anders het IP-adres mee met --host (hostname -I op de Oradio).")
+                why = "geen Oradio gevonden op het netwerk"
+                lines = [f"{host}: {not_found.get(host, 'niet gevonden')}"]
+                tip = TIP_NOT_FOUND
             self.report["adres"] = {"host": host, "ip": None, "gevonden": why}
-            self.record_step("01 Verbinding", REJECTED, reden=why)
+            self.record_step("01 Verbinding", REJECTED, reden=why, opmerking="\n".join(lines + [tip]))
             return None
 
         # Also a single Oradio4 blinks: the tester confirms it is the device on the bench
-        print(f"{self.clock()} " + ("1 Oradio4 gevonden. Hij knippert met alle leds." if len(oradio4s) == 1 else
+        print(f"" + ("1 Oradio4 gevonden. Hij knippert met alle leds." if len(oradio4s) == 1 else
                                     f"{len(oradio4s)} Oradio4's gevonden. Ze knipperen een voor een met alle leds."))
         chosen = o = None
         try:
             while chosen is None:
                 for i, (entry, candidate) in enumerate(oradio4s, 1):
-                    print(f"{self.clock()} Oradio {i} van {len(oradio4s)}: {entry['naam']} ({entry['ip']}), "
+                    print(f"Oradio {i} van {len(oradio4s)}: {entry['naam']} ({entry['ip']}), "
                           f"serienummer {entry['serienummer']}"
                           + (" (knipperen niet mogelijk: pinctrl werkt niet)" if not entry["knipperen"] else ""))
                     if self.blink_until_answer(candidate, "Wil je DEZE (knipperende) Oradio testen?"):
@@ -2441,7 +2485,7 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         try:
             self.o = self.choose_oradio(password)
         except NotChosen:
-            print(f"{self.clock()} Geen Oradio gekozen; er is niets getest en geen rapport gemaakt.")
+            print(f"Geen Oradio gekozen; er is niets getest en geen rapport gemaakt.")
             return
         except (KeyboardInterrupt, EOFError):
             print("\nGestopt voor de test begon; er is niets verzameld.")
@@ -2451,45 +2495,53 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
             return
         self.start = time.monotonic()  # the test itself starts now
         self.stamp = datetime.now()
-        steps = [("01 Verbinding", self.s01_connection_identity), ("02 Verse start", self.s02_fresh_start),
-                 ("03 Voeding, diensten, opslag, USB en logs", self.s03_automatic), ("06 Knoppen", self.s06_buttons),
-                 ("07 Volume", self.s07_volume), ("08 Luidsprekers", self.s08_speakers),
-                 ("09 Lichtsensor", self.s09_light_sensor), ("10 Webinterface", self.s10_web_interface),
-                 ("11 RMS", self.s11_rms), ("12 Systeem en logs na de test", self.s12_logs_end)]
+        items = plan(self.suite, self.args.alleen)
+        waarden = None
         try:
             # A failed test does not stop the others; only an Oradio that cannot be reached does
-            for i, (label, func) in enumerate(steps):
-                if i > 0 and self.o.run("true", timeout=8)[0] != 0:
-                    skipped = ", ".join(lbl for lbl, _ in steps[i:])
+            for i, (_, soort, wat) in enumerate(items):
+                naam = wat if soort == "code" else wat["id"]
+                if soort == "code" and naam in NA_GESLAAGDE_TEST:
+                    if not all(s["status"] == PASSED for s in self.steps.values()) or any(
+                            r["status"] != PASSED for r in self.yaml_resultaten):
+                        continue  # finish() says that the handover was skipped
+                    self.report["alle_stappen_uitgevoerd"] = True
+                    print("\nAlle testen geslaagd. Oplevering:")
+                # Before code (not before steps: a check with steps may switch to OradioAP on purpose)
+                if soort == "code" and i > 0 and self.o.run("true", timeout=8)[0] != 0:
+                    skipped = ", ".join(w if s == "code" else w["id"] for _, s, w in items[i:])
                     self.record_step("Verbinding", REJECTED, reden="Oradio niet meer bereikbaar via SSH",
                                      niet_uitgevoerd=skipped)
                     raise Aborted(f"Oradio niet meer bereikbaar; niet uitgevoerd: {skipped}")
+                if soort == "stappen":
+                    waarden = waarden or {"serienummer": self.report.get("serienummer", ""),
+                                          "softwareversie": self.report.get("softwareversie", ""),
+                                          "testwifi": self.cfg["test_wifi_ssid"]}
+                    [resultaat] = tc.voer_uit([wat], self.ui, oradio=TestcaseOradio(self), waarden=waarden)
+                    self.yaml_resultaten.append(resultaat)
+                    if "run gestopt" in resultaat["opmerking"]:
+                        raise Stoppen()  # q in a check with steps stops the run, as everywhere else
+                    continue
                 try:
-                    func()
+                    getattr(self, naam)()
                 except Aborted:
                     raise
                 except (KeyboardInterrupt, EOFError):
                     raise
                 except Exception as e:  # an unexpected error in one test must not stop the rest
-                    self.record_step(label, INCOMPLETE, reden=f"fout in het script: {type(e).__name__}: {e}")
+                    # every check of this code that has no result yet becomes incomplete
+                    for c in checks_van(naam, self.suite):
+                        if c.get("stap") and c["stap"] not in self.steps:
+                            self.record_step(c["stap"], INCOMPLETE,
+                                             reden=f"fout in het script: {type(e).__name__}: {e}")
             self.report["alle_stappen_uitgevoerd"] = True
-            # Functionele test: daarna de YAML-testcases (handmatig, stap voor stap)
-            if self.suite == "functioneel":
-                cases = tc.laad(Path(self.args.testcases), "functioneel", self.args.alleen)
-                print(f"\n{self.clock()} {len(cases)} testcase(s) uit tests/functioneel/:")
-                self.yaml_resultaten = tc.voer_uit(cases, ConsoleBediening())
-            # Handover (customer wifi, RMS settings, music overview, test wifi) only in the final
-            # check, and only after a complete pass
-            if self.suite == "eindcontrole" and all(s["status"] == PASSED for s in self.steps.values()):
-                print(f"\n{self.clock()} Alle testen geslaagd. Oplevering:")
-                self.s13_handover()
         except Aborted as e:
             self.report["afgebroken"] = str(e)
-            print(f"\n{self.clock()} AFGEBROKEN: {e}")
+            print(f"\nAFGEBROKEN: {e}")
         except (KeyboardInterrupt, EOFError):
             self.interrupted = True
             self.report["afgebroken"] = "door testpersoon (Ctrl-C of q)"
-            print(f"\n{self.clock()} GESTOPT door testpersoon.")
+            print(f"\nGESTOPT door testpersoon.")
         finally:
             self.o.close()
             self.finish()
@@ -2509,12 +2561,12 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         for f in self.created_files:
             try:
                 f.unlink()
-                print(f"{self.clock()} Verwijderd: {f}")
+                print(f"Verwijderd: {f}")
             except FileNotFoundError:
                 pass
             except OSError as e:
-                print(f"{self.clock()} Niet verwijderd: {f} ({e})")
-        print(f"{self.clock()} Opgeruimd; er is geen rapport gemaakt.")
+                print(f"Niet verwijderd: {f} ({e})")
+        print(f"Opgeruimd; er is geen rapport gemaakt.")
         return True
 
     def finish(self):
@@ -2524,7 +2576,7 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         if self.suite == "eindcontrole" and not self.handover_done:
             # Customer wifi, Oradio Identifier, environment and retention belong to the handover of a passed device
             why = "de test is gestopt" if self.interrupted or "afgebroken" in self.report else "niet alle testen zijn geslaagd"
-            print(f"\n{self.clock()} Oplevering overgeslagen (klantwifi, RMS-instellingen, muziekoverzicht, testwifi):"
+            print(f"\nOplevering overgeslagen (klantwifi, RMS-instellingen, muziekoverzicht, testwifi):"
                   f" {why}.")
             for key in ("klantwifi", "rms_id", "rms_omgeving", "rms_bewaartermijn", "muziekoverzicht"):
                 self.report[key] = "overgeslagen: test niet volledig geslaagd"
@@ -2573,19 +2625,26 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
             start=self.stamp.astimezone())  # same name as file_name(): one prefix per run
         for naam, stap in self.steps.items():
             cid, titel = check_id(naam)
-            bewijs = {k: v for k, v in stap.items() if k not in ("status", "reden", "opmerking", "t_s")}
-            opmerking = "; ".join(x for x in (stap.get("reden"), stap.get("opmerking")) if x)
-            rapport.check(cid, titel, stap["status"], duur_s=stap.get("t_s"), bewijs=bewijs, opmerking=opmerking)
+            bewijs = {k: v for k, v in stap.items() if k not in ("status", "reden", "opmerking", "issue", "t_s")}
+            opmerking = "\n".join(x for x in (stap.get("reden"), stap.get("opmerking")) if x)
+            rapport.check(cid, titel, stap["status"], duur_s=stap.get("t_s"), bewijs=bewijs, opmerking=opmerking,
+                          issue=stap.get("issue", ""))
         for res in self.yaml_resultaten:
             rapport.check(res["id"], res["titel"], res["status"], stappen=res["stappen"],
                           opmerking=res["opmerking"], issue=res["issue"])
         if not r.get("alle_stappen_uitgevoerd"):
-            rapport.check("RUN-01", "Alle stappen uitgevoerd", INCOMPLETE,
+            rapport.check("RUN-01", TITELS["RUN-01"], INCOMPLETE,
                           opmerking=r.get("afgebroken", "niet alle stappen uitgevoerd"))
         overslaan = {"serienummer", "softwareversie", "ssh_hostkey", "boot_id", "datum_tijd", "stappen"}
         rapport.extra = {k: v for k, v in r.items() if k not in overslaan}
         adres = r.get("adres") or {}
-        kop = {"Adres": f"{adres.get('host')} = {adres.get('ip')} ({adres.get('gevonden')})" if adres else None,
+        if not adres:
+            adres_tekst = None
+        elif adres.get("ip"):
+            adres_tekst = f"{adres.get('host')} = {adres['ip']} ({adres.get('gevonden')})"
+        else:
+            adres_tekst = f"{adres.get('host')}: {adres.get('gevonden')}"
+        kop = {"Adres": adres_tekst,
                "Duur": f"{r.get('duur_s')} s"}
         if self.suite == "eindcontrole":
             kop.update({"Oradio-ID": r.get("rms_id"), "RMS-Omgeving": r.get("rms_omgeving"),
@@ -2630,9 +2689,8 @@ def start(args, suite: str) -> int:
     script = cfg["music_overview"]["script"]
     if not re.match(r"https?://", script) and not Path(script).is_absolute():
         cfg["music_overview"]["script"] = str(REPO / script)
-    if suite == "functioneel":
-        cfg["music_overview"]["enabled"] = False   # alleen bij de oplevering in de eindcontrole
-        cfg["usb"]["read_test"] = False            # 40 s; test vooral de stick, hoort bij de eindcontrole
+    if not in_suite("HND-05", suite):
+        cfg["music_overview"]["enabled"] = False   # het muziekoverzicht hoort bij de oplevering
 
     naam = "Eindcontrole" if suite == "eindcontrole" else "Functionele test"
     print(f"Oradio4 {naam.lower()}. Je kunt de test altijd stoppen met Ctrl-C, of met q als antwoord op"
@@ -2640,7 +2698,7 @@ def start(args, suite: str) -> int:
     try:
         prepare_music_overview(cfg)
         pw = os.environ.get("ORADIO_SSH_PW") or password_input(">> SSH-wachtwoord Oradio (leeg = SSH-sleutel): ")
-        ask_line(">> Oradio('s) opgestart, op testwifi, USB-stick erin? Druk op Enter om te starten ")
+        ConsoleBediening(invoer=read_line).vraag("Oradio('s) opgestart, op testwifi, USB-stick erin? Druk op Enter om te starten")
     except (KeyboardInterrupt, EOFError):
         print("\nGestopt voor de test begon; er is niets verzameld.")
         return 1

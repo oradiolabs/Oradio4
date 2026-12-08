@@ -1,0 +1,8 @@
+id: HND-04
+titel: Bewaartermijn in RMS
+suites: [eindcontrole]
+volgorde: 130
+stap: 13 Bewaartermijn
+uitvoering: eindcontrole.s13_handover
+verwacht: >-
+  De bewaartermijn staat in RMS.

@@ -1,0 +1,8 @@
+id: STK-01
+titel: Presets op de stick wijzen naar muziek
+suites: [eindcontrole, functioneel]
+volgorde: 40
+stap: 04 USB presets
+uitvoering: eindcontrole.s04_usb
+verwacht: >-
+  Elke preset wijst naar een speellijst of map met muziek.

@@ -1,0 +1,17 @@
+# Uit VS Oradio.xlsm (TC USB Disk).
+id: USB-04
+titel: USB-stick met eigen muziek
+suites: [functioneel]
+volgorde: 902                  # achteraan: herstart de Oradio en wisselt de stick
+voorwaarde: "Een schone stick (PREP-03) met ORADIO-label en de mappen Muziek en Systeem, met eigen muziek"
+stappen:
+  - doe: |
+      Haal de voeding los, vervang de stick door de stick met eigen muziek en sluit de voeding weer aan.
+      Wacht tot het opstarten klaar is.
+    verwacht: De Oradio start normaal op; geen melding dat de stick ontbreekt.
+    log: "USB state known: finishing start-up"
+    binnen: 180
+  - doe: Druk op Play.
+    verwacht: De Oradio speelt muziek van de stick.
+    log: "→ StatePlay"
+    vraag: Speelt de muziek van deze stick?

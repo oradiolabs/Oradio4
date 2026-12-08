@@ -1,0 +1,12 @@
+# Uit VR_Oradio3_V2.0.0.xlsx. In de regressie getest met Playwright (tests/regressie/test_web.py).
+# Dat het serienummer leesbaar is, toetst de eindcontrole (ID-03); hier gaat het om de webpagina.
+id: WEB-10
+titel: Informatiescherm van de Oradio
+suites: [regressie, functioneel]
+uitvoering: tests/regressie/test_web.py::test_informatiescherm  # in de regressie; op een echte Oradio de stappen hieronder
+voorwaarde: Houd Play lang ingedrukt tot de Play-led knippert; verbind de telefoon met OradioAP
+stappen:
+  - doe: Open in de webinterface het informatiescherm (onderin).
+    verwacht: |
+      Serienummer {serienummer}.
+      Softwareversie {softwareversie}.

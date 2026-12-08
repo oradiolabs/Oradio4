@@ -1,0 +1,15 @@
+# Uit VS Oradio.xlsm (TC USB Disk).
+id: USB-08
+titel: Stick eruit tijdens webradio
+suites: [functioneel]
+voorwaarde: Op Preset 3 staat een werkende webradio, de testwifi heeft internet, en de Oradio speelt Preset 3
+stappen:
+  - doe: Haal de stick eruit terwijl de webradio speelt.
+    verwacht: Aankondiging dat de USB-stick ontbreekt; de muziek stopt; de Stop-led knippert.
+    log: "→ StateUSBAbsent"
+    vraag: Stopte de webradio, hoorde je dat de stick ontbreekt, en knippert de Stop-led?
+  - doe: Steek de stick er weer in.
+    verwacht: Na korte tijd een aankondiging dat de stick er is; er speelt geen muziek.
+    log: "USB present acknowledged"
+    binnen: 30
+    vraag: Hoorde je dat de stick er is, zonder muziek?

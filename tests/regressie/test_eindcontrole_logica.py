@@ -84,7 +84,7 @@ LEESTESTEN = [
 ]
 
 
-@pytest.mark.check("TST-04", "Eindcontrole: de USB-leestest leest dd-uitvoer juist en oordeelt juist", technisch=True)
+@pytest.mark.check("TST-04", "Eindcontrole: de USB-leestest leest dd-uitvoer juist en oordeelt juist")
 @pytest.mark.parametrize("naam, uitvoer, code, verwacht", LEESTESTEN, ids=[t[0] for t in LEESTESTEN])
 def test_usb_leestest(naam, uitvoer, code, verwacht):  # pylint: disable=unused-argument
     check = controle(uitvoer, code)
@@ -98,7 +98,7 @@ def test_usb_leestest(naam, uitvoer, code, verwacht):  # pylint: disable=unused-
         assert [m["positie_pct"] for m in stap["meetpunten"]] == [0, 25, 50, 75, 100]
 
 
-@pytest.mark.check("TST-05", "Eindcontrole: leestest staat uit = geen stap en geen commando", technisch=True)
+@pytest.mark.check("TST-05", "Eindcontrole: leestest staat uit = geen stap en geen commando")
 def test_usb_leestest_uit():
     check = controle(usb={"read_test": False})
     check.usb_read_test("/dev/sda")
@@ -117,8 +117,7 @@ def lsblk(**anders) -> str:
     return "\n".join(f"{k}={v}" for k, v in {**LSBLK_GOED, **anders}.items())
 
 
-@pytest.mark.check("TST-06", "Eindcontrole: USB hardware keurt bestandssysteem, snelheid en serienummer",
-                   technisch=True)
+@pytest.mark.check("TST-06", "Eindcontrole: USB hardware keurt bestandssysteem, snelheid en serienummer")
 @pytest.mark.parametrize("uitvoer, verwacht, in_reden", [
     (lsblk(), ec.PASSED, ""),
     (lsblk(FSTYPE="exfat"), ec.INCOMPLETE, "bestandssysteem exfat"),
@@ -139,8 +138,7 @@ def test_usb_hardware(uitvoer, verwacht, in_reden):
 
 # ---------- Logbeoordeling: USB communicatie (STK-05) en logs (LOG-01/02) ----------
 
-@pytest.mark.check("TST-07", "Eindcontrole: USB communicatie leest alleen kernelmeldingen onder niveau err",
-                   technisch=True)
+@pytest.mark.check("TST-07", "Eindcontrole: USB communicatie leest alleen kernelmeldingen onder niveau err")
 @pytest.mark.parametrize("uitvoer, verwacht", [
     ("usb 1-1: new high-speed USB device number 2 using dwc_otg\nsd 0:0:0:0: [sda] Attached SCSI removable disk",
      ec.PASSED),
@@ -159,8 +157,7 @@ def test_usb_communicatie(uitvoer, verwacht):
     assert "--since @1764800000" in check.o.scripts[0]
 
 
-@pytest.mark.check("TST-08", "Eindcontrole: logregels krijgen het juiste oordeel (afkeur, ruis, tester)",
-                   technisch=True)
+@pytest.mark.check("TST-08", "Eindcontrole: logregels krijgen het juiste oordeel (afkeur, ruis, tester)")
 def test_logbeoordeling(monkeypatch):
     # Een FAT-fout (niveau err) in de systeemlog is afkeur, ook in andere hoofdletters
     check = controle()
@@ -176,20 +173,20 @@ def test_logbeoordeling(monkeypatch):
     config = json.loads((REPO / "oradiotest" / "eindcontrole_config.json").read_text(encoding="utf-8"))
     ruis = config["log_lines"]["system_allowed"]
     check = controle(log_lines={"system_allowed": ruis})
-    monkeypatch.setattr(check, "yes_no", lambda vraag: pytest.fail(f"onverwachte vraag: {vraag}"))
+    monkeypatch.setattr(check, "judge", lambda vraag: pytest.fail(f"onverwachte vraag: {vraag}"))
     check.classify_logs("05 Logs bij opstart", [f"brcmfmac: {ruis[-1]} 13"], [])
     assert check.steps["05 Logs bij opstart"]["status"] == ec.PASSED
 
     # Een onbekende melding gaat naar de tester; zijn 'nee' is afkeur
     check = controle()
-    monkeypatch.setattr(check, "yes_no", lambda vraag: False)
+    monkeypatch.setattr(check, "judge", lambda vraag: False)
     check.classify_logs("05 Logs bij opstart", ["iets onbekends"], [])
     assert check.steps["05 Logs bij opstart"]["status"] == ec.REJECTED
 
 
 # ---------- Volumeknop (VOL-01) ----------
 
-@pytest.mark.check("TST-09", "Eindcontrole: volumeknop wordt beoordeeld op bereik en meebewegen", technisch=True)
+@pytest.mark.check("TST-09", "Eindcontrole: volumeknop wordt beoordeeld op bereik en meebewegen")
 @pytest.mark.parametrize("punten, ok", [
     ([(1000 - 100 * i, 207 - 10 * i) for i in range(10)] + [(100 * i, 117 + 10 * i) for i in range(10)], True),
     ([(500 + i, 150) for i in range(20)], False),                     # knop nauwelijks gedraaid
@@ -209,8 +206,7 @@ def probe(oradio="Oradio4", serie="47b1a5c3", pinctrl="ja") -> str:
             f"HOSTNAME=oradio\nPINCTRL={pinctrl}")
 
 
-@pytest.mark.check("TST-10", "Eindcontrole: alleen Oradio4's komen in aanmerking, elk apparaat één keer",
-                   technisch=True)
+@pytest.mark.check("TST-10", "Eindcontrole: alleen Oradio4's komen in aanmerking, elk apparaat één keer")
 def test_oradio_kiezen():
     oradio4s, anderen, mislukt = ec.sort_probes([
         ("oradio.local", "192.168.1.20", "via Windows", 0, probe()),
@@ -224,7 +220,7 @@ def test_oradio_kiezen():
     assert mislukt[0]["resultaat"].startswith("SSH mislukt: Permission denied")
 
 
-@pytest.mark.check("TST-11", "Eindcontrole: knipperen gebruikt de leds uit de Oradio4-code en een eigen stopbestand", technisch=True)
+@pytest.mark.check("TST-11", "Eindcontrole: knipperen gebruikt de leds uit de Oradio4-code en een eigen stopbestand")
 def test_knipperen_juiste_pinnen():
     pinnen = ec.led_pins()
     assert len(pinnen) == 5
@@ -238,8 +234,7 @@ def test_knipperen_juiste_pinnen():
 
 # ---------- Config en stap-ID's ----------
 
-@pytest.mark.check("TST-12", "Eindcontrole: template = standaardwaarden; config bevat alleen bekende instellingen",
-                   technisch=True)
+@pytest.mark.check("TST-12", "Eindcontrole: template = standaardwaarden; config bevat alleen bekende instellingen")
 def test_config():
     map_ = REPO / "oradiotest"
     template = json.loads((map_ / "eindcontrole_config.json.template").read_text(encoding="utf-8"))
@@ -253,20 +248,9 @@ def test_config():
             assert set(waarde) <= set(ec.DEFAULT_CONFIG[sleutel]), f"Onbekende instelling in {sleutel}"
 
 
-@pytest.mark.check("TST-13", "Eindcontrole: elke stap in de code heeft een vaste check-ID", technisch=True)
-def test_elke_stap_heeft_id():
-    bron = (REPO / "oradiotest" / "eindcontrole.py").read_text(encoding="utf-8")
-    namen = set(re.findall(r'record_step\(\s*"([^"]+)"', bron))
-    # Stappen met een naam uit een variabele: de namen staan als tekst in de lijst met stappen
-    namen |= set(re.findall(r'\("(\d\d [^"]+)", self\.s\d\d_', bron))
-    zonder = sorted(n for n in namen if n not in ec.STAP_IDS)
-    assert not zonder, f"Stappen zonder check-ID (worden STAP-...): {zonder}"
-
-
 # ---------- Softwareversie en commit (SW-01) ----------
 
-@pytest.mark.check("TST-14", "Eindcontrole: de commit van de software komt uit het versiebestand van de Oradio",
-                   technisch=True)
+@pytest.mark.check("TST-14", "Eindcontrole: de commit van de software komt uit het versiebestand van de Oradio")
 @pytest.mark.parametrize("gitinfo, commit", [
     ("Branch 'main' @ 540c006", "540c006"),
     ("Release 'v4.0.0-3-g540c006'", "540c006"),
@@ -277,7 +261,7 @@ def test_software_commit(gitinfo, commit):
     assert ec.software_commit(gitinfo) == commit
 
 
-@pytest.mark.check("TST-15", "Eindcontrole: SW-01 eist goedkeuring alleen in de eindcontrole", technisch=True)
+@pytest.mark.check("TST-15", "Eindcontrole: SW-01 eist goedkeuring alleen in de eindcontrole")
 @pytest.mark.parametrize("suite, goedgekeurd, versie, verwacht", [
     ("eindcontrole", [], "2026-12-06 (Branch 'main' @ 540c006)", ec.INCOMPLETE),
     ("eindcontrole", ["v4.0.0"], "2026-12-06 (Branch 'main' @ 540c006)", ec.REJECTED),

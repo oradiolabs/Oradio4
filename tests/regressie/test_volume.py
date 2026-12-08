@@ -29,7 +29,7 @@ def volume(i2c):
     return VolumeControl()
 
 
-@pytest.mark.check("VOL-01", "Volumeknop regelt het mastervolume (50..100%)")
+@pytest.mark.check("VOL-01")
 def test_knop_regelt_volume(i2c, volume, sonde, commandos):
     zet_knop(i2c, 0)
     volume.setup()
@@ -41,7 +41,7 @@ def test_knop_regelt_volume(i2c, volume, sonde, commandos):
     assert sonde.command(VOLUME_CHANGED), "Geen VOLUME_CHANGED op de bus na draaien"
 
 
-@pytest.mark.check("VOL-02", "Kapotte volumeknop geeft een incident en de Oradio blijft draaien", technisch=True)
+@pytest.mark.check("VOL-02")
 def test_knop_kapot(i2c, volume, sonde):
     i2c.laat_falen(MCP3021_ADDRESS)
     try:

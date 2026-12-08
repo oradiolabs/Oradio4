@@ -42,7 +42,7 @@ def web_url():
     thread.join(timeout=5)
 
 
-@pytest.mark.check("WEB-10", "Informatiescherm toont serienummer en softwareversie")
+@pytest.mark.check("WEB-10")
 def test_informatiescherm(page, web_url):
     page.goto(f"{web_url}/oradio4")
     expect(page.get_by_role("heading", name="Speellijst aan knop koppelen")).to_be_visible()
@@ -56,7 +56,7 @@ def test_informatiescherm(page, web_url):
     expect(status.get_by_text("5a3c9e01")).to_be_visible()
 
 
-@pytest.mark.check("WEB-12", "Navigatie in de webinterface werkt op een telefoonscherm")
+@pytest.mark.check("WEB-12")
 def test_navigatie_smal_scherm(browser, web_url):
     context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
     page = context.new_page()

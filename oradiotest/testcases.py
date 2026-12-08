@@ -1,84 +1,118 @@
 """
-Testcases als YAML: één bestand per testcase in tests/functioneel/.
+De stappen van een check uitvoeren op een echte Oradio (veld 'stappen' in tests/oradio/<id>.yaml;
+zie oradiotest/catalogus.py voor de velden van een check en hun controle).
 
-Verplichte velden: id, titel, suites, stappen. Elke stap heeft 'doe' en
-'verwacht'; optioneel 'actie' (iets dat de test op de Oradio uitvoert),
-'vraag' (eigen vraag in plaats van "Klopt dit?") en 'auto' (alleen voor de
-simulatie; op een echte Oradio genegeerd).
+Velden van een stap:
+  doe, verwacht   verplicht; wat de tester doet en wat er dan moet gebeuren
+  vraag           eigen vraag in plaats van "Klopt dit?"
+  log             logmelding(en) uit oradio.log die binnen 'binnen' seconden moeten verschijnen
+  binnen          seconden voor 'log' (standaard 20)
+  actie           shellcommando dat de test op de Oradio uitvoert; moet met code 0 eindigen
+  uitvoer         tekst die in de uitvoer van 'actie' moet staan
+  auto            alleen voor de simulatie; op een echte Oradio genegeerd
+
+Een stap met 'log' of 'actie' en zonder 'vraag' beoordeelt de test zelf; de tester doet alleen
+wat er bij 'doe' staat. Met 'vraag' erbij moeten allebei kloppen. In alle teksten worden
+{serienummer} en {softwareversie} (zoals de test ze van de Oradio las) en {testwifi} (uit de
+config) ingevuld.
 """
 
-from pathlib import Path
-
-import yaml
-
 from oradiotest.bediening import Stoppen
-from oradiotest.rapport import GESLAAGD, AFGEKEURD, ONVOLLEDIG, OVERGESLAGEN
+from oradiotest.rapport import AFGEKEURD, GESLAAGD, ONVOLLEDIG
 
-VERPLICHT = ("id", "titel", "suites", "stappen")
-
-
-class FouteTestcase(ValueError):
-    """Een YAML-bestand mist iets of is ongeldig."""
+LOG_BINNEN_S = 20
 
 
-def laad(map_: Path, suite: str, alleen: list[str] | None = None) -> list[dict]:
-    """Alle testcases voor deze suite, gesorteerd op ID."""
-    gevonden = []
-    for pad in sorted(Path(map_).glob("*.yaml")):
-        data = yaml.safe_load(pad.read_text(encoding="utf-8"))
-        if not isinstance(data, dict):
-            raise FouteTestcase(f"{pad.name}: geen YAML-blok")
-        ontbreekt = [v for v in VERPLICHT if v not in data]
-        if ontbreekt:
-            raise FouteTestcase(f"{pad.name}: mist {', '.join(ontbreekt)}")
-        for nr, stap in enumerate(data["stappen"], start=1):
-            if not isinstance(stap, dict) or "doe" not in stap or "verwacht" not in stap:
-                raise FouteTestcase(f"{pad.name}: stap {nr} mist 'doe' of 'verwacht'")
-        if suite in data["suites"] and (not alleen or data["id"] in alleen):
-            gevonden.append(data)
-    ids = [t["id"] for t in gevonden]
-    dubbel = {i for i in ids if ids.count(i) > 1}
-    if dubbel:
-        raise FouteTestcase(f"Dubbele ID's: {', '.join(sorted(dubbel))}")
-    return sorted(gevonden, key=lambda t: t["id"])
+class _Waarden(dict):
+    def __missing__(self, sleutel):
+        return "{" + sleutel + "}"
 
 
-def voer_uit(cases: list[dict], bediening) -> list[dict]:
+def _vul_in(tekst, waarden: dict) -> str:
+    return str(tekst).strip().format_map(_Waarden(waarden))
+
+
+def _ingesprongen(kop: str, tekst: str) -> str:
+    """Tekst van meer regels onder elkaar, uitgelijnd achter de kop."""
+    return kop + tekst.replace("\n", "\n" + " " * len(kop))
+
+
+def _stap(stap: dict, bediening, oradio, waarden: dict) -> dict:
+    """Eén stap: wat de test zelf controleert (actie, log) en wat de tester beoordeelt (vraag)."""
+    doe, verwacht = _vul_in(stap["doe"], waarden), _vul_in(stap["verwacht"], waarden)
+    uitslag = {"doe": doe, "verwacht": verwacht, "status": GESLAAGD, "opmerking": "", "issue": "", "bewijs": {}}
+    redenen: list[str] = []
+    bediening.zeg(_ingesprongen("   ", doe))
+    bediening.zeg(_ingesprongen("   Verwacht: ", verwacht))
+    automatisch = "log" in stap or "actie" in stap
+    if automatisch and oradio is None:
+        uitslag.update(status=ONVOLLEDIG, opmerking="geen Oradio: deze stap controleert de test zelf")
+        return uitslag
+
+    sinds = oradio.nu() if "log" in stap else 0
+    if "actie" in stap:
+        code, uit = oradio.actie(_vul_in(stap["actie"], waarden))
+        uitslag["bewijs"]["actie"] = {"code": code, "uitvoer": uit[-500:]}
+        if code != 0:
+            redenen.append(f"actie eindigde met code {code}")
+        elif "uitvoer" in stap and _vul_in(stap["uitvoer"], waarden) not in uit:
+            redenen.append(f"'{_vul_in(stap['uitvoer'], waarden)}' niet in de uitvoer")
+    elif "log" in stap:
+        bediening.vraag("Druk op Enter als je dit gedaan hebt")
+    if "log" in stap:
+        meldingen = [_vul_in(m, waarden) for m in (stap["log"] if isinstance(stap["log"], list) else [stap["log"]])]
+        binnen = float(stap.get("binnen", LOG_BINNEN_S))
+        gezien, regels = oradio.wacht_op_log(meldingen, sinds, binnen)
+        uitslag["bewijs"]["log"] = regels[-10:]
+        if not gezien:
+            mist = [m for m in meldingen if not any(m in r for r in regels)]
+            redenen.append(f"niet in de log binnen {binnen:g} s: {', '.join(mist)}")
+
+    if "vraag" in stap or not automatisch:
+        antwoord = bediening.beoordeel(_vul_in(stap.get("vraag", "Klopt dit?"), waarden))
+        if not antwoord.ja:
+            redenen.append(antwoord.opmerking or "tester: nee")
+            uitslag["issue"] = antwoord.issue
+    if redenen:
+        uitslag.update(status=AFGEKEURD, opmerking="; ".join(redenen))
+    return uitslag
+
+
+def voer_uit(cases: list[dict], bediening, oradio=None, waarden: dict | None = None) -> list[dict]:
     """
-    Loop de testcases stap voor stap door met de tester. Per testcase:
+    Loop de testcases stap voor stap door. 'oradio' is nodig voor stappen met log of actie
+    (methodes nu(), actie(script) en wacht_op_log(meldingen, sinds, binnen)). Per testcase:
     {id, titel, status, stappen, opmerking, issue}. Met q stopt de run; de rest wordt onvolledig.
     """
+    waarden = waarden or {}
     resultaten = []
     gestopt = False
     for case in cases:
         if gestopt:
             resultaten.append({"id": case["id"], "titel": case["titel"], "status": ONVOLLEDIG,
-                               "stappen": [], "opmerking": "Run afgebroken", "issue": ""})
+                               "stappen": [], "opmerking": "run gestopt", "issue": ""})
             continue
-        bediening.zeg(f"\n--- {case['id']}: {case['titel']} ---")
+        bediening.zeg(f"\n{case['id']}  {case['titel']}")
         if case.get("voorwaarde"):
-            bediening.zeg(f"Voorwaarde: {case['voorwaarde']}")
+            bediening.zeg(_ingesprongen("   Voorwaarde: ", _vul_in(case["voorwaarde"], waarden)))
         stappen = []
         try:
-            for nr, stap in enumerate(case["stappen"], start=1):
-                bediening.zeg(f"\nStap {nr}: {stap['doe']}")
-                bediening.zeg(f"Verwacht: {str(stap['verwacht']).strip()}")
-                a = bediening.beoordeel(stap.get("vraag", "Klopt dit?"))
-                stappen.append({"doe": stap["doe"], "verwacht": str(stap["verwacht"]).strip(),
-                                "status": a.status, "opmerking": a.opmerking, "issue": a.issue})
+            for stap in case["stappen"]:
+                stappen.append(_stap(stap, bediening, oradio, waarden))
         except Stoppen:
             gestopt = True
         statussen = [s["status"] for s in stappen]
         if AFGEKEURD in statussen:
             status = AFGEKEURD
-        elif gestopt:
+        elif gestopt or ONVOLLEDIG in statussen:
             status = ONVOLLEDIG
-        elif statussen and all(s == OVERGESLAGEN for s in statussen):
-            status = OVERGESLAGEN
         else:
             status = GESLAAGD
-        resultaten.append({
-            "id": case["id"], "titel": case["titel"], "status": status, "stappen": stappen,
-            "opmerking": "; ".join(s["opmerking"] for s in stappen if s["opmerking"]),
-            "issue": ", ".join(s["issue"] for s in stappen if s["issue"])})
+        opmerking = "\n".join(f"stap {nr}: {s['opmerking']}" for nr, s in enumerate(stappen, 1) if s["opmerking"])
+        if gestopt:
+            opmerking = "\n".join(x for x in (opmerking, "run gestopt") if x)
+        resultaat = {"id": case["id"], "titel": case["titel"], "status": status, "stappen": stappen,
+                     "opmerking": opmerking, "issue": ", ".join(s["issue"] for s in stappen if s["issue"])}
+        resultaten.append(resultaat)
+        bediening.status(status, case["id"], case["titel"], opmerking=opmerking)
     return resultaten

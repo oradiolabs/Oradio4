@@ -1,0 +1,8 @@
+id: ID-01
+titel: Apparaat is een Oradio4
+suites: [eindcontrole, functioneel]
+volgorde: 10
+stap: 01 Oradio4
+uitvoering: eindcontrole.s01_connection_identity
+verwacht: >-
+  Op het apparaat staat ~/Oradio4.

@@ -1,0 +1,8 @@
+id: STO-01
+titel: Opslag schrijfbaar en genoeg vrije ruimte
+suites: [eindcontrole, functioneel]
+volgorde: 32
+stap: 03 Opslag
+uitvoering: eindcontrole.s03_storage
+verwacht: >-
+  Het root-bestandssysteem is schrijfbaar en heeft genoeg vrije ruimte.

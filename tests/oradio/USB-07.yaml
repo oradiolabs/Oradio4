@@ -1,0 +1,15 @@
+# Uit VS Oradio.xlsm (TC USB Disk).
+id: USB-07
+titel: Stick eruit tijdens muziek van de stick
+suites: [functioneel]
+voorwaarde: De originele Oradio-stick zit erin en de Oradio speelt muziek van de stick (Preset 1 of 2)
+stappen:
+  - doe: Haal de stick eruit terwijl de muziek speelt.
+    verwacht: De muziek stopt; aankondiging dat de USB-stick ontbreekt; de Stop-led knippert.
+    log: "→ StateUSBAbsent"
+    vraag: Stopte de muziek, hoorde je dat de stick ontbreekt, en knippert de Stop-led?
+  - doe: Steek de stick er weer in.
+    verwacht: Na korte tijd een aankondiging dat de stick er is; er speelt geen muziek.
+    log: "USB present acknowledged"
+    binnen: 30
+    vraag: Hoorde je dat de stick er is, zonder muziek?

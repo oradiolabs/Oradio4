@@ -7,13 +7,13 @@ runner draait elk testbestand van tests/unit/ in een eigen pytest-proces,
 omdat die bestanden modules in sys.modules vervangen door stubs; elk proces
 schrijft een deel, en de runner maakt daar één rapport van.
 
-Een test koppelt zich aan een vaste check-ID met:
-    @pytest.mark.check("VOL-01", "Volumeknop regelt het volume")
-De ID-regel: een test met een functionele bedoeling krijgt het ID van de functionele testcase
-(een YAML-testcase of een stap van de eindcontrole). Hoort er geen functionele testcase bij
-(foutinjectie, een test op één component, de testbibliotheek zelf), dan technisch=True:
-    @pytest.mark.check("VOL-02", "Kapotte volumeknop geeft een incident", technisch=True)
-TST-03 controleert die regel.
+Een test koppelt zich aan een vaste check-ID:
+    @pytest.mark.check("VOL-01")
+Een check over de Oradio heeft een YAML-bestand in tests/oradio/ (de catalogus): daar staan de
+titel, de suites en deze test bij 'uitvoering'. Een check over het testgereedschap zelf heeft een
+ID die met TST- begint, geen YAML, en een titel in de marker:
+    @pytest.mark.check("TST-04", "Eindcontrole: de USB-leestest oordeelt juist")
+TST-03 controleert die koppeling.
 Tests zonder marker (de unittests in tests/unit/) komen per bestand in het
 rapport, als UNIT-<bestandsnaam>.
 """
@@ -26,7 +26,7 @@ from pathlib import Path
 
 import pytest
 
-from oradiotest import simulatie
+from oradiotest import catalogus, simulatie
 
 # Moet vóór elke Oradio-import: pytest laadt dit plugin vóór de testbestanden
 simulatie.activeer()
@@ -43,8 +43,8 @@ def pytest_addoption(parser):
 
 
 def pytest_configure(config):
-    config.addinivalue_line("markers", "check(id, titel, technisch=False): koppel deze test aan een vaste check-ID;"
-                            " technisch=True als er geen functionele testcase bij hoort")
+    config.addinivalue_line("markers", "check(id, titel=None): koppel deze test aan een vaste check-ID;"
+                            " de titel komt uit tests/oradio/<id>.yaml, behalve bij TST-checks")
 
 
 ##### Fixtures: de bouwblokken ############################
@@ -115,11 +115,22 @@ def sonde():
 
 ##### Uitkomsten verzamelen en rapport schrijven ##########
 
+_titels: dict[str, str] = {}
+
+
+def _titel(check_id: str, uit_marker: str) -> str:
+    if not _titels:
+        try:
+            _titels.update({c["id"]: c["titel"] for c in catalogus.laad()})
+        except catalogus.FouteCheck:
+            pass  # TST-03 meldt de fout; het rapport valt terug op de marker
+    return _titels.get(check_id) or uit_marker
+
+
 def _check_van(item) -> tuple[str, str]:
     marker = item.get_closest_marker("check")
     if marker and marker.args:
-        titel = marker.args[1] if len(marker.args) > 1 else item.name
-        return marker.args[0], titel
+        return marker.args[0], _titel(marker.args[0], marker.args[1] if len(marker.args) > 1 else item.name)
     stam = Path(str(item.fspath)).stem
     return f"UNIT-{_kort_stam(stam)}", f"Unittest {stam}"
 

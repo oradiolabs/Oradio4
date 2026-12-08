@@ -21,7 +21,7 @@ def knoppen(gpio):  # pylint: disable=unused-argument
 
 
 # Technisch: test GPIOService zelf; welke led bij welke toestand hoort, is functioneel (PS-, SMOKE-)
-@pytest.mark.check("LED-01", "GPIOService zet elke led aan en uit", technisch=True)
+@pytest.mark.check("LED-01")
 @pytest.mark.parametrize("led", list(LEDS))
 def test_led_aan_uit(gpio, led):
     service = GPIOService()
@@ -36,7 +36,7 @@ def test_led_aan_uit(gpio, led):
     assert service.get_led_state(led) is False
 
 
-@pytest.mark.check("BTN-01", "Elke knop geeft bij kort drukken een bericht en een klik")
+@pytest.mark.check("BTN-01")
 @pytest.mark.parametrize("knop", list(BUTTONS))
 def test_knop_kort(gpio, knoppen, sonde, commandos, knop):  # pylint: disable=unused-argument
     pin = BUTTONS[knop]
@@ -52,7 +52,7 @@ def test_knop_kort(gpio, knoppen, sonde, commandos, knop):  # pylint: disable=un
 
 # Technisch zolang alleen het bericht getest wordt; met een Oradio die je kunt starten
 # (bouwblok 1) wordt dit WEB-01: lang Play start het captive portal
-@pytest.mark.check("BTN-02", "Play lang ingedrukt geeft een long-press-bericht", technisch=True)
+@pytest.mark.check("BTN-02")
 def test_play_lang(gpio, knoppen, sonde):  # pylint: disable=unused-argument
     # Duurt LONG_PRESS_DURATION seconden echte tijd. Met bestuurbare tijd
     # (bouwblok 6) is dit direct klaar.

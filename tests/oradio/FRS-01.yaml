@@ -1,0 +1,8 @@
+id: FRS-01
+titel: Verse start met lege logs
+suites: [eindcontrole, functioneel]
+volgorde: 20
+stap: 02 Verse start
+uitvoering: eindcontrole.s02_fresh_start
+verwacht: >-
+  Na het herstarten van Oradio en MPD klinkt het startgeluid en zijn de logs leeg.

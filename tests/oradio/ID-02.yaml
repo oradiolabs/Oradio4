@@ -1,0 +1,9 @@
+id: ID-02
+titel: Leds knipperen op de Oradio voor de tester
+suites: [eindcontrole, functioneel]
+volgorde: 0
+stap: 01 Leds knipperen
+uitvoering: eindcontrole.choose_oradio
+verwacht: >-
+  Alle leds van de gevonden Oradio4 knipperen; de tester bevestigt dat het de Oradio voor hem is.
+  Een andere Oradio-versie wordt overgeslagen.

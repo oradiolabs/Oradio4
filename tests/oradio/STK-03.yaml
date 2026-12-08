@@ -1,0 +1,8 @@
+id: STK-03
+titel: Stick is een USB 2-stick met vfat en een serienummer
+suites: [eindcontrole, functioneel]
+volgorde: 40
+stap: 04 USB hardware
+uitvoering: eindcontrole.s04_usb
+verwacht: >-
+  Bestandssysteem vfat, 480 Mbps, aangesloten via USB, met een serienummer.

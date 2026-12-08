@@ -1,0 +1,8 @@
+id: SVC-01
+titel: Diensten actief, geen herstarts
+suites: [eindcontrole, functioneel]
+volgorde: 31
+stap: 03 Diensten
+uitvoering: eindcontrole.s03_services
+verwacht: >-
+  Alle Oradio-diensten draaien en zijn niet herstart.

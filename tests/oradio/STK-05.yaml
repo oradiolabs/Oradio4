@@ -1,0 +1,9 @@
+id: STK-05
+titel: Geen USB-resets, ontkoppelingen of FAT-waarschuwingen
+suites: [eindcontrole, functioneel]
+volgorde: 42
+stap: 04 USB communicatie
+uitvoering: eindcontrole.s04_usb_communication
+verwacht: >-
+  Geen kernelmeldingen onder niveau err over USB-resets, ontkoppelingen of FAT sinds de verse
+  start.

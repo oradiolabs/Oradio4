@@ -1,0 +1,8 @@
+id: STK-02
+titel: Geen ongeldige bestanden op de stick
+suites: [eindcontrole, functioneel]
+volgorde: 40
+stap: 04 USB ongeldige bestanden
+uitvoering: eindcontrole.s04_usb
+verwacht: >-
+  Op de stick staan geen bestanden die de Oradio niet kan afspelen.
