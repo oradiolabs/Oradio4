@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 from oradiotest.op_oradio.config import DEFAULT_CONFIG, INCOMPLETE, PASSED, REJECTED, REPO
 from oradiotest.op_oradio.muziekoverzicht import prepare_music_overview
 from oradiotest.op_oradio.plan import NA_GESLAAGDE_TEST, TITELS, check_id, checks_van, in_suite, plan
-from oradiotest.op_oradio.terminal import password_input, read_line
+from oradiotest.op_oradio.terminal import Ticker, password_input, read_line
 from oradiotest.op_oradio.verbinding import Aborted, NotChosen
 
 
@@ -44,7 +44,9 @@ class TestcaseOradio:
         return self.check.r(script, 60)
 
     def wacht_op_log(self, meldingen: list[str], sinds: int, binnen: float) -> tuple[bool, list[str]]:
-        return self.check.wait_for_log(meldingen, sinds, binnen)
+        # Zichtbaar wachten: na een herstart kan dat minuten duren
+        with Ticker("Wacht op de Oradio-log: " + ", ".join(f"'{m}'" for m in meldingen), binnen):
+            return self.check.wait_for_log(meldingen, sinds, binnen)
 
 def start(args, suite: str) -> int:
     """Start de eindcontrole of de functionele test op een echte Oradio4."""

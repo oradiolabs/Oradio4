@@ -6,7 +6,7 @@ voorwaarde: De originele Oradio-stick zit erin; de Oradio is uitgezet met Stop
 stappen:
   - doe: Haal de stick eruit.
     verwacht: Aankondiging dat de USB-stick ontbreekt; de Stop-led knippert.
-    log: "→ StateUSBAbsent"
+    log: "blocked (USB absent)"
     vraag: Hoorde je dat de stick ontbreekt, en knippert de Stop-led?
   - doe: Steek de stick er weer in.
     verwacht: Na korte tijd een aankondiging dat de stick er is; er speelt geen muziek.

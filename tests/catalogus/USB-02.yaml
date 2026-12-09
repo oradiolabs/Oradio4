@@ -9,6 +9,6 @@ stappen:
       Haal de voeding los, vervang de stick door de stick zonder muziek en sluit de voeding weer aan.
       Wacht tot het opstarten klaar is.
     verwacht: Aankondiging dat de USB-stick ontbreekt; de Stop-led knippert.
-    log: "→ StateUSBAbsent"
+    log: "blocked (USB absent)"
     binnen: 180
     vraag: Hoorde je dat de stick ontbreekt, en knippert de Stop-led?

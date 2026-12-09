@@ -266,3 +266,7 @@ lokaal uitvoert, met nep-versies van `amixer`, `lsblk`, `dd`, `systemctl`, ...),
 antwoorden van de tester. De oplevering draait daarbij ook. Hij faalt als een check onvolledig wordt
 door een fout in het script, of als code uit het plan niet gedraaid heeft. Of de Oradio goed is,
 toetst hij niet.
+
+TST-24 (`tests/gereedschap/test_logmeldingen.py`) bewaakt dat de logmelding waarop de
+USB-stappen wachten (`blocked (USB absent)`) ook echt uit de toestandsmachine in
+`Main/oradio_control.py` komt. Hij draait die met het harnas van `tests/unit/test_state_machine_race.py`.
