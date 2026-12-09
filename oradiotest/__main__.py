@@ -21,7 +21,7 @@ UNIT_TESTS = sorted(f"tests/unit/{p.name}" for p in (REPO / "tests" / "unit").gl
 
 def run_regressie(args) -> int:
     """
-    Draai tests/regressie in één pytest-proces en elk bestand in tests/unit/ in
+    Draai tests/simulatie en tests/gereedschap in één pytest-proces en elk bestand in tests/unit/ in
     een eigen proces (die bestanden zetten stubs in sys.modules). Elk proces
     schrijft een deel; daarvan wordt één rapport gemaakt.
     """
@@ -44,7 +44,7 @@ def run_regressie(args) -> int:
         coverage = False
         print("pytest-cov niet geïnstalleerd: geen coverage-rapport")
 
-    groepen = [["tests/regressie"]] + [[u] for u in UNIT_TESTS]
+    groepen = [["tests/simulatie", "tests/gereedschap"]] + [[u] for u in UNIT_TESTS]
     exitcodes = []
     for nr, groep in enumerate(groepen):
         opdracht = [sys.executable, "-m", "pytest", "-p", "oradiotest.pytest_plugin", *groep,

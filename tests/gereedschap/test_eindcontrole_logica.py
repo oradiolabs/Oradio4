@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from oradiotest import apparaat
 from oradiotest import eindcontrole as ec
 
 REPO = Path(__file__).resolve().parents[2]
@@ -195,38 +196,66 @@ def test_logbeoordeling(monkeypatch):
     ([(-1, -1)] * 20, False),                                         # geen geldige metingen
 ], ids=["goed", "nauwelijks-gedraaid", "volume-gelijk", "omgekeerd", "geen-metingen"])
 def test_volume_volgt_knop(punten, ok):
-    geslaagd, redenen, _ = ec.FinalCheck.volume_follows(punten, ec.DEFAULT_CONFIG["volume"])
+    geslaagd, redenen, _ = ec.FinalCheck.volume_follows(punten, volume_grenzen())
     assert geslaagd == ok, redenen
+
+
+def volume_grenzen() -> dict:
+    """De grenzen zoals de eindcontrole ze maakt: config + Main/ van deze checkout + amixer-max 207."""
+    v = ec.DEFAULT_CONFIG["volume"]
+    return {**v, **ec.FinalCheck.limits_from_main(apparaat.uit_checkout()["volume"], 207, v)}
+
+
+@pytest.mark.check("TST-09", "Eindcontrole: volumeknop wordt beoordeeld op bereik en meebewegen")
+def test_volume_bereik_uit_main():
+    g = volume_grenzen()
+    # Main/: 50 %..100 % van 207 = 104..207; 300 ADC-stappen = 30 mixerstappen (was het vaste getal)
+    assert (g["mixer_min"], g["mixer_max"], g["min_range_mixer"]) == (104, 207, 30)
+    # Een volume onder VOL_MIN keurt af, ook als het verder netjes meebeweegt
+    punten = [(1000 - 100 * i, 207 - 12 * i) for i in range(10)] + [(100 * i, 99 + 12 * i) for i in range(10)]
+    geslaagd, redenen, _ = ec.FinalCheck.volume_follows(punten, g)
+    assert not geslaagd and any("buiten het bereik uit Main/ (104–207)" in r for r in redenen)
 
 
 # ---------- Oradio kiezen (ID-01, ID-02) ----------
 
-def probe(oradio="Oradio4", serie="47b1a5c3", pinctrl="ja") -> str:
-    return (f"ORADIO4={'ja' if oradio == 'Oradio4' else 'nee'}\nORADIO_DIRS={oradio}\nSERIAL={serie}\n"
-            f"HOSTNAME=oradio\nPINCTRL={pinctrl}")
+def probe(oradio="Oradio4", serie="47b1a5c3", pinctrl="ja", bronnen: dict | None = None) -> str:
+    """Uitvoer van PROBE_SH: sleutel=waarde, daarna de bronbestanden van de Oradio."""
+    kop = (f"ORADIO4={'ja' if oradio == 'Oradio4' else 'nee'}\nORADIO_DIRS={oradio}\nSERIAL={serie}\n"
+           f"HOSTNAME=oradio\nPINCTRL={pinctrl}\n")
+    return kop + "".join(f"{apparaat.SCHEIDING}{naam}\n{tekst}\n" for naam, tekst in (bronnen or {}).items())
+
+
+def checkout_bronnen(**vervang) -> dict:
+    bronnen = {b: (REPO / b).read_text(encoding="utf-8") for b in ("Main/gpio_service.py", "constants.env")}
+    return {**bronnen, **vervang}
 
 
 @pytest.mark.check("TST-10", "Eindcontrole: alleen Oradio4's komen in aanmerking, elk apparaat één keer")
 def test_oradio_kiezen():
     oradio4s, anderen, mislukt = ec.sort_probes([
-        ("oradio.local", "192.168.1.20", "via Windows", 0, probe()),
+        ("oradio.local", "192.168.1.20", "via Windows", 0, probe(bronnen=checkout_bronnen(
+            **{"constants.env": "LED_STOP_PIN=8\n"}))),  # andere Stop-pin op deze Oradio
         ("oradio-2.local", "192.168.1.21", "via Windows", 0, probe("Oradio3", "1234abcd")),
         ("oradio-3.local", "192.168.1.22", "via Windows", 0, probe(serie="47b1a5c3")),  # zelfde apparaat
         ("oradio-4.local", "192.168.1.23", "via Windows", 255, "Permission denied (publickey,password)."),
         ("oradio-5.local", "192.168.1.24", "via Windows", 0, probe(serie="99887766", pinctrl="nee")),
     ])
     assert [(o["ip"], o["knipperen"]) for o in oradio4s] == [("192.168.1.20", True), ("192.168.1.24", False)]
+    # Elke Oradio knippert met de pinnen van zijn eigen software; niet te lezen = die van de checkout
+    assert 8 in oradio4s[0]["led_pins"] and oradio4s[0]["led_pins_bron"] == "Oradio"
+    assert oradio4s[1]["led_pins"] == ec.apparaat.led_pins() and oradio4s[1]["led_pins_bron"].startswith("checkout")
     assert [a["resultaat"] for a in anderen] == ["geen Oradio4 (Oradio3)", "zelfde Oradio4 als oradio.local (192.168.1.20)"]
     assert mislukt[0]["resultaat"].startswith("SSH mislukt: Permission denied")
 
 
-@pytest.mark.check("TST-11", "Eindcontrole: knipperen gebruikt de leds uit de Oradio4-code en een eigen stopbestand")
+@pytest.mark.check("TST-11", "Eindcontrole: knipperen gebruikt de leds uit de code op de Oradio en een eigen stopbestand")
 def test_knipperen_juiste_pinnen():
-    pinnen = ec.led_pins()
+    pinnen = apparaat.led_pins()
     assert len(pinnen) == 5
-    knipper = ec.blink_script("/tmp/oradio_ec_blink_stop_1234abcd")
-    for script in (ec.PROBE_SH, knipper):
-        assert ",".join(map(str, pinnen)) in script
+    knipper = ec.blink_script("/tmp/oradio_ec_blink_stop_1234abcd", pinnen)
+    assert f"\nP={','.join(map(str, pinnen))}\n" in knipper
+    assert "cat ~/Oradio4/Main/gpio_service.py" in ec.PROBE_SH
     # Eigen stopbestand per keer knipperen, en het script haalt het niet weg vóór het knipperen
     assert knipper.startswith("\nF=/tmp/oradio_ec_blink_stop_1234abcd\n")
     assert knipper.index('rm -f "$F"') > knipper.index("done")
@@ -281,3 +310,45 @@ def test_softwareversie(monkeypatch, suite, goedgekeurd, versie, verwacht):
         assert stap["commit"] == "540c006"
         # Tests van een andere commit dan de software: staat in het rapport, keurt niet af
         assert "tests van commit 1234abc" in stap["opmerking"]
+
+
+# ---------- Waarden uit Main/ (VOL-01, LGT-01, ID-02) ----------
+
+@pytest.mark.check("TST-21", "Eindcontrole: de grenzen uit Main/ bestaan en worden juist gelezen")
+def test_waarden_uit_main():
+    # Faalt als iemand in Main/ een constante hernoemt die de eindcontrole gebruikt
+    w = apparaat.uit_checkout()
+    assert len(w["led_pins"]) == 5
+    assert set(w["volume"]) == set(apparaat.VOLUME) and set(w["licht"]) == set(apparaat.LICHT)
+    assert 0 < w["volume"]["VOL_MIN"] < w["volume"]["VOL_MAX"] <= 100
+    assert w["licht"]["BACKLIGHT_MAX"] < w["licht"]["BACKLIGHT_MIN"] < w["licht"]["BACKLIGHT_OFF"]
+    # Zoals ze van de Oradio komen: bestanden achter elkaar in één uitvoer
+    uitvoer = "".join(f"{apparaat.SCHEIDING}{b}\n{(REPO / b).read_text(encoding='utf-8')}\n" for b in apparaat.BRONNEN)
+    assert apparaat.waarden_uit_main(apparaat.splits_bronnen(uitvoer)) == w
+    # Een ontbrekend bestand of een hernoemde constante: duidelijke fout, geen stille standaardwaarde
+    zonder = {**apparaat.splits_bronnen(uitvoer), "Main/volume_control.py": ""}
+    with pytest.raises(ValueError, match="niet gevonden: Main/volume_control.py"):
+        apparaat.waarden_uit_main(zonder)
+    hernoemd = uitvoer.replace("VOL_MAX   =", "VOLUME_MAX =")
+    with pytest.raises(ValueError, match="VOL_MAX"):
+        apparaat.waarden_uit_main(apparaat.splits_bronnen(hernoemd))
+
+
+LICHT = {"ALS_MIN": 52.5, "BACKLIGHT_MIN": 3800, "BACKLIGHT_MAX": 3000, "BACKLIGHT_OFF": 4095}
+
+
+@pytest.mark.check("TST-22", "Eindcontrole: de lichtsensor wordt beoordeeld met de grenzen uit Main/")
+@pytest.mark.parametrize("open_, dicht, dac_open, dac_dicht, gezien, verwacht, in_reden", [
+    (400, 10, 3300, 3600, True, ec.PASSED, ""),
+    (40, 5, 4095, 4095, True, ec.INCOMPLETE, "onder ALS_MIN"),          # te donker in de ruimte
+    (400, 60, 3300, 3600, True, ec.REJECTED, "de Oradio ziet geen donker"),
+    (400, 10, 3300, 3300, True, ec.REJECTED, "niet zwakker"),           # DAC bewoog niet
+    (400, 10, 2500, 3600, True, ec.REJECTED, "buiten het bereik"),
+    (400, 10, None, 3600, True, ec.INCOMPLETE, "niet uitleesbaar"),
+    (400, 10, 3300, 3600, False, ec.REJECTED, "niet zichtbaar"),        # tester zag het niet
+    (None, 10, 3300, 3600, True, ec.REJECTED, "sensor niet uitleesbaar"),
+], ids=["goed", "te-donker", "ziet-geen-donker", "dac-gelijk", "dac-buiten-bereik", "dac-onleesbaar",
+        "tester-nee", "sensor-onleesbaar"])
+def test_lichtsensor(open_, dicht, dac_open, dac_dicht, gezien, verwacht, in_reden):
+    status, reden = ec.FinalCheck.light_verdict(open_, dicht, dac_open, dac_dicht, gezien, LICHT)
+    assert status == verwacht and in_reden in reden

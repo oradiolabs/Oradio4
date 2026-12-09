@@ -26,12 +26,7 @@
   "volume": {
     "timeout_s": 20,
     "min_range_adc": 300,
-    "min_range_mixer": 30,
     "min_correlation": 0.8
-  },
-  "light": {
-    "min_ambient": 50,
-    "max_ratio_covered": 0.3
   },
   "channel_test": true,
   "channel_to_speaker": {

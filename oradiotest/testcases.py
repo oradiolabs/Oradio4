@@ -1,5 +1,5 @@
 """
-De stappen van een check uitvoeren op een echte Oradio (veld 'stappen' in tests/oradio/<id>.yaml;
+De stappen van een check uitvoeren op een echte Oradio (veld 'stappen' in tests/catalogus/<id>.yaml;
 zie oradiotest/catalogus.py voor de velden van een check en hun controle).
 
 Velden van een stap:

@@ -107,7 +107,7 @@ def test_laden(tmp_path):
         ("D-01", "suites: [functioneel]\nstappen:\n  - {doe: x, verwacht: y, lgo: z}\n", "onbekend veld lgo"),
         ("D-01", "suites: [regressie]\nverwacht: z\n", "regressie in suites"),
         ("D-01", "suites: [eindcontrole]\nuitvoering: eindcontrole.s01\nverwacht: z\n", "vraagt een volgorde"),
-        ("TST-99", "suites: [regressie]\nuitvoering: tests/regressie/x.py::y\nverwacht: z\n", "geen YAML"),
+        ("TST-99", "suites: [regressie]\nuitvoering: tests/simulatie/x.py::y\nverwacht: z\n", "geen YAML"),
     ]:
         schrijf(cid, tekst)
         with pytest.raises(catalogus.FouteCheck, match=fout):

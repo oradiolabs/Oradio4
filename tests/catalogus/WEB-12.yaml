@@ -1,9 +1,9 @@
 # Nieuw (staat niet in de Excel). In de regressie getest met Playwright op een
-# nagebootst telefoonscherm (tests/regressie/test_web.py); hier op echte telefoons.
+# nagebootst telefoonscherm (tests/simulatie/test_web.py); hier op echte telefoons.
 id: WEB-12
 titel: Navigatie in de webinterface op een telefoonscherm
 suites: [regressie, functioneel]
-uitvoering: tests/regressie/test_web.py::test_navigatie_smal_scherm  # in de regressie; op een echte Oradio de stappen hieronder
+uitvoering: tests/simulatie/test_web.py::test_navigatie_smal_scherm  # in de regressie; op een echte Oradio de stappen hieronder
 voorwaarde: Houd Play lang ingedrukt tot de Play-led knippert; verbind de telefoon met OradioAP. Test op ten minste een iPhone en een Android-telefoon
 stappen:
   - doe: Tik onderin op Netwerk.

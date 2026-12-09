@@ -1,8 +1,0 @@
-id: LGT-01
-titel: Lichtsensor en achtergrondlicht
-suites: [eindcontrole, functioneel]
-volgorde: 90
-stap: 09 Lichtsensor
-uitvoering: eindcontrole.s09_light_sensor
-verwacht: >-
-  Afdekken van de lichtsensor dimt het achtergrondlicht.

@@ -1,6 +1,6 @@
 id: BTN-02
 titel: Play lang ingedrukt geeft een long-press-bericht
 suites: [regressie]
-uitvoering: tests/regressie/test_knoppen_en_leds.py::test_play_lang
+uitvoering: tests/simulatie/test_knoppen_en_leds.py::test_play_lang
 verwacht: >-
   Na 6 s ingedrukt houden stuurt de knop een long-press-bericht op de bus.

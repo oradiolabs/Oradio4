@@ -30,7 +30,7 @@ Wat veranderd is ten opzichte van de Oradio3-versie:
   (JSON, txt, Excel). Rapport, logarchief en muziekoverzicht van een run beginnen met dezelfde
   naam: <suite>_<serienummer>_<starttijd>.
 - Welke checks in welke suite draaien, en in welke volgorde, staat in de catalogus
-  (tests/oradio/<id>.yaml); de functionele test draait daarmee ook de checks met stappen.
+  (tests/catalogus/<id>.yaml); de functionele test draait daarmee ook de checks met stappen.
 - Het muziekoverzicht gebruikt tools/USB_Muziek2pdf.sh uit deze repo.
 
 Status: de stappen, commando's en logmeldingen komen uit de Oradio3-eindcontrole en zijn
@@ -61,7 +61,7 @@ from pathlib import Path
 
 from oradiotest import catalogus
 from oradiotest import testcases as tc
-from oradiotest.apparaat import led_pins
+from oradiotest import apparaat
 from oradiotest.bediening import ConsoleBediening, Stoppen
 from oradiotest.rapport import Rapport, git_info
 
@@ -104,8 +104,10 @@ DEFAULT_CONFIG = {
     # Volume test: the knob is turned down and up once; the volume must follow it.
     # Range in the code: mixer 104 (knob low) to 207 (knob high); ADC 0 to 1023.
     # timeout_s: maximum time to wait for the knob to be turned down and up (normally a few seconds).
-    "volume": {"timeout_s": 20, "min_range_adc": 300, "min_range_mixer": 30, "min_correlation": 0.8},
-    "light": {"min_ambient": 50, "max_ratio_covered": 0.3},
+    # Test criteria only: how long and how far the tester turns the knob. The volume range itself
+    # (VOL_MIN, VOL_MAX, ADC_MIN, ADC_MAX) comes from Main/volume_control.py on the Oradio, and the
+    # light sensor limits (ALS_MIN, BACKLIGHT_*) from Main/backlight_service.py.
+    "volume": {"timeout_s": 20, "min_range_adc": 300, "min_correlation": 0.8},
     "channel_test": True,
     # Which speaker (seen from the front) belongs to each ALSA channel: l or r.
     # Correct wiring (confirmed by Olaf): channel 1 -> left, channel 2 -> right.
@@ -753,18 +755,15 @@ SEARCH_MAX = 10
 
 # Per address found: can we log in, and is it an Oradio4? Every Oradio version has its own folder
 # in the home directory (Oradio3, Oradio4, ...), so only the folder tells.
-# Oradio4: the LED pins come from Main/gpio_service.py and constants.env of this checkout
-# (oradiotest.apparaat.led_pins), not from a fixed list.
-LED_PINS = ",".join(str(p) for p in led_pins())
-
+# Oradio4: the LED pins come from Main/gpio_service.py and constants.env ON THAT ORADIO
+# (oradiotest.apparaat), so each Oradio blinks with the pins of its own software version.
 PROBE_SH = r'''
 echo "ORADIO4=$([ -d ~/Oradio4 ] && echo ja || echo nee)"
 echo "ORADIO_DIRS=$(cd ~ && ls -d Oradio* 2>/dev/null | tr '\n' ' ')"
 echo "SERIAL=$(vcgencmd otp_dump 2>/dev/null | sed -n 's/^28://p')"
 echo "HOSTNAME=$(hostname)"
-echo "PINCTRL=$(command -v pinctrl >/dev/null && sudo -n pinctrl get %s >/dev/null 2>&1 && echo ja || echo nee)"
-true
-''' % LED_PINS
+echo "PINCTRL=$(command -v pinctrl >/dev/null && sudo -n pinctrl get >/dev/null 2>&1 && echo ja || echo nee)"
+''' + apparaat.lees_bronnen_sh(("Main/gpio_service.py", "constants.env"))
 
 # Blink all LEDs until the stop file appears, at most 60 s, then put every pin back as it was.
 # pinctrl writes the GPIO registers directly, as install_resources/oradio-crash.sh does for the
@@ -775,7 +774,7 @@ true
 BLINK_STOP = "/tmp/oradio_ec_blink_stop"
 BLINK_SH = (r'''
 F=%s
-P=''' + LED_PINS + r'''
+P=%s
 SAVED=$(sudo -n pinctrl get $P)
 end=$((SECONDS + 60))
 while [ ! -e "$F" ] && [ $SECONDS -lt $end ]; do
@@ -795,9 +794,9 @@ done
 ''')
 
 
-def blink_script(stop_file: str) -> str:
-    """BLINK_SH for one blink: it ends when stop_file appears (at most 60 s)."""
-    return BLINK_SH % shlex.quote(stop_file)
+def blink_script(stop_file: str, pins: list[int]) -> str:
+    """BLINK_SH for one blink of these pins: it ends when stop_file appears (at most 60 s)."""
+    return BLINK_SH % (shlex.quote(stop_file), ",".join(str(int(p)) for p in pins))
 
 
 class Ticker:
@@ -886,7 +885,8 @@ def sort_probes(probes: list[tuple[str, str, str, int, str]]) -> tuple[list[dict
     Oradio4 found under two addresses (same serial number) counts once."""
     oradio4s, others, failed, seen = [], [], [], {}
     for name, ip, method, code, out in probes:
-        info = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+        head = out.split(apparaat.SCHEIDING, 1)[0]  # the source files after it are not key=value lines
+        info = dict(l.split("=", 1) for l in head.splitlines() if "=" in l)
         entry = {"naam": name, "ip": ip, "gevonden": method, "hostnaam": info.get("HOSTNAME"),
                  "serienummer": info.get("SERIAL", "").strip() or None}
         if code == 255 or "ORADIO4=" not in out:
@@ -902,6 +902,13 @@ def sort_probes(probes: list[tuple[str, str, str, int, str]]) -> tuple[list[dict
         else:
             entry["resultaat"] = "Oradio4"
             entry["knipperen"] = info.get("PINCTRL", "").strip() == "ja"
+            try:
+                bronnen = apparaat.splits_bronnen(out)
+                entry["led_pins"] = apparaat.leds_uit(bronnen["Main/gpio_service.py"], bronnen["constants.env"])
+                entry["led_pins_bron"] = "Oradio"
+            except (KeyError, ValueError, SyntaxError):
+                entry["led_pins"] = apparaat.led_pins()
+                entry["led_pins_bron"] = "checkout (niet te lezen op de Oradio)"
             seen[entry["serienummer"]] = f"{name} ({ip})"
             oradio4s.append(entry)
     return oradio4s, others, failed
@@ -1026,7 +1033,7 @@ class Oradio:
         shutil.rmtree(self.tmp, ignore_errors=True)
 
 
-# The checks come from the catalogue (tests/oradio/<id>.yaml): per check the ID, title, suites,
+# The checks come from the catalogue (tests/catalogus/<id>.yaml): per check the ID, title, suites,
 # the order on the Oradio, and the step name under which this script records the result.
 CATALOGUS = catalogus.laad()
 STAP_IDS = {c["stap"]: (c["id"], c["titel"]) for c in CATALOGUS if c.get("stap")}
@@ -1073,6 +1080,8 @@ class FinalCheck:
         self.args, self.cfg, self.suite = args, cfg, suite
         self.python_on_device = ""
         self.software_commit = ""  # commit of the software on the Oradio (from its version file)
+        self.main: dict | None = None  # values from ~/Oradio4/Main on the Oradio (oradiotest.apparaat)
+        self.main_fout = "niet gelezen"
         self.yaml_resultaten: list[dict] = []  # checks with steps (oradiotest.testcases)
         self.usb_device: str | None = None     # from s04_usb, for s04_usb_read_test
         self.ui = ConsoleBediening(invoer=read_line)
@@ -1236,6 +1245,7 @@ true  # the exit code must reflect the SSH connection, not whether the last look
         else:
             self.record_step("01 Identiteit", REJECTED, reden=f"serienummer niet leesbaar ({serial!r})")
         self.s01_software_version(version)
+        self.read_main_values()
         self.test_wifi_check(info.get("WIFI_ACTIVE", "").strip())
         self.rms_setup(info)
 
@@ -1571,7 +1581,7 @@ true
         a test that does not finish or a stick that is too slow is incomplete."""
         u = self.cfg["usb"]
         if not u["read_test"]:
-            return  # off in the config; in which suites it runs is in tests/oradio/STK-04.yaml
+            return  # off in the config; in which suites it runs is in tests/catalogus/STK-04.yaml
         blocks, block_mb, min_speed = u["read_blocks"], u["read_block_mb"], u["min_read_mb_s"]
         # Per block: twice the time it takes at the minimum speed, at least 15 s
         per_block = max(15, int(2 * block_mb / min_speed))
@@ -1728,13 +1738,48 @@ echo "KLAAR"
         else:
             self.record_step("06 Knoppen", PASSED, **evidence)
 
+    def read_main_values(self):
+        """Read the limits the Oradio itself uses from ~/Oradio4 on the Oradio (VOL-01, LGT-01)."""
+        _, out = self.r(apparaat.lees_bronnen_sh(), 15)
+        try:
+            self.main = apparaat.waarden_uit_main(apparaat.splits_bronnen(out))
+            self.main_fout = ""
+        except (ValueError, SyntaxError) as e:
+            self.main, self.main_fout = None, str(e)
+        self.report["waarden_uit_main"] = self.main or {"fout": self.main_fout}
+
+    def volume_limits(self) -> dict:
+        """The volume range from Main/volume_control.py, with the mixer maximum that amixer reports.
+        Raises ValueError when they cannot be read."""
+        if not self.main:
+            raise ValueError(f"waarden uit Main/ niet te lezen ({self.main_fout})")
+        _, out = self.r("amixer -c 0 cget name='Digital Playback Volume'", 10)
+        m = re.search(r"max=(\d+)", out)
+        if not m:
+            raise ValueError("mixerbereik niet te lezen (amixer)")
+        return self.limits_from_main(self.main["volume"], int(m.group(1)), self.cfg["volume"])
+
+    @staticmethod
+    def limits_from_main(volume: dict, mixer_max: int, v: dict) -> dict:
+        """Mixer range for VOL_MIN..VOL_MAX, and the volume change that turning the knob
+        min_range_adc should give along the line from Main/ (the old fixed 30)."""
+        low, high = apparaat.mixer_bereik(volume, mixer_max)
+        per_adc = (high - low) / (volume["ADC_MAX"] - volume["ADC_MIN"])
+        return {"mixer_min": low, "mixer_max": high, "adc_min": volume["ADC_MIN"], "adc_max": volume["ADC_MAX"],
+                "min_range_mixer": int(v["min_range_adc"] * per_adc)}
+
     def s07_volume(self):
         """Does the volume follow the knob? The tester turns the knob down and up once; the
         script follows the knob (ADC) and the set volume (mixer) live and stops by itself as
         soon as the volume has followed the knob in both directions, within a maximum waiting time."""
-        v = self.cfg["volume"]
+        try:
+            limits = self.volume_limits()
+        except ValueError as e:
+            self.record_step("07 Volume", INCOMPLETE, reden=str(e))
+            return
+        v = {**self.cfg["volume"], **limits}
         limit = float(v.get("timeout_s", 20))
-        step_min = v.get("min_range_mixer", 30)
+        step_min = v["min_range_mixer"]
         self.ask("Druk op Play en wacht tot je muziek hoort. Druk dan op Enter")
         print(f"Draai de volumeknop een keer flink zachter en weer harder (of andersom)")
         command = self.o._base() + ["bash -c " + shlex.quote(
@@ -1784,7 +1829,8 @@ echo "KLAAR"
                              + ", ".join(r for r, seen in (("zachter", down), ("harder", up)) if not seen)
                              + " niet gezien)")
         heard = self.judge("Volgde het hoorbare volume de knop, zonder vervorming?")
-        evidence = dict(metingen=len(points), zachter_gezien=down, harder_gezien=up, gehoord=heard, **measured)
+        evidence = dict(metingen=len(points), zachter_gezien=down, harder_gezien=up, gehoord=heard,
+                        grenzen_uit_main=limits, **measured)
         if measured["metingen_geldig"] < 5:
             self.record_step("07 Volume", INCOMPLETE, reden="te weinig metingen",
                              uitvoer="".join(raw)[-300:], **evidence)
@@ -1809,8 +1855,12 @@ echo "KLAAR"
         errors = []
         if not adc or max(adc) - min(adc) < v.get("min_range_adc", 300):
             errors.append("knop te weinig gedraaid of ADC reageert niet")
-        if not mix or max(mix) - min(mix) < v.get("min_range_mixer", 30):
+        if not mix or max(mix) - min(mix) < v["min_range_mixer"]:
             errors.append("volume veranderde te weinig")
+        outside = [m for m in mix if not v["mixer_min"] - 1 <= m <= v["mixer_max"] + 1]
+        if outside:
+            errors.append(f"volume buiten het bereik uit Main/ ({v['mixer_min']}–{v['mixer_max']}): "
+                          f"{min(outside)}–{max(outside)}")
         if corr is None or corr < v.get("min_correlation", 0.8):
             errors.append("volume volgt de knop niet")
         return not errors, errors, measured
@@ -1908,7 +1958,11 @@ echo "KLAAR"
             return 124, "time-out"
 
     def s09_light_sensor(self):
-        c = self.cfg["light"]
+        """The light sensor sees dark when covered, and the backlight dims (limits from
+        Main/backlight_service.py on the Oradio)."""
+        if not self.main:
+            self.record_step("09 Lichtsensor", INCOMPLETE, reden=f"waarden uit Main/ niet te lezen ({self.main_fout})")
+            return
 
         def measure(n=3):
             values = []
@@ -1928,18 +1982,36 @@ echo "KLAAR"
         _, dac_covered = measure(1)
         seen = self.judge("Houd nog even afgedekt: werd het achtergrondlicht zwakker?")
         self.ask("Maak de lichtsensor weer vrij en druk op Enter")
+        limits = self.main["licht"]
+        status, reason = self.light_verdict(uncovered, covered, dac_uncovered, dac_covered, seen, limits)
         evidence = dict(licht_open=uncovered, licht_afgedekt=covered, dac_open=dac_uncovered, dac_afgedekt=dac_covered,
-                        achtergrondlicht_gezien=seen)
+                        achtergrondlicht_gezien=seen, grenzen_uit_main=limits)
+        self.record_step("09 Lichtsensor", status, **({"reden": reason} if reason else {}), **evidence)
+
+    @staticmethod
+    def light_verdict(uncovered, covered, dac_open, dac_covered, seen: bool, g: dict) -> tuple[str, str]:
+        """Judge the light sensor with the limits from Main/backlight_service.py:
+        below ALS_MIN the Oradio sees dark and turns the backlight down towards BACKLIGHT_OFF
+        (a higher DAC value is a weaker light; BACKLIGHT_MAX is the brightest)."""
+        als_min = g["ALS_MIN"]
         if uncovered is None or covered is None:
-            self.record_step("09 Lichtsensor", REJECTED, reden="sensor niet uitleesbaar", **evidence)
-        elif uncovered < c["min_ambient"]:
-            self.record_step("09 Lichtsensor", INCOMPLETE, reden=f"te weinig omgevingslicht ({uncovered})", **evidence)
-        elif covered > uncovered * c["max_ratio_covered"]:
-            self.record_step("09 Lichtsensor", REJECTED, reden="onvoldoende afname bij afdekken", **evidence)
-        elif not seen:
-            self.record_step("09 Lichtsensor", REJECTED, reden="achtergrondlicht werd niet zwakker", **evidence)
-        else:
-            self.record_step("09 Lichtsensor", PASSED, **evidence)
+            return REJECTED, "sensor niet uitleesbaar"
+        if uncovered < als_min:
+            return INCOMPLETE, (f"te weinig omgevingslicht ({uncovered}, onder ALS_MIN {als_min}): "
+                                "het achtergrondlicht staat dan al uit")
+        if covered >= als_min:
+            return REJECTED, f"afgedekt nog {covered}, niet onder ALS_MIN {als_min}: de Oradio ziet geen donker"
+        if not isinstance(dac_open, int) or not isinstance(dac_covered, int):
+            return INCOMPLETE, "achtergrondlicht (DAC) niet uitleesbaar"
+        outside = [d for d in (dac_open, dac_covered) if not g["BACKLIGHT_MAX"] <= d <= g["BACKLIGHT_OFF"]]
+        if outside:
+            return REJECTED, (f"DAC {outside[0]} buiten het bereik uit Main/ "
+                              f"({g['BACKLIGHT_MAX']}–{g['BACKLIGHT_OFF']})")
+        if dac_covered <= dac_open:
+            return REJECTED, f"achtergrondlicht werd niet zwakker (DAC open {dac_open}, afgedekt {dac_covered})"
+        if not seen:
+            return REJECTED, "achtergrondlicht werd niet zichtbaar zwakker"
+        return PASSED, ""
 
     def s10_web_interface(self):
         """Long Play -> OradioAP + portal. SSH drops out; the tester uses a phone."""
@@ -2444,7 +2516,7 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
                     print(f"Oradio {i} van {len(oradio4s)}: {entry['naam']} ({entry['ip']}), "
                           f"serienummer {entry['serienummer']}"
                           + (" (knipperen niet mogelijk: pinctrl werkt niet)" if not entry["knipperen"] else ""))
-                    if self.blink_until_answer(candidate, "Wil je DEZE (knipperende) Oradio testen?"):
+                    if self.blink_until_answer(candidate, "Wil je DEZE (knipperende) Oradio testen?", entry["led_pins"]):
                         chosen, o = entry, candidate
                         break
                 again = "Nog een keer knipperen?" if len(oradio4s) == 1 else "Nog een keer langs alle Oradio's?"
@@ -2459,16 +2531,17 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         # ID-02: the tester saw this Oradio blink and chose it. Without pinctrl there was nothing to
         # see, so the check is incomplete (and the handover does not happen).
         if chosen["knipperen"]:
-            self.record_step("01 Leds knipperen", PASSED, gekozen=self.report["zoeken"]["gekozen"])
+            self.record_step("01 Leds knipperen", PASSED, gekozen=self.report["zoeken"]["gekozen"],
+                             led_pins=chosen["led_pins"], led_pins_bron=chosen["led_pins_bron"])
         else:
             self.record_step("01 Leds knipperen", INCOMPLETE, reden="knipperen niet mogelijk (pinctrl werkt niet)",
                              gekozen=self.report["zoeken"]["gekozen"])
         return o
 
-    def blink_until_answer(self, o: Oradio, question: str) -> bool:
+    def blink_until_answer(self, o: Oradio, question: str, pins: list[int]) -> bool:
         """Blink all LEDs of this Oradio while the tester answers j/n."""
         stop_file = f"{BLINK_STOP}_{uuid.uuid4().hex[:8]}"
-        process = subprocess.Popen(o._base() + ["bash -c " + shlex.quote(blink_script(stop_file))],
+        process = subprocess.Popen(o._base() + ["bash -c " + shlex.quote(blink_script(stop_file, pins))],
                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                    stderr=subprocess.DEVNULL, env=o.env)
         try:

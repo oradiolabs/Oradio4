@@ -1,6 +1,6 @@
 id: VOL-02
 titel: Kapotte volumeknop geeft een incident en de Oradio blijft draaien
 suites: [regressie]
-uitvoering: tests/regressie/test_volume.py::test_knop_kapot
+uitvoering: tests/simulatie/test_volume.py::test_knop_kapot
 verwacht: >-
   Als de ADC niet antwoordt, meldt de Oradio een incident en blijft hij werken.

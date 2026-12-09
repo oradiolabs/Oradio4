@@ -1,10 +1,10 @@
 """
-De catalogus: alle checks over de Oradio, één YAML-bestand per check in tests/oradio/.
+De catalogus: alle checks over de Oradio, één YAML-bestand per check in tests/catalogus/.
 
 Een check beschrijft wat de Oradio moet doen (de afspraak) en in welke suites dat getoetst wordt.
 Hoe hij getoetst wordt, staat erbij:
 
-  uitvoering   pytest-test in de regressie        tests/regressie/test_volume.py::test_knop_kapot
+  uitvoering   pytest-test tegen de simulatie     tests/simulatie/test_volume.py::test_knop_kapot
                Python-code van de eindcontrole    eindcontrole.s07_volume
                (één of een lijst)
   stappen      stappen op een echte Oradio, uitgevoerd door oradiotest.testcases
@@ -20,14 +20,17 @@ Velden:
 Regels (bewaakt door regressietest TST-03):
   - regressie in suites  <=> een pytest-test in uitvoering, met @pytest.mark.check("<id>")
   - functioneel of eindcontrole in suites  =>  stappen of eindcontrole-code in uitvoering
-  - checks over het testgereedschap zelf hebben een ID die met TST- begint en géén YAML-bestand
+  - checks over het testgereedschap zelf hebben een ID die met TST- begint, géén YAML-bestand,
+    en staan in tests/gereedschap/; tests tegen de simulatie staan in tests/simulatie/
 """
 
 from pathlib import Path
 
 import yaml
 
-MAP = Path(__file__).resolve().parent.parent / "tests" / "oradio"
+MAP = Path(__file__).resolve().parent.parent / "tests" / "catalogus"
+SIMULATIE = "tests/simulatie"  # pytest-tests van checks uit de catalogus
+GEREEDSCHAP_MAP = "tests/gereedschap"  # pytest-tests van TST-checks
 SUITES = ("regressie", "functioneel", "eindcontrole")
 OP_ORADIO = ("functioneel", "eindcontrole")
 GEREEDSCHAP = "TST-"          # checks over de testbibliotheek zelf: geen YAML
@@ -46,7 +49,7 @@ def uitvoeringen(check: dict) -> list[str]:
 
 
 def pytest_tests(check: dict) -> list[str]:
-    """De pytest-tests van deze check, als 'tests/regressie/<bestand>.py::<functie>'."""
+    """De pytest-tests van deze check, als 'tests/simulatie/<bestand>.py::<functie>'."""
     return [u for u in uitvoeringen(check) if "::" in u]
 
 
@@ -76,6 +79,8 @@ def _controleer(pad: Path, c: dict) -> None:
     for u in uitvoeringen(c):
         if "::" not in u and not u.startswith("eindcontrole."):
             raise FouteCheck(f"{naam}: uitvoering '{u}' is geen pytest-test (…py::functie) en geen eindcontrole.<methode>")
+        if "::" in u and not u.startswith(f"{SIMULATIE}/"):
+            raise FouteCheck(f"{naam}: pytest-test '{u}' hoort in {SIMULATIE}/")
     if ("regressie" in c["suites"]) != bool(pytest_tests(c)):
         raise FouteCheck(f"{naam}: regressie in suites hoort bij een pytest-test in uitvoering, en andersom")
     if set(c["suites"]) & set(OP_ORADIO) and not (c.get("stappen") or eindcontrole_code(c)):

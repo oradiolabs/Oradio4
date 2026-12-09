@@ -20,24 +20,26 @@ python -m oradiotest compare rapporten/*.json --format xlsx --uit vergelijking.x
 | Pad | Bouwblok |
 |---|---|
 | `oradiotest/simulatie/` | Apparaat, gesimuleerd: nep-`RPi.GPIO`, nep-`smbus2`, nep-`dbus`/`gi`, nep-commando's (`amixer`, `aplay`, `nmcli`, ...) |
-| `tests/oradio/` | **De catalogus: alle checks over de Oradio**, één YAML-bestand per check met ID, titel, suites, volgorde, en hoe de check getoetst wordt (zie hieronder) |
+| `tests/catalogus/` | **De catalogus: alle checks over de Oradio**, één YAML-bestand per check met ID, titel, suites, volgorde, en hoe de check getoetst wordt (zie hieronder) |
 | `oradiotest/catalogus.py` | Leest en controleert de catalogus |
 | `oradiotest/eindcontrole.py` | Eindcontrole en functionele test op een echte Oradio4 via SSH; overgezet uit de Oradio3-eindcontrole (script 7.0). Welke code in welke suite en volgorde draait, komt uit de catalogus |
 | `oradiotest/testcases.py` | Voert de `stappen` van een check uit op een echte Oradio |
 | `oradiotest/eindcontrole_config.json` | Alleen de instellingen die afwijken van de standaard: goedgekeurde versies, testwifi, bekende systeemmeldingen |
 | `oradiotest/eindcontrole_config.json.template` | Alle instellingen met hun standaardwaarde, om er een uit te kopiëren |
-| `oradiotest/apparaat.py` | Wat uit de Oradio4-code wordt afgeleid: de led-pinnen |
+| `oradiotest/apparaat.py` | Wat uit de Oradio4-code wordt afgeleid, op de Oradio zelf gelezen: de led-pinnen, het volumebereik (VOL-01) en de grenzen van lichtsensor en achtergrondlicht (LGT-01) |
 | `oradiotest/bediening.py` | Bediening: vragen in de terminal, voor alle checks hetzelfde |
 | `oradiotest/rapport.py` | Rapport: JSON, txt en Excel; geheimen gemaskeerd |
 | `oradiotest/pytest_plugin.py` | Fixtures voor regressietests (`gpio`, `i2c`, `commandos`, `sonde`) en het verzamelen van uitkomsten |
 | `oradiotest/vergelijk.py` | Vergelijkingstabel |
-| `tests/regressie/` | Regressietests in pytest, gekoppeld aan een check met `@pytest.mark.check("ID")` |
+| `tests/simulatie/` | Checks uit de catalogus getoetst tegen de gesimuleerde Oradio (pytest), met `@pytest.mark.check("ID")` |
+| `tests/gereedschap/` | `TST-`-checks over oradiotest zelf (pytest) |
+| `tests/README.md` | De scope van elke map onder `tests/` en welke suite wat draait |
 | `tests/unit/` | Unittests per module (voorheen in `module_test/`); de regressie draait elk bestand in een eigen proces en rapporteert ze als UNIT-<module> |
 | `.python-version` | De Python-versie van de Oradio; gebruikt door de workflow en door check SYS-02 |
 
 ## De catalogus: één YAML-bestand per check
 
-Elke check over de Oradio heeft een bestand `tests/oradio/<ID>.yaml`. Daar staat wat de Oradio
+Elke check over de Oradio heeft een bestand `tests/catalogus/<ID>.yaml`. Daar staat wat de Oradio
 moet doen (de afspraak), in welke suites dat getoetst wordt en hoe:
 
 ```yaml
@@ -47,7 +49,7 @@ suites: [regressie, eindcontrole, functioneel]
 volgorde: 70
 stap: 07 Volume
 uitvoering:
-  - tests/regressie/test_volume.py::test_knop_regelt_volume   # regressie: deze pytest-test
+  - tests/simulatie/test_volume.py::test_knop_regelt_volume   # regressie: deze test tegen de simulatie
   - eindcontrole.s07_volume                                    # op de Oradio: deze code
 verwacht: >-
   Draaien aan de knop verandert het mastervolume binnen het bereik, beide kanten op.
@@ -69,7 +71,7 @@ stappen:                       # op de Oradio: deze stappen (oradiotest/testcase
 | Veld | Betekenis |
 |---|---|
 | `id`, `titel`, `suites` | Verplicht. Het bestand heet `<id>.yaml`; suites: `regressie`, `functioneel`, `eindcontrole` |
-| `uitvoering` | Een pytest-test (`tests/regressie/…py::functie`), code van de eindcontrole (`eindcontrole.<methode>`), of een lijst daarvan |
+| `uitvoering` | Een pytest-test (`tests/simulatie/…py::functie`), code van de eindcontrole (`eindcontrole.<methode>`), of een lijst daarvan |
 | `stappen` | Stappen op een echte Oradio, voor wat zonder eigen code kan (zie hieronder) |
 | `volgorde` | Volgorde op de Oradio; verplicht bij eindcontrole-code, standaard 200. Checks die dezelfde code delen (STK-01, STK-02 en STK-03 in `s04_usb`) laten die code één keer draaien |
 | `stap` | De naam waaronder `eindcontrole.py` de uitslag vastlegt |
@@ -81,7 +83,7 @@ De regels, bewaakt door regressietest TST-03:
 - **Een check over de Oradio heeft een YAML-bestand.** De regressietest gebruikt alleen de ID:
   `@pytest.mark.check("VOL-01")`; de titel komt uit de YAML.
 - **Een check over het testgereedschap zelf** heeft een ID die met `TST-` begint, géén YAML,
-  en een titel in de marker: `@pytest.mark.check("TST-04", "Eindcontrole: de leestest oordeelt juist")`.
+  staat in `tests/gereedschap/`, en heeft een titel in de marker: `@pytest.mark.check("TST-04", "Eindcontrole: de leestest oordeelt juist")`.
 - `regressie` in suites hoort bij een pytest-test in `uitvoering`, en die test heeft de marker
   met dezelfde ID. Wie een YAML vergeet of een ID verkeerd typt, krijgt een rode regressie.
 - `functioneel` of `eindcontrole` in suites vraagt `stappen` of eindcontrole-code.
@@ -99,7 +101,7 @@ hoe hij getoetst wordt:
 |---|---|---|
 | Doen, verwachten, een logmelding, een commando op de Oradio, een vraag aan de tester | `stappen` in de YAML | USB-03, WEB-12 |
 | Rekenwerk, herhalen, wachten op een toestand, een externe dienst | Code in `eindcontrole.py`, aangewezen met `uitvoering` | STK-04 leestest, VOL-01 |
-| Gedrag dat zonder hardware te toetsen is | Een pytest-test in `tests/regressie/`, aangewezen met `uitvoering`; `regressie` erbij in suites | WEB-10, BTN-02 |
+| Gedrag dat zonder hardware te toetsen is | Een pytest-test in `tests/simulatie/`, aangewezen met `uitvoering`; `regressie` erbij in suites | WEB-10, BTN-02 |
 
 Kijk eerst of er al een check is die het (bijna) doet, en breid die uit. Groeit een check met
 stappen uit zijn vorm, verhuis de stappen dan naar code; de ID en het bestand blijven.
@@ -160,7 +162,7 @@ AFGEKEURD  BTN-01  06 Knoppen — led of muziek niet in orde
 
 ## Eindcontrole en functionele test
 
-Beide draaien de checks uit `tests/oradio/` met hun suite, in de volgorde van het veld
+Beide draaien de checks uit `tests/catalogus/` met hun suite, in de volgorde van het veld
 `volgorde`. De stappen komen uit de Oradio3-eindcontrole (script 7.0):
 
 1. **Oradio kiezen.** Bij een gewone .local-naam (standaard `oradio.local`) zoekt het script alle
@@ -201,6 +203,12 @@ Voorwaarden:
   zoeken niet, geef dan het IP-adres mee met `--host`.
 - Op de Oradio: `pinctrl`, `speaker-test`, `mpc` en de Oradio-venv met smbus2 (standaard aanwezig).
 
+Grenzen die de Oradio zelf gebruikt, staan niet in de config maar komen uit `Main/` op de
+Oradio (via SSH uit `~/Oradio4`), zodat de test de versie gebruikt die er echt op staat: de
+led-pinnen (ID-02), `VOL_MIN`/`VOL_MAX`/`ADC_MIN`/`ADC_MAX` (VOL-01) en `ALS_MIN`/`BACKLIGHT_*`
+(LGT-01). Ze staan in het rapport bij de check (`grenzen_uit_main`). Zijn ze niet te lezen,
+dan is de check onvolledig. TST-21 bewaakt dat de namen in `Main/` blijven bestaan.
+
 Instellingen: `eindcontrole_config.json` bevat alleen wat afwijkt van de standaard. Zet bij
 `approved_versions` de goedgekeurde softwareversie(s); zonder lijst is SW-01 in de eindcontrole
 onvolledig. De functionele test eist geen goedkeuring: hij verifieert ook een verse build van
@@ -211,6 +219,6 @@ blok zoals `log_lines` alleen de onderdelen die je verandert). Regressietest TST
 dat de template gelijk blijft aan de standaardwaarden in `eindcontrole.py`.
 
 De beslislogica van de eindcontrole (leestest, USB, logbeoordeling, volumeknop, keuze van de
-Oradio) heeft eigen regressietests in `tests/regressie/test_eindcontrole_logica.py` (TST-04 t/m
-TST-15), het uitvoeren van stappen en de catalogus in `tests/regressie/test_testcases_uitvoeren.py`
+Oradio) heeft eigen regressietests in `tests/gereedschap/test_eindcontrole_logica.py` (TST-04 t/m
+TST-15), het uitvoeren van stappen en de catalogus in `tests/gereedschap/test_testcases_uitvoeren.py`
 (TST-17 t/m TST-19). Een fout daarin zou elk apparaat ten onrechte goed- of afkeuren.

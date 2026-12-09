@@ -15,7 +15,7 @@ from oradiotest.rapport import GESLAAGD, MASKER, Rapport
 REPO = Path(__file__).resolve().parents[2]
 
 
-@pytest.mark.check("TST-01", "De catalogus (tests/oradio/) is geldig")
+@pytest.mark.check("TST-01", "De catalogus (tests/catalogus/) is geldig")
 def test_catalogus_geldig():
     # laad() controleert elk bestand: velden, suites, uitvoering, volgorde, stappen
     checks = catalogus.laad()
@@ -41,9 +41,9 @@ def test_geen_geheimen(tmp_path):
 
 
 def _markers() -> list[dict]:
-    """Elke @pytest.mark.check in tests/regressie/: bestand, functie, check-ID, titel ja/nee."""
+    """Elke @pytest.mark.check in tests/simulatie/ en tests/gereedschap/: test, check-ID, titel ja/nee."""
     gevonden = []
-    for pad in sorted((REPO / "tests" / "regressie").glob("test_*.py")):
+    for pad in sorted([*(REPO / catalogus.SIMULATIE).glob("test_*.py"), *(REPO / catalogus.GEREEDSCHAP_MAP).glob("test_*.py")]):
         for functie in ast.walk(ast.parse(pad.read_text(encoding="utf-8"))):
             if not isinstance(functie, ast.FunctionDef):
                 continue
@@ -52,7 +52,7 @@ def _markers() -> list[dict]:
                 if (isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr == "check"
                         and isinstance(d.func.value, ast.Attribute) and d.func.value.attr == "mark"
                         and d.args and isinstance(d.args[0], ast.Constant)):
-                    gevonden.append({"test": f"tests/regressie/{pad.name}::{functie.name}",
+                    gevonden.append({"test": f"{pad.parent.relative_to(REPO).as_posix()}/{pad.name}::{functie.name}",
                                      "id": d.args[0].value, "titel": len(d.args) > 1})
     return gevonden
 
@@ -62,20 +62,24 @@ def test_catalogus_en_code():
     from oradiotest import eindcontrole as ec  # pylint: disable=import-outside-toplevel
     checks = catalogus.per_id(catalogus.laad())
     markers = _markers()
-    assert markers, "Geen @pytest.mark.check gevonden in tests/regressie/"
+    assert markers, "Geen @pytest.mark.check gevonden in tests/simulatie/ of tests/gereedschap/"
     fouten = []
 
-    # 1. Elke regressietest: een TST-check zonder YAML (met titel), of een check uit de catalogus
-    #    die deze test bij 'uitvoering' noemt.
+    # 1. Een test in tests/gereedschap/ is een TST-check zonder YAML (met titel); een test in
+    #    tests/simulatie/ is een check uit de catalogus die deze test bij 'uitvoering' noemt.
     for m in markers:
-        if m["id"].startswith(catalogus.GEREEDSCHAP):
+        in_gereedschap = m["test"].startswith(catalogus.GEREEDSCHAP_MAP + "/")
+        if in_gereedschap != m["id"].startswith(catalogus.GEREEDSCHAP):
+            fouten.append(f"{m['test']}: {m['id']} hoort in "
+                          f"{catalogus.GEREEDSCHAP_MAP if m['id'].startswith(catalogus.GEREEDSCHAP) else catalogus.SIMULATIE}/")
+        elif m["id"].startswith(catalogus.GEREEDSCHAP):
             if not m["titel"]:
                 fouten.append(f"{m['test']}: {m['id']} gaat over het gereedschap en heeft een titel in de marker nodig")
         elif m["id"] not in checks:
-            fouten.append(f"{m['test']}: {m['id']} heeft geen tests/oradio/{m['id']}.yaml"
+            fouten.append(f"{m['test']}: {m['id']} heeft geen tests/catalogus/{m['id']}.yaml"
                           f" (of begint met {catalogus.GEREEDSCHAP} als het om het gereedschap gaat)")
         elif m["test"] not in catalogus.pytest_tests(checks[m["id"]]):
-            fouten.append(f"{m['test']}: staat niet bij 'uitvoering' in tests/oradio/{m['id']}.yaml")
+            fouten.append(f"{m['test']}: staat niet bij 'uitvoering' in tests/catalogus/{m['id']}.yaml")
 
     # 2. Elke pytest-test in de catalogus bestaat en heeft de marker met dezelfde ID
     per_test = {m["test"]: m["id"] for m in markers}

@@ -9,7 +9,7 @@ schrijft een deel, en de runner maakt daar één rapport van.
 
 Een test koppelt zich aan een vaste check-ID:
     @pytest.mark.check("VOL-01")
-Een check over de Oradio heeft een YAML-bestand in tests/oradio/ (de catalogus): daar staan de
+Een check over de Oradio heeft een YAML-bestand in tests/catalogus/: daar staan de
 titel, de suites en deze test bij 'uitvoering'. Een check over het testgereedschap zelf heeft een
 ID die met TST- begint, geen YAML, en een titel in de marker:
     @pytest.mark.check("TST-04", "Eindcontrole: de USB-leestest oordeelt juist")
@@ -44,7 +44,7 @@ def pytest_addoption(parser):
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "check(id, titel=None): koppel deze test aan een vaste check-ID;"
-                            " de titel komt uit tests/oradio/<id>.yaml, behalve bij TST-checks")
+                            " de titel komt uit tests/catalogus/<id>.yaml, behalve bij TST-checks")
 
 
 ##### Fixtures: de bouwblokken ############################
