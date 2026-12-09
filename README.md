@@ -15,6 +15,7 @@ There are no separate requirement or test-plan documents. The agreement about wh
 Oradio4 does is the functional test itself. A wish goes from the longlist via one
 issue, one branch and one pull request to `main`; a verified `main` is a release.
 To learn more about why we work this way: see [Oradio4: De test is de afspraak](https://stichtingoradio.sharepoint.com/sites/StichtingOradioOneDrive/_layouts/15/Doc.aspx?sourcedoc=%7BF20BBF2D-F64E-494D-9086-1422879FC13F%7D).
+The purpose, users, design principles and constraints of Oradio4 are in [Oradio4: Doel en uitgangspunten](https://stichtingoradio.sharepoint.com/:w:/r/sites/StichtingOradioOneDrive/Shared%20Documents/Docs_StichtingOradio/Oradio4/Oradio4_Doel_en_uitgangspunten_voorstel.docx?d=w3145fc81d46d41faa4314096826d5fa6&csf=1&web=1&e=2fbwOc); the longlist works them out.
 
 1. **Pick.** Take an item from the longlist, a bug or an idea. Open an issue with the
    *Change* template (or *Bug report*) and assign yourself.
