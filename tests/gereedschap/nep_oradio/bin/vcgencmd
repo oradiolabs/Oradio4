@@ -1,0 +1,2 @@
+#!/bin/bash
+case "$1" in otp_dump) echo "28:abcd1234";; get_throttled) echo "throttled=0x0";; measure_temp) echo "temp=51.0'C";; esac

@@ -3,6 +3,6 @@ titel: Geen crash of traceback
 suites: [eindcontrole, functioneel]
 volgorde: 120
 stap: 12 Geen crash of traceback
-uitvoering: eindcontrole.s12_logs_end
+uitvoering: tests/op_oradio/logs.py::s12_logs_end
 verwacht: >-
   Geen crash, traceback of core dump tijdens de test.

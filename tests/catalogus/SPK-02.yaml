@@ -3,6 +3,6 @@ titel: Luidsprekers in fase
 suites: [eindcontrole, functioneel]
 volgorde: 80
 stap: 08 Fase luidsprekers
-uitvoering: eindcontrole.s08_speakers
+uitvoering: tests/op_oradio/luidsprekers.py::s08_speakers
 verwacht: >-
   De toon in fase klinkt voller dan de toon in tegenfase.

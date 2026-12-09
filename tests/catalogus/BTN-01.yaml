@@ -5,7 +5,7 @@ volgorde: 60
 stap: 06 Knoppen
 uitvoering:
   - tests/simulatie/test_knoppen_en_leds.py::test_knop_kort
-  - eindcontrole.s06_buttons
+  - tests/op_oradio/knoppen.py::s06_buttons
 verwacht: >-
   Elke knop geeft een klik, de juiste led en (bij Play, 1, 2, 3) muziek; de log toont de knopdruk
   en de toestand.

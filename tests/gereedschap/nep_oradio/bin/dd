@@ -1,0 +1,4 @@
+#!/bin/bash
+# nep-dd: tussenstand met \r, dan het eindtotaal zoals GNU dd in C-locale
+printf '134217728 bytes (134 MB, 128 MiB) copied, 1 s, 134 MB/s\r' >&2; sleep 0.3
+printf '\n64+0 records in\n64+0 records out\n268435456 bytes (268 MB, 256 MiB) copied, 9.1 s, 29.5 MB/s\n' >&2

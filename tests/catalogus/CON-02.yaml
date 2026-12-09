@@ -3,6 +3,6 @@ titel: Oradio bleef bereikbaar tijdens de test
 suites: [eindcontrole, functioneel]
 volgorde: 0
 stap: Verbinding
-uitvoering: eindcontrole.run
+uitvoering: oradiotest/op_oradio/run.py::run
 verwacht: >-
   Tussen de stappen blijft de Oradio bereikbaar via SSH.

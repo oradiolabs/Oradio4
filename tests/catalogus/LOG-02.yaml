@@ -3,6 +3,6 @@ titel: Geen foutmeldingen tijdens de test
 suites: [eindcontrole, functioneel]
 volgorde: 120
 stap: 12 Logs tijdens test
-uitvoering: eindcontrole.s12_logs_end
+uitvoering: tests/op_oradio/logs.py::s12_logs_end
 verwacht: >-
   Geen afkeurmeldingen in de logs tijdens de test.

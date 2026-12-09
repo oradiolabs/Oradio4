@@ -1,0 +1,203 @@
+"""
+De basis van elke check op een echte Oradio: uitslag vastleggen, vragen, commando's
+en logs op de Oradio, I2C uitlezen, waarden uit Main/.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shlex
+import time
+import uuid
+from datetime import datetime
+from pathlib import Path
+
+from oradiotest import apparaat
+from oradiotest.bediening import ConsoleBediening
+from oradiotest.op_oradio.plan import check_id
+from oradiotest.op_oradio.terminal import read_line
+from oradiotest.op_oradio.verbinding import Oradio
+
+# Read-only I2C readout, run with the smbus2 from the Oradio venv.
+# 0x08 HUSB238 (PD contract), 0x29 TSL2591 (light), 0x60 MCP4725 (backlight DAC),
+# 0x4D MCP3021 (volume knob ADC). No write actions at all.
+I2C_PY = r'''
+import json, sys
+from smbus2 import SMBus, i2c_msg
+o = {}
+b = SMBus(int(sys.argv[1]))
+def t(k, f):
+    try: o[k] = f()
+    except Exception as e: o[k + "_fout"] = str(e)
+t("pd_status0", lambda: b.read_byte_data(0x08, 0x00))
+def als():
+    d = b.read_i2c_block_data(0x29, 0xA0 | 0x14, 2); return d[0] | (d[1] << 8)
+t("licht", als)
+def dac():
+    m = i2c_msg.read(0x60, 3); b.i2c_rdwr(m); r = list(m); return (r[1] << 4) | (r[2] >> 4)
+t("dac", dac)
+def adc():
+    d = b.read_i2c_block_data(0x4D, 0x00, 2); return ((d[0] & 0x3F) << 6) | (d[1] >> 2)
+t("adc", adc)
+print(json.dumps(o))
+'''
+
+# Oradio log lines from a point in time (0 = start of the current boot), without ANSI codes.
+# Lines without a timestamp (tracebacks) belong to the line above them.
+LOG_PY = r'''
+import os, re, sys, time
+since = float(sys.argv[1])
+if since == 0:
+    since = time.time() - float(open("/proc/uptime").read().split()[0])
+d = os.path.expanduser("~/Oradio4/logging")
+ansi = re.compile(r"\x1b\[[0-9;]*m")
+ts = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")
+out = []
+for f in ("oradio.log.1", "oradio.log"):
+    try:
+        data = open(os.path.join(d, f), encoding="utf-8", errors="replace").read()
+    except OSError:
+        continue
+    keep = False
+    for l in data.splitlines():
+        l = ansi.sub("", l)
+        m = ts.match(l)
+        if m:
+            keep = time.mktime(time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S")) >= since - 1
+        if keep and l.strip():
+            out.append(l)
+print("\n".join(out))
+'''
+
+def matches(line: str, patterns: list[str]) -> bool:
+    """Whether a log line contains one of the patterns: anywhere in the line, case-insensitively.
+    The same rule for every pattern list in the config (log_lines and usb.kernel_patterns)."""
+    low = line.lower()
+    return any(p.lower() in low for p in patterns)
+
+
+class Basis:
+    def __init__(self, args, cfg, suite="eindcontrole"):
+        self.args, self.cfg, self.suite = args, cfg, suite
+        self.python_on_device = ""
+        self.software_commit = ""  # commit of the software on the Oradio (from its version file)
+        self.main: dict | None = None  # values from ~/Oradio4/Main on the Oradio (oradiotest.apparaat)
+        self.main_fout = "niet gelezen"
+        self.yaml_resultaten: list[dict] = []  # checks with steps (oradiotest.testcases)
+        self.usb_device: str | None = None     # from s04_usb, for s04_usb_read_test
+        self.ui = ConsoleBediening(invoer=read_line)
+        self.tester_notes: list[dict] = []     # from judge(), for the next record_step
+        self.start = time.monotonic()
+        self.stamp = datetime.now()  # start of the test; the same for every file of this run
+        self.steps: dict[str, dict] = {}
+        self.report = {
+            "test_id": str(uuid.uuid4()),
+            "datum_tijd": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "host": cfg["host"],
+            "script_versie": "7.0",
+        }
+        self.o: Oradio | None = None
+        self.mark = 0  # remote epoch; log lines from this moment on
+        self.start_epoch = 0  # remote epoch of the fresh start (0 = start of the current boot)
+        self.rms_url = ""  # OradioRMS API base URL; empty = check RMS by hand
+        self.rms_key = ""  # X-Api-Key for RMS
+        self.handover_done = False  # step 13 (handover) was reached
+        self.interrupted = False  # stopped with Ctrl-C or q
+        self.created_files: list[Path] = []  # removed when the tester stops and cleans up (the log archive)
+
+    def file_name(self, suffix: str) -> Path:
+        """A file in the report folder. Every file of one run starts with the same name as the
+        report (oradiotest: <suite>_<serial>_<start time>, see Rapport.schrijf), so the report, log
+        archive and music overview of a run sort together."""
+        folder = Path(self.cfg["report_folder"])
+        folder.mkdir(parents=True, exist_ok=True)
+        serial = str(self.report.get("serienummer") or "onbekend").replace("/", "-")
+        return folder / f"{self.suite}_{serial}_{self.stamp:%Y%m%d-%H%M%S}_{suffix}"
+
+    def record_step(self, name: str, status: str, **evidence):
+        # What the tester saw (judge() with n) goes with the step that asked it
+        if self.tester_notes:
+            notes = "\n".join(n["opmerking"] for n in self.tester_notes if n["opmerking"])
+            issues = ", ".join(n["issue"] for n in self.tester_notes if n["issue"])
+            if notes:
+                evidence["opmerking"] = "\n".join(x for x in (evidence.get("opmerking"), notes) if x)
+            if issues:
+                evidence["issue"] = issues
+            self.tester_notes = []
+        self.steps[name] = {"status": status, "t_s": round(time.monotonic() - self.start, 1), **evidence}
+        cid, _ = check_id(name)
+        self.ui.status(status, cid, name, evidence.get("reden", ""), evidence.get("opmerking", ""))
+
+    # All questions go through oradiotest.bediening, the same as in the checks with steps:
+    # ">> question", answers j / n / q (q stops the test, exactly as Ctrl-C does).
+    def ask(self, text: str) -> str:
+        return self.ui.vraag(text)
+
+    def yes_no(self, text: str) -> bool:
+        """A choice (another Oradio, clean up, try again): j or n."""
+        return self.ui.ja_nee(text)
+
+    def judge(self, text: str) -> bool:
+        """A verdict about the Oradio. With n the tester says what he saw and gives a GitHub issue;
+        both go with the step that is recorded next (record_step)."""
+        answer = self.ui.beoordeel(text)
+        if not answer.ja:
+            self.tester_notes.append({"opmerking": answer.opmerking, "issue": answer.issue})
+        return answer.ja
+
+    def r(self, script, timeout=10, stdin=None):
+        return self.o.run(script, timeout=timeout, stdin=stdin)
+
+    def log_lines_since(self, epoch: int) -> list[str]:
+        # Oradio logs to ~/Oradio4/logging/oradio.log (with ANSI colours), not to journald:
+        # in log_service.py syslog is only an emergency channel. logrotate runs every hour at
+        # >250 kB (rotate 1, copytruncate), so oradio.log.1 is read as well.
+        _, out = self.r(f"python3 -c {shlex.quote(LOG_PY)} {epoch}", 8)
+        return out.splitlines()
+
+    def wait_for_log(self, patterns: list[str], epoch: int, timeout: float) -> tuple[bool, list[str]]:
+        """Wait until all patterns appear in the Oradio log (since epoch)."""
+        end = time.monotonic() + timeout
+        lines: list[str] = []
+        while time.monotonic() < end:
+            lines = self.log_lines_since(epoch)
+            found = [p for p in patterns if any(p in r for r in lines)]
+            if len(found) == len(patterns):
+                return True, [r for r in lines if any(p in r for p in patterns)]
+            time.sleep(0.4)
+        return False, [r for r in lines if any(p in r for p in patterns)]
+
+    def remote_now(self) -> int:
+        _, out = self.r("date +%s", 5)
+        return int(out.strip().splitlines()[-1])
+
+    def i2c(self) -> dict:
+        code, out = self.r(f"$HOME/.venv/bin/python3 -c {shlex.quote(I2C_PY)} {self.cfg['i2c_bus']}", 8)
+        try:
+            return json.loads(out.splitlines()[-1])
+        except (ValueError, IndexError):
+            return {"fout": out[-300:]}
+
+    def failed_units(self) -> list[str]:
+        _, out = self.r("systemctl --failed --no-legend --plain | awk '{print $1}'", 5)
+        return [u for u in out.split() if u]
+
+    def mpc_status(self) -> str:
+        _, out = self.r("mpc status", 5)
+        return out
+
+    def mixer(self) -> int | None:
+        _, out = self.r("amixer -c 0 cget name='Digital Playback Volume'", 5)
+        m = re.search(r": values=(\d+)", out)
+        return int(m.group(1)) if m else None
+
+    def read_main_values(self):
+        """Read the limits the Oradio itself uses from ~/Oradio4 on the Oradio (VOL-01, LGT-01)."""
+        _, out = self.r(apparaat.lees_bronnen_sh(), 15)
+        try:
+            self.main = apparaat.waarden_uit_main(apparaat.splits_bronnen(out))
+            self.main_fout = ""
+        except (ValueError, SyntaxError) as e:
+            self.main, self.main_fout = None, str(e)
+        self.report["waarden_uit_main"] = self.main or {"fout": self.main_fout}

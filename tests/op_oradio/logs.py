@@ -1,0 +1,84 @@
+"""
+Logs bij opstart en na de test, systeem na de test (LOG-01, LOG-02, LOG-03, SYS-01).
+"""
+
+from __future__ import annotations
+
+import re
+
+from oradiotest.op_oradio.basis import matches
+from oradiotest.op_oradio.config import INCOMPLETE, PASSED, REJECTED
+
+
+class Logs:
+    """Checks: Logs bij opstart en na de test, systeem na de test (LOG-01, LOG-02, LOG-03, SYS-01)."""
+
+    def s05_logs_at_start(self):
+        """LOG-01: system/kernel (journald, priority err+) and Oradio ERROR/CRITICAL from oradio.log."""
+        lines = self.log_lines_since(self.start_epoch)
+        _, sysout = self.r("sudo -n journalctl -b -p err -o cat --no-pager | grep -v '^$' | tail -200", 8)
+        ora = [r for r in lines if re.search(r" - (ERROR|CRITICAL) - ", r)]
+        self.classify_logs("05 Logs bij opstart", sysout.splitlines(), ora)
+
+    def classify_logs(self, name: str, system: list[str], oradio: list[str]):
+        """Oradio ERROR/CRITICAL = rejection, unless explicitly allowed.
+        System messages: rejection pattern = rejection, allowed = ignore, rest = the tester assesses."""
+        lr = self.cfg["log_lines"]
+        system = list(dict.fromkeys(system))  # remove duplicate lines, keep the order
+        oradio = list(dict.fromkeys(oradio))
+        rejected = [r for r in oradio if not matches(r, lr.get("oradio_allowed", []))]
+        rejected += [r for r in system if matches(r, lr.get("system_reject", []))]
+        rest = [r for r in system if r not in rejected and not matches(r, lr.get("system_allowed", []))]
+        if rejected:
+            self.record_step(name, REJECTED, reden=f"{len(rejected)} afkeurmelding(en)", afkeur=rejected[:20], te_beoordelen=rest[:20])
+        elif rest:
+            print("\n".join("     | " + r[:160] for r in rest[:15]))
+            verdict = self.judge(f"{len(rest)} onbekende foutmelding(en) hierboven. Zijn deze bekend en onschuldig?")
+            self.record_step(name, PASSED if verdict else REJECTED,
+                             reden="" if verdict else "onbekende logmeldingen niet vrijgegeven",
+                             te_beoordelen=rest[:20], oordeel_testpersoon=verdict)
+        else:
+            self.record_step(name, PASSED)
+
+    def s12_logs_end(self):
+        self.system_after_test()
+        _, out = self.r(f"sudo -n journalctl -b -p err --since @{self.mark} -o cat --no-pager", 8)
+        ora = [r for r in self.log_lines_since(self.mark) if re.search(r" - (ERROR|CRITICAL) - ", r)]
+        self.classify_logs("12 Logs tijdens test", [l for l in out.splitlines() if l.strip()], ora)
+        # Python tracebacks (stdout/stderr of the service) and crash reports should stay empty.
+        # On a crash oradio-poststop.sh renames traceback.log to traceback1.log.
+        _, out = self.r('cd ~/Oradio4/logging && for f in traceback.log traceback1.log traceback2.log crash.log; do '
+                        '[ -s "$f" ] && { echo "== $f"; tail -n 5 "$f"; }; done; true', 8)
+        if out.strip() and self.start_epoch:
+            self.record_step("12 Geen crash of traceback", REJECTED, reden="traceback- of crashlog niet leeg",
+                             inhoud=out.splitlines()[-20:])
+        elif out.strip():
+            self.record_step("12 Geen crash of traceback", INCOMPLETE,
+                             reden="traceback- of crashlog niet leeg (geen verse start, kan oud zijn)",
+                             inhoud=out.splitlines()[-20:])
+        else:
+            self.record_step("12 Geen crash of traceback", PASSED)
+
+    def system_after_test(self):
+        """After the load of volume and speaker tests: no undervoltage or throttling, temperature
+        below the limit, and still no failed services."""
+        _, thr = self.r("vcgencmd get_throttled", 5)
+        _, temp = self.r("vcgencmd measure_temp", 5)
+        m = re.search(r"0x([0-9a-fA-F]+)", thr)
+        throttled = int(m.group(1), 16) if m else None
+        t = re.search(r"temp=([\d.]+)", temp)
+        celsius = float(t.group(1)) if t else None
+        failed = self.failed_units()
+        limit = self.cfg["max_temperature_c"]
+        evidence = dict(get_throttled=thr.strip(), temperatuur_c=celsius, mislukte_diensten=failed)
+        if throttled is not None and throttled & 0xF000F:
+            self.record_step("12 Systeem na test", REJECTED, reden="onderspanning of throttling (nu of eerder)",
+                             **evidence)
+        elif celsius is not None and celsius >= limit:
+            self.record_step("12 Systeem na test", REJECTED, reden=f"temperatuur {celsius} °C (grens {limit})", **evidence)
+        elif failed:
+            self.record_step("12 Systeem na test", REJECTED, reden=f"mislukte diensten: {', '.join(failed)}", **evidence)
+        elif throttled is None or celsius is None:
+            self.record_step("12 Systeem na test", INCOMPLETE, reden="throttling of temperatuur niet leesbaar", **evidence)
+        else:
+            self.record_step("12 Systeem na test", PASSED, **evidence)

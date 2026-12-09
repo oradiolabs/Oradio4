@@ -94,19 +94,21 @@ def test_controles_op_de_oradio():
     assert r["status"] == ONVOLLEDIG
 
 
-@pytest.mark.check("TST-19", "Catalogus: onbekende velden en losse regressie-ID's geweigerd, volgorde telt")
+@pytest.mark.check("TST-19", "Catalogus: onbekende velden, losse regressie-ID's en uitvoering buiten de testmappen geweigerd, volgorde telt")
 def test_laden(tmp_path):
     def schrijf(cid, tekst):
         (tmp_path / f"{cid}.yaml").write_text(f"id: {cid}\ntitel: t\n" + tekst, encoding="utf-8")
     stappen = "stappen:\n  - {doe: x, verwacht: y}\n"
     schrijf("A-01", "suites: [functioneel]\nvolgorde: 900\n" + stappen)
     schrijf("B-01", "suites: [functioneel]\n" + stappen)
-    schrijf("C-01", "suites: [eindcontrole]\nvolgorde: 10\nstap: 01 C\nuitvoering: eindcontrole.s01\nverwacht: z\n")
+    schrijf("C-01", "suites: [eindcontrole]\nvolgorde: 10\nstap: 01 C\nuitvoering: tests/op_oradio/x.py::s01\nverwacht: z\n")
     assert [c["id"] for c in catalogus.laad(tmp_path)] == ["C-01", "B-01", "A-01"]
     for cid, tekst, fout in [
         ("D-01", "suites: [functioneel]\nstappen:\n  - {doe: x, verwacht: y, lgo: z}\n", "onbekend veld lgo"),
         ("D-01", "suites: [regressie]\nverwacht: z\n", "regressie in suites"),
-        ("D-01", "suites: [eindcontrole]\nuitvoering: eindcontrole.s01\nverwacht: z\n", "vraagt een volgorde"),
+        ("D-01", "suites: [eindcontrole]\nuitvoering: tests/op_oradio/x.py::s01\nverwacht: z\n", "vraagt een volgorde"),
+        ("D-01", "suites: [eindcontrole]\nvolgorde: 10\nuitvoering: eindcontrole.s01\nverwacht: z\n", "niet van de vorm"),
+        ("D-01", "suites: [eindcontrole]\nvolgorde: 10\nuitvoering: elders/x.py::s01\nverwacht: z\n", "hoort in"),
         ("TST-99", "suites: [regressie]\nuitvoering: tests/simulatie/x.py::y\nverwacht: z\n", "geen YAML"),
     ]:
         schrijf(cid, tekst)

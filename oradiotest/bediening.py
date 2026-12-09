@@ -1,7 +1,7 @@
 """
 Bouwblok Bediening: alles wat een test aan een mens vraagt of laat zien, gaat via deze laag.
 
-Alle checks op een echte Oradio (eindcontrole-code en stappen uit de catalogus) gebruiken
+Alle checks op een echte Oradio (code op de Oradio en stappen uit de catalogus) gebruiken
 dezelfde vragen en dezelfde statusregels:
 
     >> Druk KORT na elkaar op Play, 1, 2, 3 en Stop ... en druk op Enter

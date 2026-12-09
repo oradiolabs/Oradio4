@@ -1,0 +1,2 @@
+#!/bin/bash
+case "$*" in *cget*) echo "numid=1,iface=MIXER,name=Digital Playback Volume"; echo "  ; type=INTEGER,access=rw---R--,values=2,min=0,max=207,step=0"; echo "  : values=150,150";; *) echo "  : values=150";; esac

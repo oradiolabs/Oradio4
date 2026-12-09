@@ -9,8 +9,8 @@ uit de broncode, zonder de modules te importeren (die hebben RPi.GPIO en smbus2 
   - of uit deze checkout (uit_checkout), voor de regressie en als terugval.
 Regressietest TST-21 controleert dat de namen hieronder in Main/ bestaan.
 
-De SSH-verbinding zelf, het opzoeken en knipperen van de Oradio's en de stappen staan in
-eindcontrole.py.
+De SSH-verbinding zelf en het opzoeken en knipperen van de Oradio's staan in
+oradiotest/op_oradio/; de checks in tests/op_oradio/.
 """
 
 import ast

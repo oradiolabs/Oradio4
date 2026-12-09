@@ -86,9 +86,9 @@ def run_regressie(args) -> int:
 
 
 def run_op_oradio(args) -> int:
-    """Eindcontrole of functionele test op een echte Oradio4 (zie oradiotest/eindcontrole.py)."""
+    """Eindcontrole of functionele test op een echte Oradio4 (zie oradiotest/op_oradio/ en tests/op_oradio/)."""
     try:
-        from oradiotest.eindcontrole import start  # pylint: disable=import-outside-toplevel
+        from oradiotest.op_oradio import start  # pylint: disable=import-outside-toplevel
     except ModuleNotFoundError as e:
         pakket = {"yaml": "pyyaml"}.get(e.name or "", e.name)
         print(f"Python-pakket {pakket} ontbreekt. Installeer eerst: pip install openpyxl pyyaml")

@@ -3,7 +3,7 @@ titel: Leestest over de hele stick, gemiddeld minstens 20 MB/s
 suites: [eindcontrole]
 volgorde: 41
 stap: 04 USB leestest
-uitvoering: eindcontrole.s04_usb_read_test
+uitvoering: tests/op_oradio/stick.py::s04_usb_read_test
 verwacht: >-
   Vijf blokken van 256 MB verspreid over de stick zonder leesfout, gemiddeld minstens 20 MB/s.
   Alleen in de eindcontrole: hij test vooral de stick.

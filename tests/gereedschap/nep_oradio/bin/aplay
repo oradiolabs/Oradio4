@@ -1,0 +1,2 @@
+#!/bin/bash
+cat >/dev/null; echo "aplay $*" >> "$NEP_ORADIO/log"

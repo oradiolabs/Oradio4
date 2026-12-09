@@ -3,7 +3,7 @@ titel: Webinterface via OradioAP
 suites: [eindcontrole, functioneel]
 volgorde: 100
 stap: 10 Webinterface
-uitvoering: eindcontrole.s10_web_interface
+uitvoering: tests/op_oradio/web.py::s10_web_interface
 verwacht: >-
   Lang op Play start OradioAP; de telefoon opent de Knoppen-pagina en speelt een gekozen
   speellijst; daarna is de Oradio terug op de testwifi.

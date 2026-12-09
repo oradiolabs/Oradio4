@@ -5,7 +5,7 @@ volgorde: 70
 stap: 07 Volume
 uitvoering:
   - tests/simulatie/test_volume.py::test_knop_regelt_volume
-  - eindcontrole.s07_volume
+  - tests/op_oradio/volume.py::s07_volume
 verwacht: >-
   Draaien aan de knop verandert het mastervolume beide kanten op, zonder vervorming, en blijft
   binnen VOL_MIN tot VOL_MAX uit Main/volume_control.py (op de Oradio gelezen).

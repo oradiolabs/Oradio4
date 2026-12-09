@@ -1,0 +1,2 @@
+#!/bin/bash
+case "$*" in *PKNAME*) echo sda;; *TRAN*) echo usb;; *MODEL*) echo "Cruzer Blade   ";; *SERIAL*) echo "4C530001234567";; *SIZE*) echo 16008609792;; esac

@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from oradiotest import apparaat
-from oradiotest import eindcontrole as ec
+from oradiotest import op_oradio as ec
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -267,7 +267,7 @@ def test_knipperen_juiste_pinnen():
 def test_config():
     map_ = REPO / "oradiotest"
     template = json.loads((map_ / "eindcontrole_config.json.template").read_text(encoding="utf-8"))
-    assert template == ec.DEFAULT_CONFIG, "Template wijkt af van DEFAULT_CONFIG in eindcontrole.py"
+    assert template == ec.DEFAULT_CONFIG, "Template wijkt af van DEFAULT_CONFIG in oradiotest/op_oradio/config.py"
     config = json.loads((map_ / "eindcontrole_config.json").read_text(encoding="utf-8"))
     for sleutel, waarde in config.items():
         if sleutel.startswith("_"):
@@ -287,7 +287,7 @@ def test_config():
     ("", ""),
 ], ids=["branch", "na-tag", "onbekende-tag", "leeg"])
 def test_software_commit(gitinfo, commit):
-    assert ec.software_commit(gitinfo) == commit
+    assert ec.module("identiteit").software_commit(gitinfo) == commit
 
 
 @pytest.mark.check("TST-15", "Eindcontrole: SW-01 eist goedkeuring alleen in de eindcontrole")
@@ -299,10 +299,10 @@ def test_software_commit(gitinfo, commit):
     ("functioneel", [], "ongeldig", ec.INCOMPLETE),
 ], ids=["ec-geen-lijst", "ec-niet-op-lijst", "ec-goedgekeurd", "functioneel-main", "functioneel-onleesbaar"])
 def test_softwareversie(monkeypatch, suite, goedgekeurd, versie, verwacht):
-    monkeypatch.setattr(ec, "git_info", lambda repo: {"versie": "main", "commit": "1234abc"})
+    monkeypatch.setattr(ec.module("identiteit"), "git_info", lambda repo: {"versie": "main", "commit": "1234abc"})
     check = controle(approved_versions=goedgekeurd)
     check.suite = suite
-    check.software_commit = ec.software_commit(versie.split("(", 1)[-1].rstrip(")"))
+    check.software_commit = ec.module("identiteit").software_commit(versie.split("(", 1)[-1].rstrip(")"))
     check.s01_software_version(versie)
     stap = check.steps["01 Softwareversie"]
     assert stap["status"] == verwacht, stap.get("reden")

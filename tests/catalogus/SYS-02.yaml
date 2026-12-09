@@ -3,6 +3,6 @@ titel: Python-versie gelijk aan .python-version
 suites: [eindcontrole, functioneel]
 volgorde: 10
 stap: 01 Python
-uitvoering: eindcontrole.s01_connection_identity
+uitvoering: tests/op_oradio/identiteit.py::s01_connection_identity
 verwacht: >-
   De Oradio draait dezelfde Python-versie als de regressie.

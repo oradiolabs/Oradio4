@@ -5,21 +5,22 @@ Een check beschrijft wat de Oradio moet doen (de afspraak) en in welke suites da
 Hoe hij getoetst wordt, staat erbij:
 
   uitvoering   pytest-test tegen de simulatie     tests/simulatie/test_volume.py::test_knop_kapot
-               Python-code van de eindcontrole    eindcontrole.s07_volume
-               (één of een lijst)
+               Python-code op een echte Oradio    tests/op_oradio/volume.py::s07_volume
+               (één of een lijst; de raamwerk-checks CON-01, ID-02, CON-02 en RUN-01 wijzen
+               naar oradiotest/op_oradio/)
   stappen      stappen op een echte Oradio, uitgevoerd door oradiotest.testcases
 
 Velden:
   id, titel, suites      verplicht; het bestand heet <id>.yaml
   suites                 een of meer van: regressie, functioneel, eindcontrole
   volgorde               volgorde op de Oradio (0 = bij het kiezen van de Oradio; standaard 200)
-  stap                   naam waaronder eindcontrole.py de uitslag vastlegt (record_step)
+  stap                   naam waaronder de code op de Oradio de uitslag vastlegt (record_step)
   verwacht               wat er moet gebeuren (verplicht als er geen stappen zijn)
   voorwaarde, testdata   alleen bij stappen
 
 Regels (bewaakt door regressietest TST-03):
   - regressie in suites  <=> een pytest-test in uitvoering, met @pytest.mark.check("<id>")
-  - functioneel of eindcontrole in suites  =>  stappen of eindcontrole-code in uitvoering
+  - functioneel of eindcontrole in suites  =>  stappen of code op de Oradio in uitvoering
   - checks over het testgereedschap zelf hebben een ID die met TST- begint, géén YAML-bestand,
     en staan in tests/gereedschap/; tests tegen de simulatie staan in tests/simulatie/
 """
@@ -30,6 +31,7 @@ import yaml
 
 MAP = Path(__file__).resolve().parent.parent / "tests" / "catalogus"
 SIMULATIE = "tests/simulatie"  # pytest-tests van checks uit de catalogus
+CODE_MAPPEN = ("tests/op_oradio", "oradiotest/op_oradio")  # code op een echte Oradio
 GEREEDSCHAP_MAP = "tests/gereedschap"  # pytest-tests van TST-checks
 SUITES = ("regressie", "functioneel", "eindcontrole")
 OP_ORADIO = ("functioneel", "eindcontrole")
@@ -48,14 +50,23 @@ def uitvoeringen(check: dict) -> list[str]:
     return [u] if isinstance(u, str) else list(u)
 
 
+def _op_oradio(u: str) -> bool:
+    return u.startswith(tuple(f"{m}/" for m in CODE_MAPPEN))
+
+
 def pytest_tests(check: dict) -> list[str]:
     """De pytest-tests van deze check, als 'tests/simulatie/<bestand>.py::<functie>'."""
-    return [u for u in uitvoeringen(check) if "::" in u]
+    return [u for u in uitvoeringen(check) if "::" in u and not _op_oradio(u)]
 
 
-def eindcontrole_code(check: dict) -> list[str]:
-    """De methodes van eindcontrole.FinalCheck die deze check uitvoeren."""
-    return [u.split(".", 1)[1] for u in uitvoeringen(check) if u.startswith("eindcontrole.")]
+def code_paden(check: dict) -> list[tuple[str, str]]:
+    """De code op een echte Oradio: (bestand, methode), bijvoorbeeld ('tests/op_oradio/volume.py', 's07_volume')."""
+    return [tuple(u.split("::", 1)) for u in uitvoeringen(check) if _op_oradio(u)]
+
+
+def code_op_oradio(check: dict) -> list[str]:
+    """De methodes van FinalCheck (oradiotest.op_oradio) die deze check uitvoeren."""
+    return [methode for _, methode in code_paden(check)]
 
 
 def volgorde(check: dict) -> int:
@@ -77,16 +88,16 @@ def _controleer(pad: Path, c: dict) -> None:
     if not c["suites"] or set(c["suites"]) - set(SUITES):
         raise FouteCheck(f"{naam}: suites moet een of meer zijn van {', '.join(SUITES)}")
     for u in uitvoeringen(c):
-        if "::" not in u and not u.startswith("eindcontrole."):
-            raise FouteCheck(f"{naam}: uitvoering '{u}' is geen pytest-test (…py::functie) en geen eindcontrole.<methode>")
-        if "::" in u and not u.startswith(f"{SIMULATIE}/"):
-            raise FouteCheck(f"{naam}: pytest-test '{u}' hoort in {SIMULATIE}/")
+        if "::" not in u or not u.split("::", 1)[0].endswith(".py"):
+            raise FouteCheck(f"{naam}: uitvoering '{u}' is niet van de vorm <bestand>.py::<functie of methode>")
+        if not (u.startswith(f"{SIMULATIE}/") or _op_oradio(u)):
+            raise FouteCheck(f"{naam}: uitvoering '{u}' hoort in {SIMULATIE}/, {' of '.join(m + '/' for m in CODE_MAPPEN)}")
     if ("regressie" in c["suites"]) != bool(pytest_tests(c)):
         raise FouteCheck(f"{naam}: regressie in suites hoort bij een pytest-test in uitvoering, en andersom")
-    if set(c["suites"]) & set(OP_ORADIO) and not (c.get("stappen") or eindcontrole_code(c)):
-        raise FouteCheck(f"{naam}: functioneel/eindcontrole vraagt stappen of eindcontrole-code in uitvoering")
-    if eindcontrole_code(c) and "volgorde" not in c:
-        raise FouteCheck(f"{naam}: eindcontrole-code vraagt een volgorde")
+    if set(c["suites"]) & set(OP_ORADIO) and not (c.get("stappen") or code_op_oradio(c)):
+        raise FouteCheck(f"{naam}: functioneel/eindcontrole vraagt stappen of code op de Oradio in uitvoering")
+    if code_op_oradio(c) and "volgorde" not in c:
+        raise FouteCheck(f"{naam}: code op de Oradio vraagt een volgorde")
     if not c.get("stappen") and not c.get("verwacht"):
         raise FouteCheck(f"{naam}: zonder stappen is 'verwacht' verplicht")
     for nr, stap in enumerate(c.get("stappen") or [], start=1):

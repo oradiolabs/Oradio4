@@ -1,0 +1,9 @@
+#!/bin/bash
+echo "systemctl $*" >> "$NEP_ORADIO/log"
+case "$1" in
+  is-active) [ "$2" = "--quiet" ] && exit 0; echo active;;
+  show) echo 0;;
+  --failed) ;;
+  start) [ "$2" = oradio ] && echo "$(date '+%Y-%m-%d %H:%M:%S') - MainThread - oradio_control.py:224 - INFO - STARTUP web service                at   5.00s" >> "$NEP_ORADIO/home/Oradio4/logging/oradio.log";;
+esac
+exit 0

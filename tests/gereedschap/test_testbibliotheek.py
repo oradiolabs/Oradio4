@@ -59,7 +59,7 @@ def _markers() -> list[dict]:
 
 @pytest.mark.check("TST-03", "Catalogus en code horen bij elkaar")
 def test_catalogus_en_code():
-    from oradiotest import eindcontrole as ec  # pylint: disable=import-outside-toplevel
+    from oradiotest import op_oradio as ec  # pylint: disable=import-outside-toplevel
     checks = catalogus.per_id(catalogus.laad())
     markers = _markers()
     assert markers, "Geen @pytest.mark.check gevonden in tests/simulatie/ of tests/gereedschap/"
@@ -88,19 +88,29 @@ def test_catalogus_en_code():
             if per_test.get(test) != c["id"]:
                 fouten.append(f"{c['id']}.yaml: {test} bestaat niet of heeft geen @pytest.mark.check(\"{c['id']}\")")
 
-    # 3. Elke eindcontrole-code in de catalogus bestaat
+    # 3. Elke code op de Oradio in de catalogus staat in het genoemde bestand, als methode van een
+    #    klasse, en zit in FinalCheck
     for c in checks.values():
-        for methode in catalogus.eindcontrole_code(c):
-            if not callable(getattr(ec.FinalCheck, methode, None)):
-                fouten.append(f"{c['id']}.yaml: eindcontrole.{methode} bestaat niet")
+        for bestand, methode in catalogus.code_paden(c):
+            pad = REPO / bestand
+            if not pad.is_file():
+                fouten.append(f"{c['id']}.yaml: {bestand} bestaat niet")
+                continue
+            methodes = {f.name for k in ast.parse(pad.read_text(encoding="utf-8")).body if isinstance(k, ast.ClassDef)
+                        for f in k.body if isinstance(f, ast.FunctionDef)}
+            if methode not in methodes:
+                fouten.append(f"{c['id']}.yaml: {bestand} heeft geen methode {methode}")
+            elif not callable(getattr(ec.FinalCheck, methode, None)):
+                fouten.append(f"{c['id']}.yaml: {methode} zit niet in FinalCheck")
 
     # 4. Elke stapnaam die de eindcontrole vastlegt, hoort bij een check; en elke 'stap' in de
     #    catalogus komt in de code voor (anders legt niemand die uitslag vast)
-    bron = (REPO / "oradiotest" / "eindcontrole.py").read_text(encoding="utf-8")
+    bron = "".join(p.read_text(encoding="utf-8") for m in catalogus.CODE_MAPPEN for p in sorted((REPO / m).glob("*.py")))
     vastgelegd = set(re.findall(r'record_step\(\s*"([^"]+)"', bron))
     vastgelegd |= set(re.findall(r'classify_logs\(\s*"([^"]+)"', bron))
     stappen = {c["stap"] for c in checks.values() if c.get("stap")}
-    fouten += [f"eindcontrole.py legt '{n}' vast, maar geen check heeft die stap" for n in sorted(vastgelegd - stappen)]
-    fouten += [f"stap '{n}' komt niet voor in eindcontrole.py" for n in sorted(stappen) if f'"{n}"' not in bron]
+    waar = " en ".join(f"{m}/" for m in catalogus.CODE_MAPPEN)
+    fouten += [f"{waar} leggen '{n}' vast, maar geen check heeft die stap" for n in sorted(vastgelegd - stappen)]
+    fouten += [f"stap '{n}' komt niet voor in {waar}" for n in sorted(stappen) if f'"{n}"' not in bron]
 
     assert not fouten, "\n".join(fouten)

@@ -22,7 +22,7 @@ python -m oradiotest compare rapporten/*.json --format xlsx --uit vergelijking.x
 | `oradiotest/simulatie/` | Apparaat, gesimuleerd: nep-`RPi.GPIO`, nep-`smbus2`, nep-`dbus`/`gi`, nep-commando's (`amixer`, `aplay`, `nmcli`, ...) |
 | `tests/catalogus/` | **De catalogus: alle checks over de Oradio**, één YAML-bestand per check met ID, titel, suites, volgorde, en hoe de check getoetst wordt (zie hieronder) |
 | `oradiotest/catalogus.py` | Leest en controleert de catalogus |
-| `oradiotest/eindcontrole.py` | Eindcontrole en functionele test op een echte Oradio4 via SSH; overgezet uit de Oradio3-eindcontrole (script 7.0). Welke code in welke suite en volgorde draait, komt uit de catalogus |
+| `oradiotest/op_oradio/` | Het raamwerk voor eindcontrole en functionele test op een echte Oradio4 via SSH (overgezet uit de Oradio3-eindcontrole, script 7.0): verbinding en het kiezen van de Oradio (`verbinding.py`, `kiezen.py`), uitslag vastleggen, vragen en logs (`basis.py`), het plan uit de catalogus (`plan.py`), de run en het rapport (`run.py`), standaardinstellingen (`config.py`). De checks zelf staan in `tests/op_oradio/` |
 | `oradiotest/testcases.py` | Voert de `stappen` van een check uit op een echte Oradio |
 | `oradiotest/eindcontrole_config.json` | Alleen de instellingen die afwijken van de standaard: goedgekeurde versies, testwifi, bekende systeemmeldingen |
 | `oradiotest/eindcontrole_config.json.template` | Alle instellingen met hun standaardwaarde, om er een uit te kopiëren |
@@ -32,6 +32,7 @@ python -m oradiotest compare rapporten/*.json --format xlsx --uit vergelijking.x
 | `oradiotest/pytest_plugin.py` | Fixtures voor regressietests (`gpio`, `i2c`, `commandos`, `sonde`) en het verzamelen van uitkomsten |
 | `oradiotest/vergelijk.py` | Vergelijkingstabel |
 | `tests/simulatie/` | Checks uit de catalogus getoetst tegen de gesimuleerde Oradio (pytest), met `@pytest.mark.check("ID")` |
+| `tests/op_oradio/` | Checks uit de catalogus als code op een echte Oradio, één bestand per onderwerp (`volume.py`, `stick.py`, ...) |
 | `tests/gereedschap/` | `TST-`-checks over oradiotest zelf (pytest) |
 | `tests/README.md` | De scope van elke map onder `tests/` en welke suite wat draait |
 | `tests/unit/` | Unittests per module (voorheen in `module_test/`); de regressie draait elk bestand in een eigen proces en rapporteert ze als UNIT-<module> |
@@ -50,7 +51,7 @@ volgorde: 70
 stap: 07 Volume
 uitvoering:
   - tests/simulatie/test_volume.py::test_knop_regelt_volume   # regressie: deze test tegen de simulatie
-  - eindcontrole.s07_volume                                    # op de Oradio: deze code
+  - tests/op_oradio/volume.py::s07_volume                  # op de Oradio: deze code
 verwacht: >-
   Draaien aan de knop verandert het mastervolume binnen het bereik, beide kanten op.
 ```
@@ -71,10 +72,10 @@ stappen:                       # op de Oradio: deze stappen (oradiotest/testcase
 | Veld | Betekenis |
 |---|---|
 | `id`, `titel`, `suites` | Verplicht. Het bestand heet `<id>.yaml`; suites: `regressie`, `functioneel`, `eindcontrole` |
-| `uitvoering` | Een pytest-test (`tests/simulatie/…py::functie`), code van de eindcontrole (`eindcontrole.<methode>`), of een lijst daarvan |
+| `uitvoering` | Een pytest-test (`tests/simulatie/…py::functie`), code op een echte Oradio (`tests/op_oradio/…py::methode`), of een lijst daarvan. CON-01, ID-02, CON-02 en RUN-01 legt het raamwerk zelf vast; die wijzen naar `oradiotest/op_oradio/` |
 | `stappen` | Stappen op een echte Oradio, voor wat zonder eigen code kan (zie hieronder) |
-| `volgorde` | Volgorde op de Oradio; verplicht bij eindcontrole-code, standaard 200. Checks die dezelfde code delen (STK-01, STK-02 en STK-03 in `s04_usb`) laten die code één keer draaien |
-| `stap` | De naam waaronder `eindcontrole.py` de uitslag vastlegt |
+| `volgorde` | Volgorde op de Oradio; verplicht bij code op de Oradio, standaard 200. Checks die dezelfde code delen (STK-01, STK-02 en STK-03 in `s04_usb`) laten die code één keer draaien |
+| `stap` | De naam waaronder de code de uitslag vastlegt (`record_step`) |
 | `verwacht` | Wat er moet gebeuren; verplicht als er geen stappen zijn |
 | `voorwaarde`, `testdata` | Bij stappen: wat er klaar moet staan |
 
@@ -86,11 +87,47 @@ De regels, bewaakt door regressietest TST-03:
   staat in `tests/gereedschap/`, en heeft een titel in de marker: `@pytest.mark.check("TST-04", "Eindcontrole: de leestest oordeelt juist")`.
 - `regressie` in suites hoort bij een pytest-test in `uitvoering`, en die test heeft de marker
   met dezelfde ID. Wie een YAML vergeet of een ID verkeerd typt, krijgt een rode regressie.
-- `functioneel` of `eindcontrole` in suites vraagt `stappen` of eindcontrole-code.
-- Elke stap die `eindcontrole.py` vastlegt, hoort bij een check, en andersom.
+- `functioneel` of `eindcontrole` in suites vraagt `stappen` of code op de Oradio.
+- Elke `uitvoering` in `tests/op_oradio/` of `oradiotest/op_oradio/` bestaat: het bestand,
+  met de methode in een klasse.
+- Elke stap die de code in die twee mappen vastlegt, hoort bij een check, en andersom.
 
 Unittests in `tests/unit/` vallen hierbuiten; ze komen per bestand in het rapport als
 UNIT-<module>.
+
+## Code op een echte Oradio: `tests/op_oradio/`
+
+Een check die code nodig heeft, staat als methode in een bestand per onderwerp:
+
+| Bestand | Checks |
+|---|---|
+| `identiteit.py` | ID-01, ID-03, SW-01, SYS-02, NET-01 |
+| `verse_start.py` | FRS-01 |
+| `systeem.py` | PWR-01, SVC-01, STO-01 |
+| `stick.py` | STK-01 t/m STK-05 |
+| `logs.py` | LOG-01, LOG-02, LOG-03, SYS-01 |
+| `knoppen.py` | BTN-01 |
+| `volume.py` | VOL-01 |
+| `luidsprekers.py` | SPK-01, SPK-02 |
+| `licht.py` | LGT-01 |
+| `web.py` | WEB-01 |
+| `rms.py` | RMS-01 |
+| `oplevering.py` | HND-01 t/m HND-05 (alleen eindcontrole, na een volledig geslaagde test) |
+
+Elk bestand heeft één klasse met de methodes van dat onderwerp. Het raamwerk laadt alle
+bestanden in deze map en voegt de klassen samen tot `FinalCheck`; een check gebruikt het
+raamwerk via `self` (`self.r(...)` voor een commando op de Oradio, `self.judge(...)` voor een
+vraag, `self.record_step(...)` voor de uitslag) en kan ook methodes uit een ander bestand
+aanroepen. Een nieuw onderwerp is dus een nieuw bestand met een klasse; meer is niet nodig.
+
+```python
+class Volume:
+    def s07_volume(self):
+        ...
+        self.record_step("07 Volume", PASSED if goed else REJECTED, reden=reden)
+```
+
+Methodenamen moeten over alle bestanden uniek zijn, omdat ze samen één klasse vormen.
 
 ## Een nieuwe check: YAML-stappen of code?
 
@@ -100,7 +137,7 @@ hoe hij getoetst wordt:
 | Wat vraagt de check? | Hoe | Voorbeeld |
 |---|---|---|
 | Doen, verwachten, een logmelding, een commando op de Oradio, een vraag aan de tester | `stappen` in de YAML | USB-03, WEB-12 |
-| Rekenwerk, herhalen, wachten op een toestand, een externe dienst | Code in `eindcontrole.py`, aangewezen met `uitvoering` | STK-04 leestest, VOL-01 |
+| Rekenwerk, herhalen, wachten op een toestand, een externe dienst | Code in `tests/op_oradio/<onderwerp>.py`, aangewezen met `uitvoering` | STK-04 leestest, VOL-01 |
 | Gedrag dat zonder hardware te toetsen is | Een pytest-test in `tests/simulatie/`, aangewezen met `uitvoering`; `regressie` erbij in suites | WEB-10, BTN-02 |
 
 Kijk eerst of er al een check is die het (bijna) doet, en breid die uit. Groeit een check met
@@ -110,7 +147,7 @@ Eén check is één afspraak, ook als hij meerdere dingen bekijkt: BTN-01 toetst
 één oordeel, en wat er misging staat in de reden. Maak een aparte check als een deel los kan
 falen én een andere opvolging vraagt, of in een andere suite of op een ander moment moet
 draaien (zoals de USB-leestest STK-04, alleen in de eindcontrole). Geef zo'n check bij
-eindcontrole-code ook een eigen methode: dan raakt een fout in die code alleen die check.
+code op de Oradio ook een eigen methode: dan raakt een fout in die code alleen die check.
 
 ### Een regressietest
 
@@ -216,9 +253,16 @@ main. Beide leggen de versie en de commit van de software op de Oradio vast (uit
 `/var/log/oradio_sw_version.log`), met een opmerking als de tests van een andere commit komen. Moet
 een andere instelling anders, kopieer die dan uit `eindcontrole_config.json.template` (van een
 blok zoals `log_lines` alleen de onderdelen die je verandert). Regressietest TST-12 bewaakt
-dat de template gelijk blijft aan de standaardwaarden in `eindcontrole.py`.
+dat de template gelijk blijft aan de standaardwaarden in `oradiotest/op_oradio/config.py`.
 
 De beslislogica van de eindcontrole (leestest, USB, logbeoordeling, volumeknop, keuze van de
 Oradio) heeft eigen regressietests in `tests/gereedschap/test_eindcontrole_logica.py` (TST-04 t/m
 TST-15), het uitvoeren van stappen en de catalogus in `tests/gereedschap/test_testcases_uitvoeren.py`
 (TST-17 t/m TST-19). Een fout daarin zou elk apparaat ten onrechte goed- of afkeuren.
+
+TST-23 (`tests/gereedschap/test_volledige_run.py`) draait de functionele test en de eindcontrole
+helemaal door tegen een nep-Oradio (`tests/gereedschap/nep_oradio/`: een nep-ssh die de commando's
+lokaal uitvoert, met nep-versies van `amixer`, `lsblk`, `dd`, `systemctl`, ...), met vaste
+antwoorden van de tester. De oplevering draait daarbij ook. Hij faalt als een check onvolledig wordt
+door een fout in het script, of als code uit het plan niet gedraaid heeft. Of de Oradio goed is,
+toetst hij niet.
