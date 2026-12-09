@@ -114,9 +114,24 @@ Of `uitvoering` voor de regressie met `stappen` voor een echte Oradio (zoals WEB
 | `verwacht` | zonder `stappen` | Wat er moet gebeuren |
 | `voorwaarde`, `testdata` | nee | Bij stappen: wat er klaar moet staan |
 
-Velden van een stap: `doe` en `verwacht` (verplicht), `vraag`, `log`, `binnen`, `actie`,
-`uitvoer`, en `auto` (alleen voor de simulatie, later). Een stap met `log` of `actie` en zonder
-`vraag` beoordeelt de test zelf; met `vraag` erbij moeten allebei kloppen. In alle teksten
+Velden van een stap: `doe` en `verwacht` (verplicht), `vraag`, `log`, `binnen`, `herstart`,
+`actie`, `uitvoer`, en `auto` (alleen voor de simulatie, later). Een stap met `log` of `actie` en
+zonder `vraag` beoordeelt de test zelf; met `vraag` erbij moeten allebei kloppen.
+
+Gaat in een stap de voeding eraf en weer aan, zet er dan `herstart: true` bij. De test vraagt dan
+geen Enter, maar ziet zelf wanneer de Oradio opnieuw is opgestart (een nieuw boot-ID, hoogstens
+180 s). `log` kijkt daarna alleen naar de log van die nieuwe opstart, ook als de klok van de
+Oradio na de stroomonderbreking nog achterloopt. Zie USB-02 t/m USB-05.
+
+```yaml
+  - doe: |
+      Haal de voeding los, vervang de stick en sluit de voeding weer aan.
+      De test ziet zelf wanneer de Oradio weer is opgestart; Enter is niet nodig.
+    verwacht: Aankondiging dat de USB-stick ontbreekt; de Stop-led knippert.
+    herstart: true
+    log: "blocked (USB absent)"
+    binnen: 60                       # seconden voor 'log', na de herstart
+``` In alle teksten
 worden `{serienummer}`, `{softwareversie}` en `{testwifi}` ingevuld. Onbekende velden worden
 geweigerd. Een `#` na een spatie begint in YAML commentaar: zet zo'n tekst tussen
 aanhalingstekens.

@@ -7,6 +7,10 @@ Een ontbrekende stick: de toestandsmachine (Main/oradio_control.py) schrijft dan
 DEBUG, dus een regel "→ StateUSBAbsent" verschijnt nooit; daar wachtte een stap anders tevergeefs op
 (tot 180 s) en keurde hij af.
 
+Opstarten met een stick: normaal is de stick gemeld voordat de opstarttimer (5 s) afloopt, en dan
+schrijft de Oradio4 alleen "State changed: StateStartUp → StateIdle". De regel "USB state known:
+finishing start-up" komt er alleen bij als de melding van de stick later komt dan de timer.
+
 De toestandsmachine wordt gedraaid met het harnas van tests/unit/test_state_machine_race.py:
 de echte klasse uit Main/, met nep-leds, nep-MPD en een log die alles opschrijft.
 """
@@ -21,6 +25,7 @@ from oradiotest import catalogus
 
 REPO = Path(__file__).resolve().parents[2]
 STICK_WEG = "blocked (USB absent)"
+OPGESTART = "StateStartUp → StateIdle"
 
 
 def _harnas():
@@ -35,7 +40,7 @@ def _info(recorder) -> list[str]:
     return [tekst for niveau, tekst in recorder.log if niveau == "info"]
 
 
-@pytest.mark.check("TST-24", "Stappen: de logmelding voor een ontbrekende stick schrijft de Oradio4 echt")
+@pytest.mark.check("TST-24", "Stappen: de logmeldingen voor stick weg en opgestart schrijft de Oradio4 echt")
 def test_stick_weg_in_de_log():
     harnas = _harnas()
     recorder = harnas._Recorder()  # pylint: disable=protected-access
@@ -64,7 +69,27 @@ def test_stick_weg_in_de_log():
     assert machine.state == "StateUSBAbsent"
     assert any(STICK_WEG in r for r in _info(recorder)), f"opstarten: {_info(recorder)}"
 
-    # Elke stap in de catalogus die op een ontbrekende stick wacht, gebruikt die melding
+    # Opstarten met een stick (USB-04): de stick is gemeld voor de timer afloopt, of erna
+    for laat in (False, True):
+        recorder.clear()
+        ns["usb_present"].set()
+        ns["startup_idle_held"].clear()
+        if laat:
+            ns["usb_known"].clear()
+        else:
+            ns["usb_known"].set()
+        machine = toestandsmachine()
+        machine.state = "StateStartUp"
+        machine.transition("StateIdle")          # de opstarttimer loopt af
+        if laat:
+            ns["usb_known"].set()
+            machine.release_startup()            # de melding van de stick komt nu pas
+        time.sleep(0.1)
+        assert machine.state == "StateIdle", laat
+        assert any(OPGESTART in r for r in _info(recorder)), f"stick {'laat' if laat else 'op tijd'}: {_info(recorder)}"
+
+    # Elke stap in de catalogus die op een ontbrekende stick of op het einde van het opstarten
+    # wacht, gebruikt die melding
     fout = []
     for c in catalogus.laad():
         for nr, stap in enumerate(c.get("stappen") or [], start=1):
@@ -72,4 +97,44 @@ def test_stick_weg_in_de_log():
             for melding in log if isinstance(log, list) else [log]:
                 if ("USBAbsent" in melding or "USB absent" in melding) and melding != STICK_WEG:
                     fout.append(f"{c['id']} stap {nr}: '{melding}' in plaats van '{STICK_WEG}'")
+                if ("start-up" in melding or "StateStartUp" in melding) and melding != OPGESTART:
+                    fout.append(f"{c['id']} stap {nr}: '{melding}' in plaats van '{OPGESTART}'")
     assert not fout, "\n".join(fout)
+
+
+@pytest.mark.check("TST-25", "Stappen: na een herstart telt alleen de log van die opstart, ook met een achterlopende klok")
+def test_log_van_deze_opstart(tmp_path):
+    import os  # pylint: disable=import-outside-toplevel
+    import subprocess  # pylint: disable=import-outside-toplevel
+    import sys  # pylint: disable=import-outside-toplevel
+
+    from oradiotest.op_oradio import basis  # pylint: disable=import-outside-toplevel
+
+    # De markering waarop de log per opstart wordt gesneden, schrijft de Oradio4 bij elke start
+    bron = (REPO / "Main" / "oradio_control.py").read_text(encoding="utf-8")
+    assert 'log_startup_step("imports done")' in bron and 'oradio_log.info("STARTUP %' in bron
+
+    # Een vorige opstart (in oradio.log.1 en oradio.log), dan een nieuwe met een klok die een uur achterloopt
+    log = tmp_path / "Oradio4" / "logging"
+    log.mkdir(parents=True)
+    (log / "oradio.log.1").write_text(
+        "2026-12-09 10:00:00 - MainThread - oradio_control.py:224 - INFO - STARTUP imports done at 3.10s\n"
+        "2026-12-09 10:00:09 - Thread - oradio_control.py:711 - INFO - Transition to StateIdle blocked (USB absent)\n",
+        encoding="utf-8")
+    (log / "oradio.log").write_text(
+        "2026-12-09 10:20:00 - Thread - oradio_control.py:709 - INFO - State changed: StateIdle → StatePlay\n"
+        "\x1b[32m2026-12-09 09:25:00 - MainThread - oradio_control.py:224 - INFO - STARTUP imports done at 3.05s\x1b[0m\n"
+        "2026-12-09 09:25:08 - Thread - oradio_control.py:709 - INFO - State changed: StateStartUp → StateIdle\n",
+        encoding="utf-8")
+
+    def lees(sinds: str) -> list[str]:
+        uit = subprocess.run([sys.executable, "-c", basis.LOG_PY, sinds], capture_output=True, text=True,
+                             env={**os.environ, "HOME": str(tmp_path)}, check=True).stdout
+        return [r for r in uit.splitlines() if r]
+
+    regels = lees("opstart")
+    assert len(regels) == 2 and "STARTUP imports done" in regels[0] and "StateStartUp → StateIdle" in regels[1]
+    assert not any("blocked (USB absent)" in r for r in regels)   # niet uit de vorige opstart
+    # Met een tijdstip (zoals vóór deze wijziging) vallen de regels van de nieuwe opstart weg
+    na_stroom = str(int(time.mktime(time.strptime("2026-12-09 10:30:00", "%Y-%m-%d %H:%M:%S"))))
+    assert lees(na_stroom) == []

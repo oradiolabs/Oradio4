@@ -7,10 +7,11 @@ voorwaarde: "Een schone stick (PREP-03) met ORADIO-label en de mappen Muziek en 
 stappen:
   - doe: |
       Haal de voeding los, vervang de stick door de stick met eigen muziek en sluit de voeding weer aan.
-      Wacht tot het opstarten klaar is.
+      De test ziet zelf wanneer de Oradio weer is opgestart; Enter is niet nodig.
     verwacht: De Oradio start normaal op; geen melding dat de stick ontbreekt.
-    log: "USB state known: finishing start-up"
-    binnen: 180
+    log: "StateStartUp → StateIdle"
+    herstart: true
+    binnen: 60
   - doe: Druk op Play.
     verwacht: De Oradio speelt muziek van de stick.
     log: "→ StatePlay"

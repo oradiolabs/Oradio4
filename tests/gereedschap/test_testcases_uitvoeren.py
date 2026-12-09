@@ -37,8 +37,18 @@ class NepOradio:
         return self.code, self.uitvoer
 
     def wacht_op_log(self, meldingen, sinds, binnen):  # pylint: disable=unused-argument
+        self.sinds = sinds
         regels = [r for r in self.log if any(m in r for m in meldingen)]
         return all(any(m in r for r in regels) for m in meldingen), regels
+
+    herstart = True   # komt de Oradio terug met een nieuw boot-ID?
+
+    def boot_id(self) -> str:
+        return "boot-1"
+
+    def wacht_op_herstart(self, voor, binnen):  # pylint: disable=unused-argument
+        self.herstart_gewacht = (voor, binnen)
+        return self.herstart
 
 
 def case(*stappen: dict, **velden) -> dict:
@@ -69,7 +79,7 @@ def test_vragen_en_antwoorden():
     assert [r["status"] for r in resultaten] == [ONVOLLEDIG, ONVOLLEDIG]
 
 
-@pytest.mark.check("TST-18", "Stappen: log en actie worden op de Oradio gecontroleerd")
+@pytest.mark.check("TST-18", "Stappen: log, actie en herstart worden op de Oradio gecontroleerd")
 def test_controles_op_de_oradio():
     log_stap = {"doe": "Sluit de voeding aan.", "verwacht": "Stick ontbreekt.", "log": "→ StateUSBAbsent"}
     # Alleen log: de tester drukt Enter, de log beslist
@@ -89,6 +99,18 @@ def test_controles_op_de_oradio():
     assert r["status"] == GESLAAGD and oradio.acties == ["cat /tmp/x"]
     [r] = testcases.voer_uit([case(actie)], NepTester(), NepOradio(code=1), WAARDEN)
     assert r["status"] == AFGEKEURD
+    # Herstart: geen Enter; de test wacht op een nieuw boot-ID en leest de log van die opstart
+    herstart = {"doe": "Haal de voeding los en sluit hem weer aan.", "verwacht": "Stick ontbreekt.",
+                "herstart": True, "log": "blocked (USB absent)", "binnen": 60}
+    tester, oradio = NepTester(), NepOradio(["Transition to StateIdle blocked (USB absent)"])
+    [r] = testcases.voer_uit([case(herstart)], tester, oradio)
+    assert r["status"] == GESLAAGD
+    assert not any(regel.startswith(">>") for regel in tester.scherm)   # er wordt niets gevraagd
+    assert oradio.herstart_gewacht == ("boot-1", testcases.HERSTART_BINNEN_S) and oradio.sinds == "opstart"
+    oradio = NepOradio(["Transition to StateIdle blocked (USB absent)"])
+    oradio.herstart = False   # de Oradio komt niet terug: afgekeurd, en de log wordt niet gelezen
+    [r] = testcases.voer_uit([case(herstart)], NepTester(), oradio)
+    assert r["status"] == AFGEKEURD and "niet binnen" in r["opmerking"] and not hasattr(oradio, "sinds")
     # Zonder Oradio (simulatie) kan zo'n stap niet: onvolledig, niet geslaagd
     [r] = testcases.voer_uit([case(log_stap)], NepTester())
     assert r["status"] == ONVOLLEDIG
@@ -109,6 +131,7 @@ def test_laden(tmp_path):
         ("D-01", "suites: [eindcontrole]\nuitvoering: tests/op_oradio/x.py::s01\nverwacht: z\n", "vraagt een volgorde"),
         ("D-01", "suites: [eindcontrole]\nvolgorde: 10\nuitvoering: eindcontrole.s01\nverwacht: z\n", "niet van de vorm"),
         ("D-01", "suites: [eindcontrole]\nvolgorde: 10\nuitvoering: elders/x.py::s01\nverwacht: z\n", "hoort in"),
+        ("D-01", "suites: [functioneel]\nstappen:\n  - {doe: x, verwacht: y, herstart: true, actie: z}\n", "'herstart' en 'actie'"),
         ("TST-99", "suites: [regressie]\nuitvoering: tests/simulatie/x.py::y\nverwacht: z\n", "geen YAML"),
     ]:
         schrijf(cid, tekst)

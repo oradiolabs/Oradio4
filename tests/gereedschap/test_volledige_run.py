@@ -118,6 +118,10 @@ def _run(tmp_path, monkeypatch, suite: str) -> tuple[dict, NepTester]:
     origineel = ec.basis.Basis.wait_for_log
     monkeypatch.setattr(ec.basis.Basis, "wait_for_log",
                         lambda self, patronen, sinds, timeout: origineel(self, patronen, sinds, min(timeout, 0.3)))
+    # De nep-Oradio start niet opnieuw op: niet de volle tijd op een herstart wachten
+    herstart = run_module.TestcaseOradio.wacht_op_herstart
+    monkeypatch.setattr(run_module.TestcaseOradio, "wacht_op_herstart",
+                        lambda self, voor, binnen: herstart(self, voor, min(binnen, 0.3)))
     # Wachten op de tester of de sensor hoeft hier niet: elke pauze kort
     slaap = time.sleep
     monkeypatch.setattr(time, "sleep", lambda s: slaap(min(s, 0.05)))

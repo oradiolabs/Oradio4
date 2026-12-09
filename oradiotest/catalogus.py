@@ -38,7 +38,7 @@ OP_ORADIO = ("functioneel", "eindcontrole")
 GEREEDSCHAP = "TST-"          # checks over de testbibliotheek zelf: geen YAML
 STANDAARD_VOLGORDE = 200      # stappen-checks zonder volgorde: na de stappen van de eindcontrole
 VELDEN = {"id", "titel", "suites", "volgorde", "stap", "uitvoering", "verwacht", "voorwaarde", "testdata", "stappen"}
-STAP_VELDEN = {"doe", "verwacht", "vraag", "log", "binnen", "actie", "uitvoer", "auto"}
+STAP_VELDEN = {"doe", "verwacht", "vraag", "log", "binnen", "herstart", "actie", "uitvoer", "auto"}
 
 
 class FouteCheck(ValueError):
@@ -106,6 +106,8 @@ def _controleer(pad: Path, c: dict) -> None:
         onbekend = set(stap) - STAP_VELDEN
         if onbekend:
             raise FouteCheck(f"{naam}: stap {nr} heeft onbekend veld {', '.join(sorted(onbekend))}")
+        if stap.get("herstart") and "actie" in stap:
+            raise FouteCheck(f"{naam}: stap {nr} heeft 'herstart' en 'actie'; tijdens een herstart kan de test niets uitvoeren")
         if "uitvoer" in stap and "actie" not in stap:
             raise FouteCheck(f"{naam}: stap {nr} heeft 'uitvoer' zonder 'actie'")
 

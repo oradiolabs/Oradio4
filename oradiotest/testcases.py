@@ -7,6 +7,10 @@ Velden van een stap:
   vraag           eigen vraag in plaats van "Klopt dit?"
   log             logmelding(en) uit oradio.log die binnen 'binnen' seconden moeten verschijnen
   binnen          seconden voor 'log' (standaard 20)
+  herstart        true: de tester haalt de voeding los en sluit hem weer aan. De test wacht zelf
+                  tot de Oradio opnieuw is opgestart (een nieuw boot-ID, hoogstens 180 s); er
+                  wordt geen Enter gevraagd. 'log' kijkt daarna alleen naar de log van die nieuwe
+                  opstart, ook als de klok van de Oradio na de stroomonderbreking nog achterloopt
   actie           shellcommando dat de test op de Oradio uitvoert; moet met code 0 eindigen
   uitvoer         tekst die in de uitvoer van 'actie' moet staan
   auto            alleen voor de simulatie; op een echte Oradio genegeerd
@@ -21,6 +25,7 @@ from oradiotest.bediening import Stoppen
 from oradiotest.rapport import AFGEKEURD, GESLAAGD, ONVOLLEDIG
 
 LOG_BINNEN_S = 20
+HERSTART_BINNEN_S = 180
 
 
 class _Waarden(dict):
@@ -44,12 +49,22 @@ def _stap(stap: dict, bediening, oradio, waarden: dict) -> dict:
     redenen: list[str] = []
     bediening.zeg(_ingesprongen("   ", doe))
     bediening.zeg(_ingesprongen("   Verwacht: ", verwacht))
-    automatisch = "log" in stap or "actie" in stap
+    automatisch = "log" in stap or "actie" in stap or bool(stap.get("herstart"))
     if automatisch and oradio is None:
         uitslag.update(status=ONVOLLEDIG, opmerking="geen Oradio: deze stap controleert de test zelf")
         return uitslag
 
-    sinds = oradio.nu() if "log" in stap else 0
+    if stap.get("herstart"):
+        voor = oradio.boot_id()
+        bediening.zeg(f"   De test wacht tot de Oradio opnieuw is opgestart (hoogstens {HERSTART_BINNEN_S} s);"
+                      " je hoeft niet op Enter te drukken.")
+        if not oradio.wacht_op_herstart(voor, HERSTART_BINNEN_S):
+            redenen.append(f"Oradio niet binnen {HERSTART_BINNEN_S} s opnieuw opgestart"
+                           " (voeding niet losgehaald, of hij start niet op)")
+            stap = {k: v for k, v in stap.items() if k != "log"}   # zonder herstart geen log om te lezen
+        sinds = "opstart"   # de log van deze opstart, niet vanaf een tijdstip
+    else:
+        sinds = oradio.nu() if "log" in stap else 0
     if "actie" in stap:
         code, uit = oradio.actie(_vul_in(stap["actie"], waarden))
         uitslag["bewijs"]["actie"] = {"code": code, "uitvoer": uit[-500:]}
@@ -57,7 +72,7 @@ def _stap(stap: dict, bediening, oradio, waarden: dict) -> dict:
             redenen.append(f"actie eindigde met code {code}")
         elif "uitvoer" in stap and _vul_in(stap["uitvoer"], waarden) not in uit:
             redenen.append(f"'{_vul_in(stap['uitvoer'], waarden)}' niet in de uitvoer")
-    elif "log" in stap:
+    elif "log" in stap and not stap.get("herstart"):
         bediening.vraag("Druk op Enter als je dit gedaan hebt")
     if "log" in stap:
         meldingen = [_vul_in(m, waarden) for m in (stap["log"] if isinstance(stap["log"], list) else [stap["log"]])]
@@ -81,7 +96,9 @@ def _stap(stap: dict, bediening, oradio, waarden: dict) -> dict:
 def voer_uit(cases: list[dict], bediening, oradio=None, waarden: dict | None = None) -> list[dict]:
     """
     Loop de testcases stap voor stap door. 'oradio' is nodig voor stappen met log of actie
-    (methodes nu(), actie(script) en wacht_op_log(meldingen, sinds, binnen)). Per testcase:
+    (methodes nu(), actie(script) en wacht_op_log(meldingen, sinds, binnen); voor 'herstart' ook
+    boot_id() en wacht_op_herstart(voor, binnen). sinds is een tijdstip, of "opstart" voor de log
+    van de huidige opstart). Per testcase:
     {id, titel, status, stappen, opmerking, issue}. Met q stopt de run; de rest wordt onvolledig.
     """
     waarden = waarden or {}

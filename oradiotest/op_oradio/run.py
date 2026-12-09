@@ -27,6 +27,9 @@ from oradiotest.op_oradio.terminal import Ticker, password_input, read_line
 from oradiotest.op_oradio.verbinding import Aborted, NotChosen
 
 
+BOOT_ID = "/proc/sys/kernel/random/boot_id"
+
+
 class TestcaseOradio:
     """What a step of a check may do on the Oradio (oradiotest.testcases): run a command,
     and wait for messages in oradio.log."""
@@ -43,7 +46,23 @@ class TestcaseOradio:
     def actie(self, script: str) -> tuple[int, str]:
         return self.check.r(script, 60)
 
-    def wacht_op_log(self, meldingen: list[str], sinds: int, binnen: float) -> tuple[bool, list[str]]:
+    def boot_id(self) -> str:
+        code, out = self.check.r(f"cat {BOOT_ID}", 5)
+        return out.strip() if code == 0 else ""
+
+    def wacht_op_herstart(self, voor: str, binnen: float) -> bool:
+        """Wacht tot de Oradio met een nieuw boot-ID terug is: eerst weg, dan opnieuw opgestart.
+        Zolang de Oradio uit staat of opstart, mislukt SSH; dat is hier de bedoeling."""
+        eind = time.monotonic() + binnen
+        with Ticker("Wacht tot de Oradio opnieuw is opgestart", binnen):
+            while time.monotonic() < eind:
+                code, out = self.check.r(f"cat {BOOT_ID}", 4)
+                if code == 0 and out.strip() and out.strip() != voor:
+                    return True
+                time.sleep(2)
+        return False
+
+    def wacht_op_log(self, meldingen: list[str], sinds, binnen: float) -> tuple[bool, list[str]]:
         # Zichtbaar wachten: na een herstart kan dat minuten duren
         with Ticker("Wacht op de Oradio-log: " + ", ".join(f"'{m}'" for m in meldingen), binnen):
             return self.check.wait_for_log(meldingen, sinds, binnen)

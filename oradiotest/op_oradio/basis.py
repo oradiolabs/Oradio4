@@ -47,8 +47,12 @@ print(json.dumps(o))
 # Lines without a timestamp (tracebacks) belong to the line above them.
 LOG_PY = r'''
 import os, re, sys, time
-since = float(sys.argv[1])
-if since == 0:
+# argv[1]: a time (epoch; 0 = since this boot), or "opstart": every line since the Oradio software
+# last started (the last STARTUP_MARK), whatever the clock said. After a power cut the clock can
+# be behind until it is synchronised, so the first lines of a new start would look too old.
+STARTUP_MARK = "STARTUP imports done"
+since = 0.0 if sys.argv[1] == "opstart" else float(sys.argv[1])
+if since == 0 and sys.argv[1] != "opstart":
     since = time.time() - float(open("/proc/uptime").read().split()[0])
 d = os.path.expanduser("~/Oradio4/logging")
 ansi = re.compile(r"\x1b\[[0-9;]*m")
@@ -63,7 +67,11 @@ for f in ("oradio.log.1", "oradio.log"):
     for l in data.splitlines():
         l = ansi.sub("", l)
         m = ts.match(l)
-        if m:
+        if sys.argv[1] == "opstart":
+            if STARTUP_MARK in l:
+                out = []
+            keep = True
+        elif m:
             keep = time.mktime(time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S")) >= since - 1
         if keep and l.strip():
             out.append(l)
@@ -149,14 +157,15 @@ class Basis:
     def r(self, script, timeout=10, stdin=None):
         return self.o.run(script, timeout=timeout, stdin=stdin)
 
-    def log_lines_since(self, epoch: int) -> list[str]:
+    def log_lines_since(self, epoch) -> list[str]:
+        """Log lines since a time (epoch), or with "opstart" since the Oradio software last started."""
         # Oradio logs to ~/Oradio4/logging/oradio.log (with ANSI colours), not to journald:
         # in log_service.py syslog is only an emergency channel. logrotate runs every hour at
         # >250 kB (rotate 1, copytruncate), so oradio.log.1 is read as well.
         _, out = self.r(f"python3 -c {shlex.quote(LOG_PY)} {epoch}", 8)
         return out.splitlines()
 
-    def wait_for_log(self, patterns: list[str], epoch: int, timeout: float) -> tuple[bool, list[str]]:
+    def wait_for_log(self, patterns: list[str], epoch, timeout: float) -> tuple[bool, list[str]]:
         """Wait until all patterns appear in the Oradio log (since epoch)."""
         end = time.monotonic() + timeout
         lines: list[str] = []

@@ -270,3 +270,6 @@ toetst hij niet.
 TST-24 (`tests/gereedschap/test_logmeldingen.py`) bewaakt dat de logmelding waarop de
 USB-stappen wachten (`blocked (USB absent)`) ook echt uit de toestandsmachine in
 `Main/oradio_control.py` komt. Hij draait die met het harnas van `tests/unit/test_state_machine_race.py`.
+
+TST-25 (zelfde bestand) bewaakt dat een stap met `herstart` alleen de log van de nieuwe opstart
+leest: alles na de laatste `STARTUP imports done`, los van de klok van de Oradio.
