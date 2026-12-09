@@ -5,7 +5,8 @@ run van de functionele test en de eindcontrole tegen een nep-Oradio, zonder hard
 De nep-Oradio (nep_oradio/bin/) is een nep-ssh die elk commando lokaal uitvoert, met een thuismap
 die op een Oradio lijkt (~/Oradio4/Main, constants.env, logging/oradio.log) en nep-versies van de
 commando's die de checks gebruiken (amixer, lsblk, dd, systemctl, ...). Het versiebestand
-(/var/log/oradio_sw_version.log) en de stick (/media/oradio) komen uit nep_oradio/root/; zo hangt de
+(/var/log/oradio_sw_version.log, door de test geschreven) en de stick (/media/oradio, uit
+nep_oradio/root/) staan in de nep-Oradio; zo hangt de
 test niet af van wat er op de computer staat die hem draait. De tester wordt nagespeeld
 met vaste antwoorden.
 
@@ -44,8 +45,12 @@ def _nep_oradio(map_: Path) -> Path:
         # Zonder \r (een checkout op Windows) en uitvoerbaar (git op Windows bewaart dat niet)
         doel.write_bytes(bron.read_bytes().replace(b"\r\n", b"\n"))
         doel.chmod(doel.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
-    # Bestanden buiten de thuismap: het versiebestand en de stick (de nep-ssh wijst ernaar)
+    # Bestanden buiten de thuismap: de stick en het versiebestand (de nep-ssh wijst ernaar).
+    # Het versiebestand wordt hier geschreven: een map var/ valt onder de .gitignore van de repo.
     shutil.copytree(NEP / "root", map_ / "root")
+    versie = map_ / "root" / "var" / "log" / "oradio_sw_version.log"
+    versie.parent.mkdir(parents=True)
+    versie.write_text('{"dtstamp":"2026-11-30-10-00","gitinfo":"Release v4.0.0"}', encoding="utf-8")
     oradio4 = map_ / "home" / "Oradio4"
     (oradio4 / "Main").mkdir(parents=True)
     (oradio4 / "logging").mkdir()
