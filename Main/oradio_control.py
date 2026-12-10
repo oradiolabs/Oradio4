@@ -1351,14 +1351,14 @@ class StateMachine:
 # -------------------VOLUME------------------------
 
 def on_volume_changed() -> None:
-    oradio_log.info("Volume changed acknowlegded")
+    oradio_log.info("Volume changed acknowledged")
     if state_machine.state in {"StateIdle"}:
         state_machine.transition("StatePlay")
 
 # -------------------USB---------------------------
 
 def on_usb_absent():
-    oradio_log.info("USB absent acknowlegded")
+    oradio_log.info("USB absent acknowledged")
     usb_known.set()
     if usb_present.is_set():
         usb_present.clear()

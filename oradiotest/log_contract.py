@@ -101,7 +101,7 @@ USB_PRESENT = LogMessage(
     "usb_present", "USB present acknowledged", "INFO", "oradio_control.py", PRESENT,
     "The Oradio saw that the stick is back.")
 VOLUME_CHANGED = LogMessage(
-    "volume_changed", "Volume changed acknowlegded", "INFO", "oradio_control.py", PRESENT,
+    "volume_changed", "Volume changed acknowledged", "INFO", "oradio_control.py", PRESENT,
     "The Oradio handled a turn of the volume knob (spelled as in Main/).")
 BUTTON_SHORT_PRESS = LogMessage(
     "button_short_press", "Short press:{button}", "INFO", "touch_buttons.py", PRESENT,

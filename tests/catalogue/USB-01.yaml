@@ -19,7 +19,7 @@ stappen:
     vraag: Speelt dezelfde speellijst verder als voor Stop?
   - doe: Druk op Stop en wacht tot de Oradio in rust is (ongeveer 5 s). Draai dan aan de volumeknop.
     verwacht: De Oradio gaat aan en speelt dezelfde speellijst van de stick verder.
-    log: ["Volume changed acknowlegded", "→ StatePlay"]
+    log: ["Volume changed acknowledged", "→ StatePlay"]
     binnen: 30
     vraag: Ging de Oradio aan met dezelfde speellijst?
   - doe: Druk op Preset 3 (webradio). Druk daarna op Stop en dan op Play.
