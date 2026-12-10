@@ -90,7 +90,14 @@ def _coverage_reports(reports: Path) -> None:
 def _regression_report(parts_folder: Path):
     """One report from the parts the pytest processes wrote: per check ID the counted tests."""
     # pylint: disable-next=import-outside-toplevel
-    from oradiotest.report import PASSED, REJECTED, SKIPPED, Report, git_info
+    from oradiotest.report import (
+        INCOMPLETE,
+        PASSED,
+        REJECTED,
+        SKIPPED,
+        Report,
+        git_info,
+    )
 
     report = Report(
         suite="regressie", software=git_info(REPO),
@@ -100,8 +107,9 @@ def _regression_report(parts_folder: Path):
         tested_by="GitHub Actions" if os.environ.get("GITHUB_ACTIONS") == "true" else platform.node())
     for part in sorted(parts_folder.glob("*.json")):
         for check_id, u in sorted(json.loads(part.read_text(encoding="utf-8")).items()):
-            status = REJECTED if u["afgekeurd"] else PASSED if u["geslaagd"] else SKIPPED
-            evidence = {k: u[k] for k in ("tests", "geslaagd", "afgekeurd", "overgeslagen")}
+            status = (REJECTED if u["afgekeurd"] else INCOMPLETE if u.get("onvolledig")
+                      else PASSED if u["geslaagd"] else SKIPPED)
+            evidence = {k: u.get(k, 0) for k in ("tests", "geslaagd", "afgekeurd", "onvolledig", "overgeslagen")}
             if u["fouten"]:
                 evidence["details"] = u["fouten"]          # full pytest output, in the JSON only
             report.check(check_id, u["titel"], status, duration_s=round(u["duur_s"], 2),

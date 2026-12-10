@@ -30,3 +30,4 @@ TST-27: 'Op de Oradio: elke check van de run staat in het rapport, met een reden
 TST-28: 'Op de Oradio: een fout antwoord bij luidsprekers en fase vraagt door, zoals bij n'
 TST-29: 'Eindcontrole: SYS-02 vergelijkt alleen major.minor van de Python-versie'
 TST-30: 'Eindcontrole: NET-01 keurt een ander netwerk af; zonder instelling onvolledig'
+TST-31: 'Regressie: een fout in de testomgeving (fixture van een geïnstalleerde plugin) is onvolledig, geen afkeur'

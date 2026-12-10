@@ -30,6 +30,10 @@ Created on December 9, 2026
     TST-03 checks that link.
     Tests without a marker (the unit tests in tests/unit/) go into the report per file, as
     UNIT-<file name>.
+
+    A fixture from an installed plugin (pytest-playwright's browser, ...) that fails in the setup
+    means the test environment is wrong, not the Oradio: that test is incomplete ('onvolledig').
+    A failing fixture of this repository can be the Oradio's code, so it stays rejected.
 """
 
 import json
@@ -44,7 +48,7 @@ from oradiotest import catalogue, simulated_oradio
 
 # Per check ID; the keys end up in the report (bewijs), so they are Dutch
 _outcomes: dict[str, dict] = defaultdict(lambda: {"titel": "", "tests": 0, "geslaagd": 0,
-                                                  "afgekeurd": 0, "overgeslagen": 0,
+                                                  "afgekeurd": 0, "onvolledig": 0, "overgeslagen": 0,
                                                   "duur_s": 0.0, "fouten": [], "kort": []})
 
 
@@ -182,6 +186,29 @@ def pytest_collectreport(report):
 # Per test (node ID): the outcome key it was counted under, so a failed teardown can move it
 _counted: dict[str, str] = {}
 
+# The fixtures of the test environment that failed. Per name, because a fixture for the whole
+# session (pytest-playwright's browser) fails once and pytest then repeats that error for every test.
+_failed_environment_fixtures: set[str] = set()
+REPO = Path(__file__).resolve().parent.parent
+
+
+def from_environment(fixture_function) -> bool:
+    """True for a fixture that is not this repository's own: it comes from an installed plugin."""
+    code = getattr(fixture_function, "__code__", None)
+    if code is None:
+        return False
+    path = Path(code.co_filename).resolve()
+    return "site-packages" in path.parts or not path.is_relative_to(REPO)
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_fixture_setup(fixturedef, request):
+    """Remember a fixture of the test environment that fails."""
+    outcome = yield
+    if outcome.excinfo is not None and from_environment(fixturedef.func):
+        _failed_environment_fixtures.add(fixturedef.argname)
+    del request
+
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
@@ -197,16 +224,22 @@ def pytest_runtest_makereport(item, call):
 
 
 def _count(item, test_report) -> None:
-    """One test under its check ID: passed, skipped or rejected."""
+    """One test under its check ID: passed, skipped, incomplete (test environment) or rejected."""
     check_id, title = _check_of(item)
     u = _outcomes[check_id]
     u["titel"] = title
     u["tests"] += 1
     u["duur_s"] += test_report.duration
+    fixture = (next((f for f in item.fixturenames if f in _failed_environment_fixtures), None)
+               if test_report.when == "setup" else None)
     if test_report.passed:
         key = "geslaagd"
     elif test_report.skipped:
         key = "overgeslagen"
+    elif fixture:
+        key = "onvolledig"
+        u["fouten"].append(f"{item.name} (testomgeving, fixture {fixture}):\n{_tail(str(test_report.longrepr))}")
+        u["kort"].append(f"{_name(item)}: testomgeving niet in orde (fixture {fixture}): {_short(test_report)}")
     else:
         key = "afgekeurd"
         u["fouten"].append(f"{item.name}:\n{_tail(str(test_report.longrepr))}")
