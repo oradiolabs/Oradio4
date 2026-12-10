@@ -12,7 +12,7 @@ What could break that the tests do not cover? Name the parts that may be affecte
 
 **Tests**
 New or changed checks, with their IDs: regression (`tests/simulated_oradio/`, runs on this PR)
-and/or functional (`tests/catalogue/<ID>.yaml` with steps, or code in `tests/real_oradio/`).
+and/or functional (`tests/catalogue/<ID>.yaml`, with steps or with code in `tests/real_oradio/`).
 No test? Explain why (e.g. documentation only).
 
 **For the verifier**
