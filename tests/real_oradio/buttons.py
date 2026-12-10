@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from oradiotest.real_oradio.config import PASSED, REJECTED
+from oradiotest.report import PASSED, REJECTED
 from oradiotest.real_oradio.base import Base
 
 # (label for the tester, message on the bus, state that follows)

@@ -31,6 +31,7 @@ Created on December 9, 2026
 from typing import Any
 
 from oradiotest.interaction import StopRequested
+from oradiotest.patterns import missing
 from oradiotest.report import REJECTED, PASSED, INCOMPLETE
 
 LOG_WITHIN_S = 20
@@ -120,7 +121,7 @@ def _check_log(step: dict, oradio, values: dict, since, evidence: dict) -> list[
     evidence["log"] = lines[-10:]
     if seen:
         return []
-    not_found = [m for m in messages if not any(m in r for r in lines)]
+    not_found = missing(messages, lines)
     return [f"niet in de log binnen {within:g} s: {', '.join(not_found)}"]
 
 

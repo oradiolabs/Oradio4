@@ -25,8 +25,8 @@ import re
 import shlex
 import time
 
-from oradiotest.real_oradio.base import matches
-from oradiotest.real_oradio.config import INCOMPLETE, PASSED, REJECTED, SKIPPED
+from oradiotest.patterns import matches
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED
 from oradiotest.real_oradio.terminal import Ticker, progress_bar
 from oradiotest.real_oradio.base import Base
 

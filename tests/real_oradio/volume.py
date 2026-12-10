@@ -25,7 +25,7 @@ import shlex
 import time
 
 from oradiotest import device
-from oradiotest.real_oradio.config import INCOMPLETE, PASSED, REJECTED
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 from oradiotest.real_oradio.base import MIXER_CGET, Base
 
 # Measure the volume knob (MCP3021 at 0x4D) and the mixer value together, about 5 times per second.

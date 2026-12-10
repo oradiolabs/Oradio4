@@ -26,7 +26,7 @@ import subprocess
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
-from oradiotest.real_oradio.config import INCOMPLETE, PASSED, REJECTED
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 from oradiotest.real_oradio.connection import (
     BLINK_STOP,
     PROBE_SH,
@@ -39,7 +39,7 @@ from oradiotest.real_oradio.connection import (
     resolve_all,
     sort_probes,
 )
-from oradiotest.real_oradio.base import Base
+from oradiotest.real_oradio.base import STEP_CONNECTION, Base
 
 
 class Choosing(Base):
@@ -79,7 +79,7 @@ class Choosing(Base):
             ip, method = resolve_address(host)
             if ip is None:
                 self.report["adres"] = {"host": host, "ip": None, "gevonden": method}
-                self.record_step("01 Verbinding", REJECTED, reason="Oradio niet bereikbaar",
+                self.record_step(STEP_CONNECTION, REJECTED, reason="Oradio niet bereikbaar",
                                  remark=f"{method}\n{TIP_NOT_FOUND}")
                 return None
             if ip != host:
@@ -130,7 +130,7 @@ class Choosing(Base):
             lines = [f"{host}: {not_found.get(host, 'niet gevonden')}"]
             tip = TIP_NOT_FOUND
         self.report["adres"] = {"host": host, "ip": None, "gevonden": why}
-        self.record_step("01 Verbinding", REJECTED, reason=why, remark="\n".join(lines + [tip]))
+        self.record_step(STEP_CONNECTION, REJECTED, reason=why, remark="\n".join(lines + [tip]))
 
     def pick_candidate(self, candidates: list[tuple[dict, Oradio]]) -> tuple[dict, Oradio]:
         """Let the Oradio4s blink one by one until the tester says j; also a single Oradio4 blinks,
@@ -162,7 +162,7 @@ class Choosing(Base):
         self.report["zoeken"]["gekozen"] = f"{chosen['naam']} ({chosen['ip']}), serienummer {chosen['serienummer']}"
         self.report["adres"] = {"host": chosen["naam"], "ip": chosen["ip"], "gevonden": chosen["gevonden"]}
         # CON-01: found on the network and logged in via SSH (the probe ran over SSH)
-        self.record_step("01 Verbinding", PASSED, adres=self.report["adres"])
+        self.record_step(STEP_CONNECTION, PASSED, adres=self.report["adres"])
         # ID-02: the tester saw this Oradio blink and chose it. Without pinctrl there was nothing to
         # see, so the check is incomplete (and the handover does not happen).
         if chosen["knipperen"]:

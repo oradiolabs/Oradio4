@@ -32,6 +32,7 @@ from typing import Any
 
 from oradiotest import device
 from oradiotest.interaction import ConsoleInteraction
+from oradiotest.patterns import matches, missing
 from oradiotest.real_oradio.plan import check_id
 from oradiotest.real_oradio.terminal import read_line
 from oradiotest.real_oradio.connection import Oradio
@@ -60,6 +61,11 @@ def adc():
 t("adc", adc)
 print(json.dumps(o))
 '''
+
+# The step names of the connection checks (the stap of CON-01 and CON-02 in the catalogue):
+# found and logged in before the test, and still reachable before every piece of code during it
+STEP_CONNECTION = "01 Verbinding"
+STEP_STILL_REACHABLE = "Verbinding tijdens test"
 
 # The volume control of the Oradio, read with amixer (the mixer value and its maximum)
 MIXER_CGET = "amixer -c 0 cget name='Digital Playback Volume'"
@@ -101,13 +107,6 @@ for f in ("oradio.log.1", "oradio.log"):
             out.append(l)
 print("\n".join(out))
 '''.replace("@STARTUP_MARK@", STARTUP_MARK)
-
-def matches(line: str, patterns: list[str]) -> bool:
-    """Whether a log line contains one of the patterns: anywhere in the line, case-insensitively.
-    The same rule for every pattern list in the config (log_lines and usb.kernel_patterns)."""
-    low = line.lower()
-    return any(p.lower() in low for p in patterns)
-
 
 # Base holds the state all checks share (what one check reads, another uses); declaring it here
 # in one place is the point, so the usual limit on attributes does not apply.
@@ -210,16 +209,16 @@ class Base:  # pylint: disable=too-many-instance-attributes
         return out.splitlines()
 
     def wait_for_log(self, patterns: list[str], epoch, timeout: float) -> tuple[bool, list[str]]:
-        """Wait until all patterns appear in the Oradio log (since epoch)."""
+        """Wait until all patterns appear in the Oradio log (since epoch), by the rule of
+        oradiotest.patterns: (all found, the lines with one of them)."""
         end = time.monotonic() + timeout
         lines: list[str] = []
         while time.monotonic() < end:
             lines = self.log_lines_since(epoch)
-            found = [p for p in patterns if any(p in r for r in lines)]
-            if len(found) == len(patterns):
-                return True, [r for r in lines if any(p in r for p in patterns)]
+            if not missing(patterns, lines):
+                return True, [r for r in lines if matches(r, patterns)]
             time.sleep(0.4)
-        return False, [r for r in lines if any(p in r for p in patterns)]
+        return False, [r for r in lines if matches(r, patterns)]
 
     def remote_now(self) -> int:
         """The clock of the Oradio (epoch)."""

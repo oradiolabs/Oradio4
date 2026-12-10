@@ -25,9 +25,10 @@ import re
 import subprocess
 from pathlib import Path
 
-from oradiotest.real_oradio.config import INCOMPLETE, PASSED, REJECTED, REPO, SKIPPED
+from oradiotest.real_oradio.config import REPO
+from oradiotest.real_oradio.base import STEP_CONNECTION
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED, git_info
 from oradiotest.real_oradio.connection import Aborted
-from oradiotest.report import git_info
 from oradiotest.real_oradio.rms_api import RmsAccess
 
 
@@ -109,7 +110,7 @@ true  # the exit code must reflect the SSH connection, not whether the last look
         # ssh itself exits with 255 when it cannot connect or log in
         if code == 255 or "SERIAL=" not in out:
             last = (out.strip().splitlines() or ["geen melding"])[-1][:200]
-            self.record_step("01 Verbinding", REJECTED, reason=f"SSH niet bereikbaar ({last})", uitvoer=out[-300:])
+            self.record_step(STEP_CONNECTION, REJECTED, reason=f"SSH niet bereikbaar ({last})", uitvoer=out[-300:])
             raise Aborted("geen SSH-verbinding")
         info = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
         if info.get("ORADIO4", "").strip() != "ja":

@@ -124,7 +124,8 @@ Or `uitvoering` for the regression test with `stappen` for a real Oradio (like W
 
 Fields of a step: `doe` and `verwacht` (required), `vraag`, `log`, `binnen`, `herstart`, `actie`,
 and `uitvoer`. `log` is one message or a list; they must appear in oradio.log within `binnen`
-seconds (default 20). `actie` must end with code 0, and its output must contain `uitvoer` when
+seconds (default 20), anywhere in a line and without telling capitals from lower case, the same
+rule as for the log patterns in the config (`oradiotest/patterns.py`). `actie` must end with code 0, and its output must contain `uitvoer` when
 given. A step with `log` or `actie` and without `vraag` is judged by the test itself; without
 either, or with `vraag` as well, the test asks the tester ("Klopt dit?" or the step's own `vraag`).
 

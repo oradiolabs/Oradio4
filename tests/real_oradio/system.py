@@ -23,7 +23,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from oradiotest.real_oradio.config import INCOMPLETE, PASSED, REJECTED
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 from oradiotest.real_oradio.base import Base
 
 # HUSB238 PD_STATUS0 decoding (see Main/power_service.py)

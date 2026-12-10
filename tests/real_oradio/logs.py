@@ -22,8 +22,8 @@ from __future__ import annotations
 
 import re
 
-from oradiotest.real_oradio.base import matches
-from oradiotest.real_oradio.config import INCOMPLETE, PASSED, REJECTED
+from oradiotest.patterns import matches
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 from oradiotest.real_oradio.base import Base
 
 

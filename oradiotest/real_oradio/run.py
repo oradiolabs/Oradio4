@@ -33,11 +33,11 @@ from typing import TYPE_CHECKING
 
 from oradiotest import testcases as tc
 from oradiotest.interaction import ConsoleInteraction, StopRequested
-from oradiotest.report import Report, git_info
 
 if TYPE_CHECKING:
     from oradiotest.real_oradio import OradioRun
-from oradiotest.real_oradio.config import DEFAULT_CONFIG, INCOMPLETE, PASSED, REJECTED, REPO, SKIPPED, merge_config
+from oradiotest.real_oradio.config import DEFAULT_CONFIG, REPO, merge_config
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED, Report, git_info
 from oradiotest.real_oradio.music_overview import prepare_music_overview
 from oradiotest.real_oradio.plan import (
     after_passed_test,
@@ -50,6 +50,7 @@ from oradiotest.real_oradio.plan import (
 )
 from oradiotest.real_oradio.terminal import Ticker, password_input, read_line
 from oradiotest.real_oradio.connection import Aborted, NotChosen
+from oradiotest.real_oradio.base import STEP_STILL_REACHABLE
 from oradiotest.real_oradio.choose import Choosing
 
 
@@ -189,9 +190,9 @@ class Run(Choosing):
             if i > 0:
                 self.ensure_reachable(items[i:])
             self.run_code(what)
-        if "Verbinding" not in self.steps:
+        if STEP_STILL_REACHABLE not in self.steps:
             # CON-02: reachable before every piece of code (a loss is recorded and aborts)
-            self.record_step("Verbinding", PASSED)
+            self.record_step(STEP_STILL_REACHABLE, PASSED)
         self.report["alle_stappen_uitgevoerd"] = True
 
     def all_passed(self) -> bool:
@@ -205,7 +206,7 @@ class Run(Choosing):
         if self.o.run("true", timeout=8)[0] == 0:
             return
         skipped = ", ".join(w if s == "code" else w["id"] for _, s, w in remaining)
-        self.record_step("Verbinding", REJECTED, reason="Oradio niet meer bereikbaar via SSH",
+        self.record_step(STEP_STILL_REACHABLE, REJECTED, reason="Oradio niet meer bereikbaar via SSH",
                          niet_uitgevoerd=skipped)
         raise Aborted(f"Oradio niet meer bereikbaar; niet uitgevoerd: {skipped}")
 

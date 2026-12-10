@@ -23,7 +23,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 
-from oradiotest.real_oradio.config import INCOMPLETE, PASSED, REJECTED
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 from oradiotest.real_oradio.base import Base
 
 

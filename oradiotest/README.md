@@ -31,6 +31,7 @@ python -m oradiotest compare reports/*.json --format xlsx --out comparison.xlsx
 | `oradiotest/acceptance_config.json` | Only the settings that differ from the default: test wifi, known system messages |
 | `oradiotest/acceptance_config.json.template` | All settings with their default value, to copy one from |
 | `oradiotest/device.py` | What is derived from the Oradio4 code, read on the Oradio itself: the led pins, the volume range (VOL-01) and the limits of the light sensor and the backlight (LGT-01) |
+| `oradiotest/patterns.py` | How a text is found in a log line: anywhere, capitals and lower case alike; one rule for the steps, the code on the Oradio and the config |
 | `oradiotest/interaction.py` | Interaction: questions in the terminal, the same for all checks |
 | `oradiotest/report.py` | Report: JSON, txt and Excel; secrets masked |
 | `oradiotest/pytest_plugin.py` | Fixtures for regression tests (`gpio`, `i2c`, `commands`, `probe`) and collecting outcomes |

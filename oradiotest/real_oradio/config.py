@@ -23,9 +23,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-# The statuses are defined once, in oradiotest/report.py; here for the checks on a real Oradio.
-from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED  # noqa: F401  pylint: disable=unused-import
-
 REPO = Path(__file__).resolve().parents[2]
 
 # Every setting with its default. acceptance_config.json holds only what differs from these

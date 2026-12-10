@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from oradiotest.real_oradio import music_overview
-from oradiotest.real_oradio.config import INCOMPLETE, PASSED, REJECTED, SKIPPED
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED
 from oradiotest.real_oradio.music_overview import DEJAVU, fetch_tool
 from oradiotest.real_oradio.rms_api import RmsAccess, RmsSetting, http_error_text
 from oradiotest.real_oradio.terminal import read_line

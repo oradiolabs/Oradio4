@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import time
 
-from oradiotest.real_oradio.config import PASSED, REJECTED
+from oradiotest.report import PASSED, REJECTED
 from oradiotest.real_oradio.base import Base
 
 # The log messages this check waits for; TST-24 checks that Main/ writes them

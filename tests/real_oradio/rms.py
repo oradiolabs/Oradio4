@@ -26,7 +26,7 @@ import urllib.request
 from datetime import datetime
 from typing import Any
 
-from oradiotest.real_oradio.config import INCOMPLETE, PASSED, REJECTED
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 from oradiotest.real_oradio.rms_api import RmsAccess, http_error_text
 
 # The log messages this check looks for; TST-24 checks that Main/ writes them

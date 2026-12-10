@@ -24,7 +24,7 @@ import base64
 import re
 import time
 
-from oradiotest.real_oradio.config import PASSED, REJECTED, SKIPPED
+from oradiotest.report import PASSED, REJECTED, SKIPPED
 from oradiotest.real_oradio.base import Base
 
 # The log messages this check waits for; TST-24 checks that Main/ writes them

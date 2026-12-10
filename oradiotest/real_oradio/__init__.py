@@ -59,7 +59,8 @@ from functools import cache
 
 from oradiotest import device  # noqa: F401  (the self tests use ro.device)
 from oradiotest.real_oradio.base import Base
-from oradiotest.real_oradio.config import DEFAULT_CONFIG, INCOMPLETE, PASSED, REJECTED, REPO, SKIPPED  # noqa: F401
+from oradiotest.real_oradio.config import DEFAULT_CONFIG, REPO  # noqa: F401
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED  # noqa: F401
 from oradiotest.real_oradio.plan import (  # noqa: F401
     check_id,
     checks,

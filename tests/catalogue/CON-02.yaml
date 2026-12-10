@@ -2,7 +2,7 @@ id: CON-02
 titel: Oradio bleef bereikbaar tijdens de test
 suites: [eindcontrole, functioneel]
 volgorde: 0
-stap: Verbinding
+stap: Verbinding tijdens test
 uitvoering: oradiotest/real_oradio/run.py::run
 verwacht: >-
   Tussen de stappen blijft de Oradio bereikbaar via SSH.

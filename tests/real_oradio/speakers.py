@@ -29,7 +29,7 @@ import time
 import wave
 from typing import Any
 
-from oradiotest.real_oradio.config import PASSED, REJECTED, SKIPPED
+from oradiotest.report import PASSED, REJECTED, SKIPPED
 from oradiotest.real_oradio.base import Base
 
 
