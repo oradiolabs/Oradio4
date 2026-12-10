@@ -48,8 +48,9 @@ Created on December 9, 2026
       tests/real_oradio/        the checks themselves, one file per subject; every file has a class
                               with methods the catalogue points to with
                               uitvoering: tests/real_oradio/<file>.py::<method>
-    Acceptance is the framework plus all classes from tests/real_oradio/ together; checks call each
-    other's methods, and those of the framework, through self.
+    Acceptance is the framework plus all classes from tests/real_oradio/ together. A check uses the
+    framework through self; it does not call a method of another check file (what checks share is
+    declared in Base, see oradiotest/README.md).
 """
 
 import importlib.util

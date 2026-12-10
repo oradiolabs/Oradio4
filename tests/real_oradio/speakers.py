@@ -27,6 +27,7 @@ import struct
 import subprocess
 import time
 import wave
+from typing import Any
 
 from oradiotest.real_oradio.config import PASSED, REJECTED, SKIPPED
 from oradiotest.real_oradio.base import Base
@@ -78,7 +79,7 @@ class Speakers(Base):
         until the tester answers. Both speakers sit in one cabinet and sound
         along; the speaker that receives the channel is clearly the loudest. Which side that is per
         channel is set in channel_to_speaker."""
-        evidence = {}
+        evidence: dict[str, Any] = {}
         if self.cfg["channel_test"]:
             print("Druk op Stop (muziek uit) en ga VOOR de Oradio staan.")
             self.ask("Druk op Enter om te beginnen. Luister vlakbij elke luidspreker")

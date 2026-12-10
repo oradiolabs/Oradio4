@@ -340,11 +340,13 @@ class Oradio:
         p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, env=self.env)
         lines: queue.Queue = queue.Queue()
+        stdout = p.stdout
+        assert stdout is not None  # stdout=PIPE
 
         def reader():
             buf = b""
             while True:
-                chunk = os.read(p.stdout.fileno(), 4096)
+                chunk = os.read(stdout.fileno(), 4096)
                 if not chunk:
                     break
                 *parts, buf = re.split(rb"[\r\n]", buf + chunk)

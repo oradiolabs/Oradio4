@@ -148,7 +148,7 @@ true  # the exit code must reflect the SSH connection, not whether the last look
         Only major.minor counts: a minor version changes behaviour and removes what was deprecated,
         so the regression must test that one; a patch version only fixes bugs, and an update of the
         OS must not reject the acceptance test."""
-        if getattr(self, "python_on_device", None) is None:
+        if self.python_on_device is None:
             self.record_step("01 Python", INCOMPLETE, reason="niet gelezen: 01 Oradio4 is niet afgerond")
             return
         expected = (REPO / ".python-version").read_text(encoding="utf-8").strip()
@@ -199,7 +199,7 @@ true  # the exit code must reflect the SSH connection, not whether the last look
 
     def s01_test_wifi(self):
         """NET-01, with the active wifi s01_connection_identity read."""
-        if getattr(self, "active_wifi", None) is None:
+        if self.active_wifi is None:
             self.record_step("01 Testwifi", INCOMPLETE, reason="niet gelezen: 01 Oradio4 is niet afgerond")
             return
         self.test_wifi_check(self.active_wifi)

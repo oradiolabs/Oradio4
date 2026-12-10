@@ -21,6 +21,7 @@ Created on December 9, 2026
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from oradiotest.real_oradio.config import INCOMPLETE, PASSED, REJECTED
 from oradiotest.real_oradio.base import Base
@@ -95,7 +96,7 @@ class System(Base):
         d = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
         options = d.get("OPTIONS", "").split(",")
         free_mb = int(d["FREE_KB"]) // 1024 if d.get("FREE_KB", "").isdigit() else None
-        evidence = {"opties": d.get("OPTIONS"), "vrij_mb": free_mb}
+        evidence: dict[str, Any] = {"opties": d.get("OPTIONS"), "vrij_mb": free_mb}
         if "rw" not in options:
             self.record_step("03 Opslag", REJECTED, reason="root-bestandssysteem niet schrijfbaar", **evidence)
         elif free_mb is None:

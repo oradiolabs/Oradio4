@@ -179,27 +179,59 @@ def pytest_collectreport(report):
         u["kort"].append(f"{stem}: laden mislukt ({str(report.longrepr).strip().splitlines()[-1][:150]})")
 
 
+# Per test (node ID): the outcome key it was counted under, so a failed teardown can move it
+_counted: dict[str, str] = {}
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
-    """Count the outcome of each test under its check ID."""
+    """Count the outcome of each test under its check ID. A test counts once: by its call, or by
+    its setup when that did not pass. A failed teardown makes the test rejected, as in pytest."""
     outcome = yield
     test_report = outcome.get_result()
     if test_report.when == "call" or (test_report.when == "setup" and not test_report.passed):
-        check_id, title = _check_of(item)
-        u = _outcomes[check_id]
-        u["titel"] = title
-        u["tests"] += 1
-        u["duur_s"] += test_report.duration
-        if test_report.passed:
-            u["geslaagd"] += 1
-        elif test_report.skipped:
-            u["overgeslagen"] += 1
-        else:
-            u["afgekeurd"] += 1
-            u["fouten"].append(f"{item.name}:\n{_tail(str(test_report.longrepr))}")
-            name, message = _name(item), _short(test_report)
-            u["kort"].append(message if name in message else f"{name}: {message}")
+        _count(item, test_report)
+    elif test_report.when == "teardown" and test_report.failed:
+        _count_failed_teardown(item, test_report)
     del call
+
+
+def _count(item, test_report) -> None:
+    """One test under its check ID: passed, skipped or rejected."""
+    check_id, title = _check_of(item)
+    u = _outcomes[check_id]
+    u["titel"] = title
+    u["tests"] += 1
+    u["duur_s"] += test_report.duration
+    if test_report.passed:
+        key = "geslaagd"
+    elif test_report.skipped:
+        key = "overgeslagen"
+    else:
+        key = "afgekeurd"
+        u["fouten"].append(f"{item.name}:\n{_tail(str(test_report.longrepr))}")
+        name, message = _name(item), _short(test_report)
+        u["kort"].append(message if name in message else f"{name}: {message}")
+    u[key] += 1
+    _counted[item.nodeid] = key
+
+
+def _count_failed_teardown(item, test_report) -> None:
+    """The cleanup after a test failed: the test becomes rejected, without counting it twice."""
+    check_id, title = _check_of(item)
+    u = _outcomes[check_id]
+    u["titel"] = title
+    before = _counted.get(item.nodeid)
+    if before is None:
+        u["tests"] += 1
+    elif before != "afgekeurd":
+        u[before] -= 1
+    if before != "afgekeurd":
+        u["afgekeurd"] += 1
+        _counted[item.nodeid] = "afgekeurd"
+    u["duur_s"] += test_report.duration
+    u["fouten"].append(f"{item.name} (opruimen):\n{_tail(str(test_report.longrepr))}")
+    u["kort"].append(f"{_name(item)}: opruimen mislukt: {_short(test_report)}")
 
 
 def _name(item) -> str:

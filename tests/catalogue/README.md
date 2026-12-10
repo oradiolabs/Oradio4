@@ -27,9 +27,9 @@ For behaviour a tester goes through with the Oradio (and possibly a phone). The 
 checks what shows in the log; the tester judges what they hear and see.
 
 ```yaml
-# Origin: for example VS Oradio.xlsm (TC USB Disk), or the issue that asked for it.
 id: USB-09
 titel: Korte titel, zoals hij in het rapport komt
+herkomst: "VS Oradio.xlsm (TC USB Disk)"   # optional: test plan, script or issue it comes from
 suites: [functioneel]                # functioneel and/or eindcontrole
 volgorde: 200                        # optional; 200 = after the steps of the acceptance test,
                                      # 900+ = at the end (restarts the Oradio or swaps the stick)
@@ -55,7 +55,11 @@ For what needs calculation, repetition or waiting for a state. The code is a met
 
 ```python
 # tests/real_oradio/system.py
-class System:
+from oradiotest.real_oradio.base import Base
+from oradiotest.real_oradio.config import PASSED, REJECTED
+
+
+class System(Base):
     def s03_name(self):
         _, out = self.r("vcgencmd get_throttled", 5)    # command on the Oradio: (code, output)
         if out.strip().endswith("0x0"):

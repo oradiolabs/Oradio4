@@ -20,6 +20,8 @@ Created on December 9, 2026
 
 from __future__ import annotations
 
+from typing import Any
+
 from oradiotest.real_oradio.config import PASSED, REJECTED
 from oradiotest.real_oradio.base import Base
 
@@ -54,7 +56,7 @@ class Buttons(Base):
         mpc = self.mpc_status()
         silent = "[playing]" not in mpc
         led = self.judge("Brandde bij elke knop de juiste LED, en hoorde je bij Play, 1, 2 en 3 muziek?")
-        evidence = {"knoppen": per_button, "mpc_na_stop": mpc.splitlines()[:2], "leds_bevestigd": led}
+        evidence: dict[str, Any] = {"knoppen": per_button, "mpc_na_stop": mpc.splitlines()[:2], "leds_bevestigd": led}
         if missing:
             self.record_step("06 Knoppen", REJECTED,
                              reason=f"geen knopdruk of toestand in de log voor: {', '.join(missing)}", **evidence)

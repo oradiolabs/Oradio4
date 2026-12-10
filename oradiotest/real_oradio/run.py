@@ -154,16 +154,17 @@ class Run(Choosing):
     def run(self, password):
         """The whole test: choose the Oradio, run the plan, write the report."""
         try:
-            self.o = self.choose_oradio(password)
+            chosen = self.choose_oradio(password)
         except NotChosen:
             print("Geen Oradio gekozen; er is niets getest en geen rapport gemaakt.")
             return
         except (KeyboardInterrupt, EOFError):
             print("\nGestopt voor de test begon; er is niets verzameld.")
             return
-        if self.o is None:
+        if chosen is None:
             self.finish()
             return
+        self.o = chosen
         self.start = time.monotonic()  # the test itself starts now
         self.stamp = datetime.now()
         try:
