@@ -207,6 +207,22 @@ def test_log_judgement(monkeypatch):
     assert check.outcomes["Logs bij opstart"]["status"] == ro.REJECTED
 
 
+@pytest.mark.check("TST-08")
+@pytest.mark.parametrize("start, since, remark", [
+    (1764800000, "--since @1764800000", None),
+    (0, "-b", "begin van de knoppentest (BTN-01) niet vastgelegd"),
+], ids=["vanaf-knoppentest", "zonder-knoppentest"])
+def test_logs_during_test_from(start, since, remark):
+    # LOG-02 reads from the start of the buttons test; without it the report says what was read
+    check = make_check()
+    check.buttons_start_epoch = start
+    check.check_objects["logs"].check_logs_during_test()
+    assert f"journalctl -p err {since} " in fake(check).scripts[0]
+    outcome = check.outcomes["Logs tijdens test"]
+    assert outcome["status"] == ro.PASSED
+    assert (remark in outcome["opmerking"]) if remark else "opmerking" not in outcome
+
+
 # ---------- Volume knob (VOL-01) ----------
 
 @pytest.mark.check("TST-09")
@@ -269,6 +285,17 @@ def test_choose_oradio():
     assert oradio4s[1]["led_pins"] == ro.device.led_pins() and oradio4s[1]["led_pins_bron"].startswith("checkout")
     assert [a["resultaat"] for a in others] == ["geen Oradio4 (Oradio3)", "zelfde Oradio4 als oradio.local (192.168.1.20)"]
     assert failed[0]["resultaat"].startswith("SSH mislukt: Permission denied")
+
+
+@pytest.mark.check("TST-10")
+def test_record_choice():
+    # ID-01 is recorded when choosing: only an Oradio4 can be chosen, so identity does not check it again
+    [chosen], _, _ = ro.sort_probes([("oradio.local", "192.168.1.20", "via Windows", 0, probe())])
+    check = make_check()
+    check.run_data["zoeken"] = {}
+    check.record_choice(chosen)
+    assert check.outcomes["Verbinding"]["status"] == ro.PASSED
+    assert check.outcomes["Oradio4"]["status"] == ro.PASSED and check.outcomes["Oradio4"]["hostnaam"] == "oradio"
 
 
 @pytest.mark.check("TST-11")
@@ -484,6 +511,16 @@ def test_report_complete(situation, expected):
         assert cid == "RUN-01" or checks[cid]["opmerking"], f"{cid} zonder reden"
     if situation == "niet-geslaagd":
         assert "geen uitslag vastgelegd" in checks["STK-01"]["opmerking"]
+
+
+@pytest.mark.check("TST-27")
+def test_identity_connection_lost():
+    # Choosing just logged in (CON-01); losing the Oradio after that is CON-02 and stops the run
+    check = make_check("ssh: connect to host 192.168.1.20 port 22: Connection refused", code=255)
+    with pytest.raises(ro.Aborted):
+        check.check_objects["identity"].check_connection_identity()
+    assert check.outcomes["Verbinding tijdens test"]["status"] == ro.REJECTED
+    assert "Verbinding" not in check.outcomes and "Oradio4" not in check.outcomes
 
 
 @pytest.mark.check("TST-27")

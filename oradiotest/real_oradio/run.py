@@ -268,7 +268,7 @@ class Run(Choosing):
         duration = round(time.monotonic() - self.start, 1)
         if self.interrupted and self.cleanup_after_interrupt():
             return
-        if self.suite == "eindcontrole" and not self.handover_done:
+        if self.suite == "eindcontrole" and not self.handover_started:
             self.record_skipped_handover()
         tester = "" if self.interrupted else self.ask_tester_name()
         self.run_data["duur_s"] = duration
@@ -325,7 +325,7 @@ class Run(Choosing):
                 continue
             if not self.run_data.get("alle_stappen_uitgevoerd"):
                 status, reason = INCOMPLETE, "niet uitgevoerd: " + self.run_data.get("afgebroken", "de run is niet afgemaakt")
-            elif c["id"] in handover and not self.handover_done:
+            elif c["id"] in handover and not self.handover_started:
                 status, reason = SKIPPED, "oplevering alleen na een volledig geslaagde test"
             else:
                 status, reason = INCOMPLETE, "geen uitslag vastgelegd: fout in de testcode"

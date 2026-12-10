@@ -145,10 +145,10 @@ class RunContext:  # pylint: disable=too-many-instance-attributes
         self.main: dict | None = None  # identity, read_main_values(): limits from Main/ -> volume, light
         self.main_error = "niet gelezen"
         self.start_epoch = 0  # fresh start: remote epoch (0 = start of the current boot) -> logs, system, stick, rms
-        self.mark = 0  # buttons: remote epoch, log lines from this moment on -> logs after the test
+        self.buttons_start_epoch = 0  # buttons: remote epoch at the start of BTN-01 (0 = not recorded) -> logs during the test
         self.rms_url = ""  # identity (RmsAccess.rms_setup): OradioRMS API base URL; empty = by hand -> rms, handover
         self.rms_key = ""  # idem: X-Api-Key for RMS
-        self.handover_done = False  # handover: it was reached -> report
+        self.handover_started = False  # handover: set when it starts, before its parts -> report
         self.created_files: list[Path] = []  # fresh start: the log archive -> removed when the tester cleans up
 
         # The run itself

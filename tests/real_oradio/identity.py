@@ -27,7 +27,7 @@ from pathlib import Path
 
 from oradiotest.real_oradio.config import REPO
 from oradiotest.real_oradio.connection import Aborted
-from oradiotest.real_oradio.context import OUTCOME_CONNECTION, RunContext
+from oradiotest.real_oradio.context import OUTCOME_STILL_REACHABLE, RunContext
 from oradiotest.real_oradio.rms_api import RmsAccess
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED, git_info
 
@@ -93,8 +93,9 @@ class Identity(RmsAccess):
         self.software_gitinfo = ""  # gitinfo from the version file, e.g. "Release 'v4.0.0'" -> check_software_version
 
     def check_connection_identity(self):
-        """ID-01 and ID-03: an Oradio4, and its serial number. Reads what the checks after it use
-        (Python and software version, the active wifi) and prepares the values from Main/ and RMS."""
+        """ID-03: the serial number. Reads what the checks after it use (Python and software
+        version, the active wifi) and prepares the values from Main/ and RMS. That it is an Oradio4
+        (ID-01) was established when choosing it."""
         code, out = self.r(r'''
 echo "SERIAL=$(vcgencmd otp_dump | sed -n 's/^28://p')"
 echo "VERSIE=$(cat /var/log/oradio_sw_version.log 2>/dev/null | tr -d '\n')"
@@ -104,28 +105,17 @@ echo "WIFI=$(nmcli -t -f NAME,DEVICE connection show --active | grep -v ':lo$' |
 echo "WIFI_ACTIVE=$(nmcli -t -f NAME,TYPE connection show --active | awk -F: '$2 ~ /wireless/ {print $1; exit}')"
 echo "HOSTKEY=$(ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub 2>/dev/null | cut -d' ' -f2)"
 grep -E '^RMS_SERVER_(URL|KEY)=' ~/Oradio4/constants.env 2>/dev/null
-# Is this an Oradio4? Every Oradio version has its own folder in the home directory (Oradio3,
-# Oradio4, ...); service and version file have the same names in all of them, so only the folder tells
-echo "ORADIO4=$([ -d ~/Oradio4 ] && echo ja || echo nee)"
 echo "PYTHON=$(python3 --version 2>&1 | cut -d' ' -f2)"
-echo "ORADIO_DIRS=$(cd ~ && ls -d Oradio* 2>/dev/null | tr '\n' ' ')"
-echo "HOSTNAME=$(hostname)"
 true  # the exit code must reflect the SSH connection, not whether the last lookup found something
 ''', 15)
-        # ssh itself exits with 255 when it cannot connect or log in
+        # ssh itself exits with 255 when it cannot connect or log in. Choosing the Oradio just
+        # logged in (CON-01), so the connection was lost since: CON-02, as before any other code.
         if code == 255 or "SERIAL=" not in out:
             last = (out.strip().splitlines() or ["geen melding"])[-1][:200]
-            self.record_outcome(OUTCOME_CONNECTION, REJECTED, reason=f"SSH niet bereikbaar ({last})", uitvoer=out[-300:])
-            raise Aborted("geen SSH-verbinding")
+            self.record_outcome(OUTCOME_STILL_REACHABLE, REJECTED, reason=f"Oradio niet meer bereikbaar via SSH ({last})",
+                                uitvoer=out[-300:])
+            raise Aborted("Oradio niet meer bereikbaar via SSH")
         info = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
-        if info.get("ORADIO4", "").strip() != "ja":
-            found = info.get("ORADIO_DIRS", "").split()
-            self.record_outcome("Oradio4", REJECTED,
-                             reason="dit apparaat is geen Oradio4 (geen map ~/Oradio4"
-                             + (f"; gevonden: {', '.join(found)}" if found else "") + ")",
-                             hostnaam=info.get("HOSTNAME"), adres=self.run_data.get("adres"))
-            raise Aborted(f"'{info.get('HOSTNAME', '?')}' op {self.o.host} is geen Oradio4; controleer --host")
-        self.record_outcome("Oradio4", PASSED, hostnaam=info.get("HOSTNAME"))
         self.ctx.python_on_device = info.get("PYTHON", "").strip()
         self.active_wifi = info.get("WIFI_ACTIVE", "").strip()
         serial = info.get("SERIAL", "").strip()

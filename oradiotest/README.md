@@ -124,7 +124,7 @@ A check that needs code is a method in a file per subject:
 
 | File | Checks |
 |---|---|
-| `identity.py` | ID-01, ID-03, SW-01, SYS-02, NET-01 |
+| `identity.py` | ID-03, SW-01, SYS-02, NET-01 |
 | `fresh_start.py` | FRS-01 |
 | `system.py` | PWR-01, SVC-01, STO-01 |
 | `stick.py` | STK-01 to STK-05 |
@@ -173,7 +173,7 @@ the same name in two files: every file has its own object. Give every check that
 Checks share a method in two cases only:
 
 - they come from one measurement: STK-01 and STK-02 from one script on the stick
-  (`check_usb_content`), ID-01 and ID-03 from one probe of the Oradio (`check_connection_identity`);
+  (`check_usb_content`);
 - the handover (HND-01 to HND-05): one sequence that runs only after a test that passed
   completely and ends by removing the test wifi. `check_handover` calls its parts in that order,
   and each part records its own check.
@@ -263,7 +263,7 @@ Both run the checks from `tests/catalogue/` with their suite, in the order of th
 
 1. **Choosing the Oradio.** With a plain .local name (default `oradio.local`) the script searches
    the network for all Oradios (`oradio.local`, `oradio-2.local` to `oradio-10.local`) and keeps
-   the Oradio4s; other Oradios are named and skipped. With `--host` and an IP address, that is
+   the Oradio4s (ID-01); other Oradios are named and skipped. With `--host` and an IP address, that is
    the only device. Every Oradio4 found blinks all its leds, also when there is only one; answer
    **j** for the Oradio you want to test (ID-02).
 2. **The test:** identity and Python version (SYS-02), fresh start, power, services, storage, the

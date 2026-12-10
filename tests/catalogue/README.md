@@ -138,7 +138,7 @@ A comment above `id` is for the file as a whole; a comment above or after a fiel
 | `verwacht` | yes | What must happen, in one or two sentences; with `stappen`, what the steps check together |
 | `suites` | yes | `regressie`, `functioneel`, `eindcontrole` (one or more) |
 | `volgorde` | with functioneel or eindcontrole | Order on the Oradio (see Order); a check only in regressie has none |
-| `uitvoering` | with regressie, or with code on the Oradio | A test `tests/simulated_oradio/…py::function`, a method `tests/real_oradio/…py::method`, or a list. The framework itself records CON-01, ID-02, CON-02 and RUN-01; those point to `oradiotest/real_oradio/` |
+| `uitvoering` | with regressie, or with code on the Oradio | A test `tests/simulated_oradio/…py::function`, a method `tests/real_oradio/…py::method`, or a list. The framework itself records CON-01, ID-01, ID-02, CON-02 and RUN-01; those point to `oradiotest/real_oradio/` |
 | `uitslag` | with code on the Oradio | The name under which the code records the outcome: `record_outcome(...)`. For example `Volume`. Not to be confused with `stappen`, the steps a tester goes through |
 | `na_geslaagde_test` | no | `true`: the code runs only after a test that passed completely (the handover, HND-01 to 05); every check of that code has it |
 | `voorwaarde`, `testdata` | no | With steps: what must be ready |
@@ -187,7 +187,7 @@ are refused. In YAML, a `#` after a space starts a comment: put such a text in q
 
 | Order (`volgorde`) | What |
 |---|---|
-| 0 | While choosing the Oradio, and the run itself (CON, ID-02, RUN) |
+| 0 | While choosing the Oradio, and the run itself (CON, ID-01, ID-02, RUN) |
 | 10–110 | The code of the acceptance test, in tens |
 | 200 | Checks with steps that need no particular moment |
 | 900–949 | Checks that restart the Oradio or swap the stick; the last one puts the original stick back |

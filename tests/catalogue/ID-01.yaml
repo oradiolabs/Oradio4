@@ -5,7 +5,7 @@ verwacht: >-
   Op het apparaat staat ~/Oradio4.
 
 suites: [eindcontrole, functioneel]
-volgorde: 10
+volgorde: 0
 
-uitvoering: tests/real_oradio/identity.py::check_connection_identity
+uitvoering: oradiotest/real_oradio/choose.py::choose_oradio
 uitslag: Oradio4

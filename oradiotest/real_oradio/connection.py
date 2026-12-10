@@ -295,8 +295,8 @@ class NotChosen(Exception):
 
 
 class Aborted(Exception):
-    """Only for what makes every further test impossible: no SSH connection, the Oradio no longer
-    reachable, or the device is not an Oradio4. The test stops and the report is written."""
+    """Only for what makes every further test impossible: the Oradio no longer reachable over SSH.
+    The test stops and the report is written."""
 
 
 class Oradio:

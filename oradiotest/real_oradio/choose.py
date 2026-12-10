@@ -158,11 +158,13 @@ class Choosing(RunContext):
         return chosen
 
     def record_choice(self, chosen: dict):
-        """CON-01 and ID-02 for the chosen Oradio."""
+        """CON-01, ID-01 and ID-02 for the chosen Oradio."""
         self.run_data["zoeken"]["gekozen"] = f"{chosen['naam']} ({chosen['ip']}), serienummer {chosen['serienummer']}"
         self.run_data["adres"] = {"host": chosen["naam"], "ip": chosen["ip"], "gevonden": chosen["gevonden"]}
         # CON-01: found on the network and logged in via SSH (the probe ran over SSH)
         self.record_outcome(OUTCOME_CONNECTION, PASSED, adres=self.run_data["adres"])
+        # ID-01: the probe found ~/Oradio4 on it; another Oradio version is never a candidate
+        self.record_outcome("Oradio4", PASSED, hostnaam=chosen.get("hostnaam"))
         # ID-02: the tester saw this Oradio blink and chose it. Without pinctrl there was nothing to
         # see, so the check is incomplete (and the handover does not happen).
         if chosen["knipperen"]:

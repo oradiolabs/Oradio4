@@ -39,9 +39,10 @@ class Logs(Check):
         ora = [r for r in lines if re.search(REJECTING_LINE, r)]
         self.classify_logs("Logs bij opstart", sysout.splitlines(), ora)
 
-    def classify_logs(self, name: str, system: list[str], oradio: list[str]):
+    def classify_logs(self, name: str, system: list[str], oradio: list[str], remark: str | None = None):
         """Oradio ERROR/CRITICAL = rejection, unless explicitly allowed.
-        System messages: rejection pattern = rejection, allowed = ignore, rest = the tester assesses."""
+        System messages: rejection pattern = rejection, allowed = ignore, rest = the tester assesses.
+        remark goes into the report with the outcome (for example which part of the log was read)."""
         lr = self.cfg["log_lines"]
         system = list(dict.fromkeys(system))  # remove duplicate lines, keep the order
         oradio = list(dict.fromkeys(oradio))
@@ -49,26 +50,31 @@ class Logs(Check):
         rejected += [r for r in system if matches(r, lr["system_reject"])]
         rest = [r for r in system if r not in rejected and not matches(r, lr["system_allowed"])]
         if rejected:
-            self.record_outcome(name, REJECTED, reason=f"{len(rejected)} afkeurmelding(en)", afkeur=rejected[:20], te_beoordelen=rest[:20])
+            self.record_outcome(name, REJECTED, reason=f"{len(rejected)} afkeurmelding(en)", remark=remark,
+                                afkeur=rejected[:20], te_beoordelen=rest[:20])
         elif rest:
             print("\n".join("     | " + r[:160] for r in rest[:15]))
             verdict = self.judge(f"{len(rest)} onbekende foutmelding(en) hierboven. Zijn deze bekend en onschuldig?")
             self.record_outcome(name, PASSED if verdict else REJECTED,
-                             reason="" if verdict else "onbekende logmeldingen niet vrijgegeven",
-                             te_beoordelen=rest[:20], oordeel_testpersoon=verdict)
+                                reason="" if verdict else "onbekende logmeldingen niet vrijgegeven", remark=remark,
+                                te_beoordelen=rest[:20], oordeel_testpersoon=verdict)
         else:
-            self.record_outcome(name, PASSED)
+            self.record_outcome(name, PASSED, remark=remark)
 
     # LOG-02, LOG-03 and SYS-01 run after every other check (volgorde 950), also the checks with
     # steps, so they judge what happened during those as well.
 
     def check_logs_during_test(self):
-        """LOG-02. The checks with steps can restart the Oradio; without -b, journalctl then also
-        reads the boots before it, as far as the journal keeps them (only with persistent storage)."""
-        since = f"--since @{self.ctx.mark}" if self.ctx.mark else "-b"   # mark: start of the buttons test
+        """LOG-02, from the start of the buttons test (BTN-01). The checks with steps can restart the
+        Oradio; without -b, journalctl then also reads the boots before it, as far as the journal
+        keeps them (only with persistent storage). Without that start (BTN-01 did not run or failed
+        before it) only the current boot is read, and the report says so."""
+        start = self.ctx.buttons_start_epoch
+        since = f"--since @{start}" if start else "-b"
+        remark = None if start else "begin van de knoppentest (BTN-01) niet vastgelegd: alleen de log sinds de laatste opstart beoordeeld"
         _, out = self.r(f"sudo -n journalctl -p err {since} -o cat --no-pager", 8)
-        ora = [r for r in self.log_lines_since(self.ctx.mark) if re.search(REJECTING_LINE, r)]
-        self.classify_logs("Logs tijdens test", [line for line in out.splitlines() if line.strip()], ora)
+        ora = [r for r in self.log_lines_since(start) if re.search(REJECTING_LINE, r)]
+        self.classify_logs("Logs tijdens test", [line for line in out.splitlines() if line.strip()], ora, remark)
 
     def check_no_crash(self):
         """LOG-03: no traceback or crash log."""
