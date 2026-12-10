@@ -227,7 +227,8 @@ step in the catalogue writes the text, and TST-24 checks that it is a message of
 log line to wait for is first added to the contract. Changing a message in `Main/` means changing
 the contract as well; TST-24 turns red until both agree. The names are meant to become the marker
 of the log line in `Main/` later (`# logcontract: usb_absent`), so the tests can read the text from
-`Main/` itself.
+`Main/` itself. The remaining steps, and the decisions they need, are in
+[issue #12](https://github.com/oradiolabs/Oradio4/issues/12).
 
 ## Questions and answers
 

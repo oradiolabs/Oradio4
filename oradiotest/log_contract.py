@@ -26,7 +26,8 @@ Created on December 10, 2026
         writes it, whether a test waits for it or rejects on it, and when the Oradio writes it.
 
     The names are stable: they are meant to become the marker of the log line in Main/ later
-    (# logcontract: <name>), so the tests can read the text from Main/ itself. In a text, {x} is a
+    (# logcontract: <name>), so the tests can read the text from Main/ itself; the remaining steps
+    are in https://github.com/oradiolabs/Oradio4/issues/12. In a text, {x} is a
     part that varies (a state, a button, a network); a test fills it in or accepts anything there.
     How a text is found in a line is in oradiotest/patterns.py.
 """
