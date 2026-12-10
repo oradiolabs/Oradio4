@@ -3,7 +3,7 @@ titel: "Voeding: PD-contract met de juiste spanning, geen onderspanning"
 herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 03"
 suites: [eindcontrole, functioneel]
 volgorde: 30
-stap: 03 Voeding
+uitslag: 03 Voeding
 uitvoering: tests/real_oradio/system.py::s03_power
 verwacht: >-
   De USB-PD-chip meldt de spanning uit supply_voltage in de config, en er is geen onderspanning

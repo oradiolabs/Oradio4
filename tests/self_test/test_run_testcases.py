@@ -143,7 +143,7 @@ def test_load(tmp_path):
     steps = "stappen:\n  - {doe: x, verwacht: y}\n"
     write("A-01", "suites: [functioneel]\nvolgorde: 900\n" + steps)
     write("B-01", "suites: [functioneel]\n" + steps)
-    write("C-01", "suites: [eindcontrole]\nvolgorde: 10\nstap: 01 C\nuitvoering: tests/real_oradio/x.py::s01\nverwacht: z\n")
+    write("C-01", "suites: [eindcontrole]\nvolgorde: 10\nuitslag: 01 C\nuitvoering: tests/real_oradio/x.py::s01\nverwacht: z\n")
     assert [c["id"] for c in catalogue.load(tmp_path)] == ["C-01", "B-01", "A-01"]
     for cid, text, error in [
         ("D-01", "suites: [functioneel]\nstappen:\n  - {doe: x, verwacht: y, lgo: z}\n", "onbekend veld lgo"),

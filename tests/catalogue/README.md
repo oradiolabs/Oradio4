@@ -31,7 +31,7 @@ id: USB-09
 titel: Korte titel, zoals hij in het rapport komt
 herkomst: "VS Oradio.xlsm (TC USB Disk)"   # optional: test plan, script or issue it comes from
 suites: [functioneel]                # functioneel and/or eindcontrole
-volgorde: 200                        # optional; 200 = after the steps of the acceptance test,
+volgorde: 200                        # optional; 200 = after the code of the acceptance test,
                                      # 900+ = at the end (restarts the Oradio or swaps the stick)
 voorwaarde: Wat er klaar moet staan voordat de eerste stap begint
 testdata: usb/naam-van-testdata      # optional
@@ -51,7 +51,7 @@ stappen:
 
 For what needs calculation, repetition or waiting for a state. The code is a method in
 `tests/real_oradio/<subject>.py` (in the class of that file) and records the outcome with
-`self.record_step("<stap>", …)`. A new subject is a new file with a class.
+`self.record_outcome("<uitslag>", …)`. A new subject is a new file with a class.
 
 ```python
 # tests/real_oradio/system.py
@@ -63,9 +63,9 @@ class System(Base):
     def s03_name(self):
         _, out = self.r("vcgencmd get_throttled", 5)    # command on the Oradio: (code, output)
         if out.strip().endswith("0x0"):
-            self.record_step("03 Naam van de stap", PASSED, throttled=out.strip())
+            self.record_outcome("03 Naam van de uitslag", PASSED, throttled=out.strip())
         else:
-            self.record_step("03 Naam van de stap", REJECTED, reason=f"onderspanning: {out.strip()}")
+            self.record_outcome("03 Naam van de uitslag", REJECTED, reason=f"onderspanning: {out.strip()}")
 ```
 
 ```yaml
@@ -73,7 +73,7 @@ id: PWR-02
 titel: Korte titel, zoals hij in het rapport komt
 suites: [eindcontrole, functioneel]
 volgorde: 33                         # required with code on the Oradio
-stap: 03 Naam van de stap            # exactly the name in record_step(...)
+uitslag: 03 Naam van de uitslag      # exactly the name in record_outcome(...)
 uitvoering: tests/real_oradio/system.py::s03_name   # checks with the same method share it
 verwacht: >-
   Wat er moet gebeuren, in één of twee zinnen. Noem waar de grens vandaan komt als die uit
@@ -117,7 +117,7 @@ Or `uitvoering` for the regression test with `stappen` for a real Oradio (like W
 | `uitvoering` | with regressie, or with code on the Oradio | A test `tests/simulated_oradio/…py::function`, a method `tests/real_oradio/…py::method`, or a list. The framework itself records CON-01, ID-02, CON-02 and RUN-01; those point to `oradiotest/real_oradio/` |
 | `stappen` | or `uitvoering` with code on the Oradio, with functioneel/eindcontrole | See below |
 | `volgorde` | with code on the Oradio | Order on the Oradio; default 200 |
-| `stap` | with code on the Oradio | The name in `record_step(...)` |
+| `uitslag` | with code on the Oradio | The name under which the code records the outcome: `record_outcome(...)`. It starts with the number of the part of the test (`07 Volume`). Not to be confused with `stappen`, the steps a tester goes through |
 | `verwacht` | without `stappen` | What must happen |
 | `voorwaarde`, `testdata` | no | With steps: what must be ready |
 | `na_geslaagde_test` | no | `true`: the code runs only after a test that passed completely (the handover, HND-01 to 05); every check of that code has it |
@@ -165,8 +165,8 @@ are refused. In YAML, a `#` after a space starts a comment: put such a text in q
 | Order (`volgorde`) | What |
 |---|---|
 | 0 | While choosing the Oradio, and the run itself (CON, ID-02, RUN) |
-| 10–110 | The steps of the acceptance test (01 to 11), in tens |
+| 10–110 | The code of the acceptance test, parts 01 to 11, in tens |
 | 200 | Checks with steps without an order of their own |
 | 900–949 | Checks that restart the Oradio or swap the stick; the last one puts the original stick back |
-| 950 | Logs and system after the test (step 12: LOG-02, LOG-03, SYS-01): after all other checks, so they also judge what happened during the checks with steps |
-| 990 | The handover (step 13, HND-01 to 05, acceptance test only): last of all, after a test that passed completely |
+| 950 | Logs and system after the test (part 12: LOG-02, LOG-03, SYS-01): after all other checks, so they also judge what happened during the checks with steps |
+| 990 | The handover (part 13, HND-01 to 05, acceptance test only): last of all, after a test that passed completely |

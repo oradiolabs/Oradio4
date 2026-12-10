@@ -3,7 +3,7 @@ titel: Knoppen Play, 1, 2, 3 en Stop werken
 herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 06"
 suites: [regressie, eindcontrole, functioneel]
 volgorde: 60
-stap: 06 Knoppen
+uitslag: 06 Knoppen
 uitvoering:
   - tests/simulated_oradio/test_buttons_and_leds.py::test_button_short
   - tests/real_oradio/buttons.py::s06_buttons

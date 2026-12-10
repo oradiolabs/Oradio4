@@ -3,7 +3,7 @@ titel: Geen USB-resets, ontkoppelingen of FAT-waarschuwingen
 herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 04"
 suites: [eindcontrole, functioneel]
 volgorde: 42
-stap: 04 USB communicatie
+uitslag: 04 USB communicatie
 uitvoering: tests/real_oradio/stick.py::s04_usb_communication
 verwacht: >-
   Geen kernelmeldingen onder niveau err over USB-resets, ontkoppelingen of FAT sinds de verse

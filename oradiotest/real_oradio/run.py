@@ -50,7 +50,7 @@ from oradiotest.real_oradio.plan import (
 )
 from oradiotest.real_oradio.terminal import Ticker, password_input, read_line
 from oradiotest.real_oradio.connection import Aborted, NotChosen
-from oradiotest.real_oradio.base import STEP_STILL_REACHABLE
+from oradiotest.real_oradio.base import OUTCOME_STILL_REACHABLE
 from oradiotest.real_oradio.choose import Choosing
 
 
@@ -76,7 +76,7 @@ class TestcaseOradio:
             return int(time.time()) - 5
 
     def action(self, script: str) -> tuple[int, str]:
-        """Run the command of a step (actie) on the Oradio."""
+        """Run the command (actie) of a step on the Oradio."""
         return self.check.r(script, 60)
 
     def boot_id(self) -> str:
@@ -164,11 +164,11 @@ class Run(Choosing):
         try:
             self.run_plan(plan(self.suite, self.args.only))
         except Aborted as e:
-            self.report["afgebroken"] = str(e)
+            self.run_data["afgebroken"] = str(e)
             print(f"\nAFGEBROKEN: {e}")
         except (KeyboardInterrupt, EOFError):
             self.interrupted = True
-            self.report["afgebroken"] = "door testpersoon (Ctrl-C of q)"
+            self.run_data["afgebroken"] = "door testpersoon (Ctrl-C of q)"
             print("\nGESTOPT door testpersoon.")
         finally:
             self.o.close()
@@ -184,44 +184,44 @@ class Run(Choosing):
             if what in after_passed_test():
                 if not self.all_passed():
                     continue  # finish() says that the handover was skipped
-                self.report["alle_stappen_uitgevoerd"] = True
+                self.run_data["alle_stappen_uitgevoerd"] = True
                 print("\nAlle testen geslaagd. Oplevering:")
             # Before code (not before steps: a check with steps may switch to OradioAP on purpose)
             if i > 0:
                 self.ensure_reachable(items[i:])
             self.run_code(what)
-        if STEP_STILL_REACHABLE not in self.steps:
+        if OUTCOME_STILL_REACHABLE not in self.outcomes:
             # CON-02: reachable before every piece of code (a loss is recorded and aborts)
-            self.record_step(STEP_STILL_REACHABLE, PASSED)
-        self.report["alle_stappen_uitgevoerd"] = True
+            self.record_outcome(OUTCOME_STILL_REACHABLE, PASSED)
+        self.run_data["alle_stappen_uitgevoerd"] = True
 
     def all_passed(self) -> bool:
         """Whether everything so far passed; a check switched off in the config (SKIPPED) does not
         block the handover."""
-        return (all(s["status"] in (PASSED, SKIPPED) for s in self.steps.values())
-                and all(r["status"] == PASSED for r in self.yaml_results))
+        return (all(s["status"] in (PASSED, SKIPPED) for s in self.outcomes.values())
+                and all(r["status"] == PASSED for r in self.step_results))
 
     def ensure_reachable(self, remaining: list) -> None:
         """Raise Aborted (and record CON-02) when the Oradio no longer answers over SSH."""
         if self.o.run("true", timeout=8)[0] == 0:
             return
         skipped = ", ".join(w if s == "code" else w["id"] for _, s, w in remaining)
-        self.record_step(STEP_STILL_REACHABLE, REJECTED, reason="Oradio niet meer bereikbaar via SSH",
+        self.record_outcome(OUTCOME_STILL_REACHABLE, REJECTED, reason="Oradio niet meer bereikbaar via SSH",
                          niet_uitgevoerd=skipped)
         raise Aborted(f"Oradio niet meer bereikbaar; niet uitgevoerd: {skipped}")
 
     def run_steps(self, case: dict) -> None:
         """A check with steps (oradiotest.testcases). q stops the run, as everywhere else."""
-        values = {"serienummer": self.report.get("serienummer", ""),
-                  "softwareversie": self.report.get("softwareversie", ""),
+        values = {"serienummer": self.run_data.get("serienummer", ""),
+                  "softwareversie": self.run_data.get("softwareversie", ""),
                   "testwifi": self.cfg["test_wifi_ssid"]}
         try:
             result = tc.execute([case], self.ui, oradio=TestcaseOradio(self), values=values,
                                 raise_on_stop=True)[0]
         except StopRequested as stop:
-            self.yaml_results.extend(stop.results)
+            self.step_results.extend(stop.results)
             raise
-        self.yaml_results.append(result)
+        self.step_results.append(result)
 
     def run_code(self, name: str) -> None:
         """One method of the acceptance test. An unexpected error does not stop the rest: every
@@ -233,8 +233,8 @@ class Run(Choosing):
         except Exception as e:  # pylint: disable=broad-exception-caught  # an error in one test must not stop the rest
             trace = traceback.format_exc()[-2000:]
             for c in checks_of(name, self.suite):
-                if c.get("stap") and c["stap"] not in self.steps:
-                    self.record_step(c["stap"], INCOMPLETE, reason=f"fout in het script: {type(e).__name__}: {e}",
+                if c.get("uitslag") and c["uitslag"] not in self.outcomes:
+                    self.record_outcome(c["uitslag"], INCOMPLETE, reason=f"fout in het script: {type(e).__name__}: {e}",
                                      traceback=trace)
 
     def cleanup_after_interrupt(self) -> bool:
@@ -268,7 +268,7 @@ class Run(Choosing):
         if self.suite == "eindcontrole" and not self.handover_done:
             self.record_skipped_handover()
         tester = "" if self.interrupted else self.ask_tester_name()
-        self.report["duur_s"] = duration
+        self.run_data["duur_s"] = duration
         report = self.make_report(tester or "niet ingesteld")
         self.drop_logs_archive_if_passed(report)
         path = report.write(Path(self.cfg["report_folder"]))
@@ -280,11 +280,11 @@ class Run(Choosing):
         """Acceptance test without a handover: say why, and record in the report that customer wifi,
         Oradio Identifier, environment, retention and music overview were not set, and what
         happened to the test wifi. They belong to the handover of a device that passed."""
-        why = "de test is gestopt" if self.interrupted or "afgebroken" in self.report else "niet alle testen zijn geslaagd"
+        why = "de test is gestopt" if self.interrupted or "afgebroken" in self.run_data else "niet alle testen zijn geslaagd"
         print(f"\nOplevering overgeslagen (klantwifi, RMS-instellingen, muziekoverzicht, testwifi): {why}.")
         for key in ("klantwifi", "rms_id", "rms_omgeving", "rms_bewaartermijn", "muziekoverzicht"):
-            self.report[key] = "overgeslagen: test niet volledig geslaagd"
-        tw = self.report.setdefault("testwifi", {"test_wifi_ssid": self.cfg["test_wifi_ssid"],
+            self.run_data[key] = "overgeslagen: test niet volledig geslaagd"
+        tw = self.run_data.setdefault("testwifi", {"test_wifi_ssid": self.cfg["test_wifi_ssid"],
                                                  "verwijderen_ingesteld": self.cfg["remove_test_wifi"]})
         if not self.cfg["remove_test_wifi"]:
             tw["resultaat"] = "niet verwijderd: remove_test_wifi staat uit"
@@ -303,7 +303,7 @@ class Run(Choosing):
     def drop_logs_archive_if_passed(self, report: Report) -> None:
         """The logs from before the test are kept only to investigate a test that did not pass:
         after a passed test the archive is removed, and the report says so."""
-        archive = self.report.get("logs_voor_test")
+        archive = self.run_data.get("logs_voor_test")
         if report.final_status != PASSED or not archive:
             return
         try:
@@ -320,8 +320,8 @@ class Run(Choosing):
         for c in expected_checks(self.suite, getattr(self.args, "only", None)):
             if c["id"] in report.checks:
                 continue
-            if not self.report.get("alle_stappen_uitgevoerd"):
-                status, reason = INCOMPLETE, "niet uitgevoerd: " + self.report.get("afgebroken", "de run is niet afgemaakt")
+            if not self.run_data.get("alle_stappen_uitgevoerd"):
+                status, reason = INCOMPLETE, "niet uitgevoerd: " + self.run_data.get("afgebroken", "de run is niet afgemaakt")
             elif c["id"] in handover and not self.handover_done:
                 status, reason = SKIPPED, "oplevering alleen na een volledig geslaagde test"
             else:
@@ -329,9 +329,9 @@ class Run(Choosing):
             report.check(c["id"], c["titel"], status, remark=reason)
 
     def make_report(self, tester: str) -> Report:
-        """The common oradiotest report: every step as a check with a fixed ID; whatever else is
-        in self.report (address, RMS settings, customer wifi, ...) goes into 'extra'."""
-        r = self.report
+        """The common oradiotest report: every outcome as a check with a fixed ID; whatever else is
+        in self.run_data (address, RMS settings, customer wifi, ...) goes into 'extra'."""
+        r = self.run_data
         report = Report(
             suite=self.suite,
             software={"versie": r.get("softwareversie", "onbekend"), "commit": self.software_commit,
@@ -342,13 +342,13 @@ class Run(Choosing):
                     "boot_id": r.get("boot_id")},
             interaction="mens via terminal", tested_by=tester,
             start=self.stamp.astimezone())  # same name as file_name(): one prefix per run
-        for name, step in self.steps.items():
+        for name, outcome in self.outcomes.items():
             cid, title = check_id(name)
-            evidence = {k: v for k, v in step.items() if k not in ("status", "reden", "opmerking", "issue", "t_s")}
-            remark = "\n".join(x for x in (step.get("reden"), step.get("opmerking")) if x)
-            report.check(cid, title, step["status"], duration_s=step.get("t_s"), evidence=evidence, remark=remark,
-                         issue=step.get("issue", ""))
-        for res in self.yaml_results:
+            evidence = {k: v for k, v in outcome.items() if k not in ("status", "reden", "opmerking", "issue", "t_s")}
+            remark = "\n".join(x for x in (outcome.get("reden"), outcome.get("opmerking")) if x)
+            report.check(cid, title, outcome["status"], duration_s=outcome.get("t_s"), evidence=evidence, remark=remark,
+                         issue=outcome.get("issue", ""))
+        for res in self.step_results:
             report.check(res["id"], res["titel"], res["status"], steps=res["stappen"],
                          remark=res["opmerking"], issue=res["issue"])
         if r.get("alle_stappen_uitgevoerd"):

@@ -62,10 +62,10 @@ t("adc", adc)
 print(json.dumps(o))
 '''
 
-# The step names of the connection checks (the stap of CON-01 and CON-02 in the catalogue):
+# The outcome names of the connection checks (the uitslag of CON-01 and CON-02 in the catalogue):
 # found and logged in before the test, and still reachable before every piece of code during it
-STEP_CONNECTION = "01 Verbinding"
-STEP_STILL_REACHABLE = "Verbinding tijdens test"
+OUTCOME_CONNECTION = "01 Verbinding"
+OUTCOME_STILL_REACHABLE = "Verbinding tijdens test"
 
 # The volume control of the Oradio, read with amixer (the mixer value and its maximum)
 MIXER_CGET = "amixer -c 0 cget name='Digital Playback Volume'"
@@ -111,7 +111,7 @@ print("\n".join(out))
 # Base holds the state all checks share (what one check reads, another uses); declaring it here
 # in one place is the point, so the usual limit on attributes does not apply.
 class Base:  # pylint: disable=too-many-instance-attributes
-    """The framework every check uses: settings, connection, outcome per step, questions, logs.
+    """The framework every check uses: settings, connection, outcomes, questions, logs.
     The attributes are declared in __init__, so every check knows what it may use."""
     def __init__(self, args, cfg, suite="eindcontrole"):
         self.args, self.cfg, self.suite = args, cfg, suite
@@ -122,14 +122,14 @@ class Base:  # pylint: disable=too-many-instance-attributes
         self.software_gitinfo = ""  # gitinfo from that file, e.g. "Release 'v4.0.0'"
         self.main: dict | None = None  # values from ~/Oradio4/Main on the Oradio (oradiotest.device)
         self.main_error = "niet gelezen"
-        self.yaml_results: list[dict] = []  # checks with steps (oradiotest.testcases)
+        self.step_results: list[dict] = []  # checks with steps (oradiotest.testcases)
         self.usb_device: str | None = None     # from s04_usb_hardware, for s04_usb_read_test
         self.ui = ConsoleInteraction(user_input=read_line)
-        self.tester_notes: list[dict] = []     # from judge(), for the next record_step
+        self.tester_notes: list[dict] = []     # from judge(), for the next record_outcome
         self.start = time.monotonic()
         self.stamp = datetime.now()  # start of the test; the same for every file of this run
-        self.steps: dict[str, dict] = {}
-        self.report = {
+        self.outcomes: dict[str, dict] = {}
+        self.run_data = {
             "test_id": str(uuid.uuid4()),
             "datum_tijd": datetime.now().astimezone().isoformat(timespec="seconds"),
             "host": cfg["host"],
@@ -140,7 +140,7 @@ class Base:  # pylint: disable=too-many-instance-attributes
         self.start_epoch = 0  # remote epoch of the fresh start (0 = start of the current boot)
         self.rms_url = ""  # OradioRMS API base URL; empty = check RMS by hand
         self.rms_key = ""  # X-Api-Key for RMS
-        self.handover_done = False  # step 13 (handover) was reached
+        self.handover_done = False  # part 13 (handover) was reached
         self.final_status = INCOMPLETE  # of the whole run, set when the report is written
         self.interrupted = False  # stopped with Ctrl-C or q
         self.created_files: list[Path] = []  # removed when the tester stops and cleans up (the log archive)
@@ -151,16 +151,16 @@ class Base:  # pylint: disable=too-many-instance-attributes
         archive and music overview of a run sort together."""
         folder = Path(self.cfg["report_folder"])
         folder.mkdir(parents=True, exist_ok=True)
-        serial = str(self.report.get("serienummer") or "onbekend").replace("/", "-")
+        serial = str(self.run_data.get("serienummer") or "onbekend").replace("/", "-")
         return folder / f"{self.suite}_{serial}_{self.stamp:%Y%m%d-%H%M%S}_{suffix}"
 
-    def record_step(self, name: str, status: str, *, reason: str | None = None, remark: str | None = None,
+    def record_outcome(self, name: str, status: str, *, reason: str | None = None, remark: str | None = None,
                     **evidence: Any) -> None:
-        """Record the outcome of a step. reason and remark go into the report as 'reden' and
+        """Record an outcome under its name (uitslag in the catalogue). reason and remark go into the report as 'reden' and
         'opmerking'; every other keyword is evidence and goes into the report under its own name."""
         evidence = {**({"reden": reason} if reason is not None else {}),
                     **({"opmerking": remark} if remark is not None else {}), **evidence}
-        # What the tester saw (judge() with n) goes with the step that asked it
+        # What the tester saw (judge() with n) goes with the outcome recorded next
         if self.tester_notes:
             notes = "\n".join(n["opmerking"] for n in self.tester_notes if n["opmerking"])
             issues = ", ".join(n["issue"] for n in self.tester_notes if n["issue"])
@@ -169,7 +169,7 @@ class Base:  # pylint: disable=too-many-instance-attributes
             if issues:
                 evidence["issue"] = issues
             self.tester_notes = []
-        self.steps[name] = {"status": status, "t_s": round(time.monotonic() - self.start, 1), **evidence}
+        self.outcomes[name] = {"status": status, "t_s": round(time.monotonic() - self.start, 1), **evidence}
         cid, _ = check_id(name)
         self.ui.status(status, cid, name, evidence.get("reden", ""), evidence.get("opmerking", ""))
 
@@ -185,7 +185,7 @@ class Base:  # pylint: disable=too-many-instance-attributes
 
     def judge(self, text: str) -> bool:
         """A verdict about the Oradio. With n the tester says what he saw and gives a GitHub issue;
-        both go with the step that is recorded next (record_step)."""
+        both go with the outcome that is recorded next (record_outcome)."""
         answer = self.ui.judge(text)
         if not answer.yes:
             self.tester_notes.append({"opmerking": answer.remark, "issue": answer.issue})
@@ -257,4 +257,4 @@ class Base:  # pylint: disable=too-many-instance-attributes
             self.main_error = ""
         except (ValueError, SyntaxError) as e:
             self.main, self.main_error = None, str(e)
-        self.report["waarden_uit_main"] = self.main or {"fout": self.main_error}
+        self.run_data["waarden_uit_main"] = self.main or {"fout": self.main_error}

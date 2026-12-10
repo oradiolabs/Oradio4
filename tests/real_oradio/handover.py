@@ -96,11 +96,11 @@ class Handover(RmsAccess):
         """Optional, part of the handover after a passed test: save the customer's wifi profile, as
         wifi_service.networkmanager_add does (connection name = SSID), without activating it.
         Password via stdin, never in the report or log. Empty SSID = skip: the customer then sets up
-        the wifi themselves via the portal (long Play, OradioAP), which was already tested in step 10."""
+        the wifi themselves via the portal (long Play, OradioAP), which was already tested in part 10."""
         ssid = self.ask("Wifi-netwerk (SSID) van de klant (leeg = overslaan):")
         if not ssid:
-            self.report["klantwifi"] = "niet ingesteld (geen SSID opgegeven)"
-            self.record_step("13 Klantwifi", SKIPPED,
+            self.run_data["klantwifi"] = "niet ingesteld (geen SSID opgegeven)"
+            self.record_outcome("13 Klantwifi", SKIPPED,
                              reason="geen SSID opgegeven; de klant stelt de wifi zelf in via OradioAP")
             return
         password = read_line(f">> Wachtwoord van '{ssid}' (leeg = open netwerk): ")
@@ -127,11 +127,11 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
                                     "opmerking": "configuratie opgeslagen; verbinding niet getest"}
         if d.get("RC") == "0" and d.get("PSK_OK") == "ja" and ssid_nm == ssid and d.get("AUTOCONNECT") == "yes":
             # The name of the customer network does not go into the report (see report.mask)
-            self.report["klantwifi"] = "ingesteld"
-            self.record_step("13 Klantwifi", PASSED, **evidence)
+            self.run_data["klantwifi"] = "ingesteld"
+            self.record_outcome("13 Klantwifi", PASSED, **evidence)
         else:
-            self.report["klantwifi"] = "opslaan mislukt"
-            self.record_step("13 Klantwifi", REJECTED, reason="profiel niet (correct) opgeslagen", **evidence)
+            self.run_data["klantwifi"] = "opslaan mislukt"
+            self.record_outcome("13 Klantwifi", REJECTED, reason="profiel niet (correct) opgeslagen", **evidence)
 
     # Environments and retentions as RMS offers them (site/forms/serial.xml), with the Dutch names
     # from its language file
@@ -154,7 +154,7 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         """HND-04: the retention in RMS."""
         self.rms_option("retention", "13 Bewaartermijn", "rms_bewaartermijn", self.RETENTIONS)
 
-    def rms_option(self, field: str, label: str, report_key: str, options: dict):
+    def rms_option(self, field: str, label: str, run_data_key: str, options: dict):
         """A setting with fixed choices: asked by letter, stored as the RMS value."""
         names = dict(options.values())
         letters = " / ".join(f"{k}={name}" for k, (_, name) in options.items())
@@ -165,9 +165,9 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
                 if choice == "" or choice in options:
                     return options[choice][0] if choice else ""
 
-        self.rms_setting(field, label, report_key, lambda v: names.get(v, v), ask)
+        self.rms_setting(field, label, run_data_key, lambda v: names.get(v, v), ask)
 
-    def rms_setting(self, field: str, label: str, report_key: str, show, ask):
+    def rms_setting(self, field: str, label: str, run_data_key: str, show, ask):
         """A setting of this Oradio in RMS (Oradio Identifier, environment, retention).
 
         With RMS access the question shows the current value in RMS; a new value replaces it,
@@ -175,11 +175,11 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         Without RMS access the entered value only goes into the report.
         show() turns a stored value into the text for screen and report; ask(hint) asks the
         question and returns the entered value ("" = empty)."""
-        setting = RmsSetting(field, label, report_key, show)
+        setting = RmsSetting(field, label, run_data_key, show)
         in_rms, problem = None, None
         if self.rms_auto():
             try:
-                status = self.rms_request(f"serials/{self.report.get('serienummer')}/status")
+                status = self.rms_request(f"serials/{self.run_data.get('serienummer')}/status")
                 in_rms = (status.get(field) or "").strip()
             except (urllib.error.URLError, OSError, ValueError) as e:
                 problem = f"RMS niet bereikbaar: {getattr(e, 'reason', e)}"
@@ -189,25 +189,25 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         now = show(in_rms) if in_rms else "niet ingesteld"
         entered = ask(f"nu in RMS: {now}; leeg = zo laten")
         if not entered or entered == in_rms:
-            self.report[report_key] = show(in_rms) if in_rms else setting.not_set
+            self.run_data[run_data_key] = show(in_rms) if in_rms else setting.not_set
             if in_rms:
-                self.record_step(setting.step, PASSED, remark="stond al in RMS", in_rms=in_rms)
+                self.record_outcome(setting.outcome, PASSED, remark="stond al in RMS", in_rms=in_rms)
             else:
-                self.record_step(setting.step, SKIPPED, reason=f"geen {setting.noun} opgegeven; niet ingesteld in RMS")
+                self.record_outcome(setting.outcome, SKIPPED, reason=f"geen {setting.noun} opgegeven; niet ingesteld in RMS")
             return
         self.store_setting(setting, in_rms, entered)
 
     def setting_without_rms(self, setting: RmsSetting, entered: str, problem: str | None):
         """Without RMS access (none set up, or RMS not reachable): the value only in the report."""
-        self.report[setting.report_key] = setting.show(entered) if entered else setting.not_set
+        self.run_data[setting.run_data_key] = setting.show(entered) if entered else setting.not_set
         if problem and entered:
-            self.report[setting.report_key] += " (niet opgeslagen in RMS)"
-            self.record_step(setting.step, INCOMPLETE, reason=problem, ingevuld=entered)
+            self.run_data[setting.run_data_key] += " (niet opgeslagen in RMS)"
+            self.record_outcome(setting.outcome, INCOMPLETE, reason=problem, ingevuld=entered)
         elif entered:
-            self.record_step(setting.step, SKIPPED, reason="geen RMS-toegang: alleen in het rapport, niet in RMS",
+            self.record_outcome(setting.outcome, SKIPPED, reason="geen RMS-toegang: alleen in het rapport, niet in RMS",
                              ingevuld=entered)
         else:
-            self.record_step(setting.step, SKIPPED, reason=f"geen {setting.noun} opgegeven"
+            self.record_outcome(setting.outcome, SKIPPED, reason=f"geen {setting.noun} opgegeven"
                              + (f"; {problem}" if problem else ""))
 
     def store_setting(self, setting: RmsSetting, in_rms: str, entered: str):
@@ -215,7 +215,7 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         determined (incomplete). A different value back: a mismatch (rejected)."""
         reason = ""
         try:
-            stored = (self.rms_request(f"serials/{self.report.get('serienummer')}/{setting.field}",
+            stored = (self.rms_request(f"serials/{self.run_data.get('serienummer')}/{setting.field}",
                                        {setting.field: entered}).get(setting.field) or "")
         except urllib.error.HTTPError as e:
             stored, reason = None, {401: "RMS-sleutel geweigerd", 404: "serienummer onbekend in RMS"}.get(
@@ -227,14 +227,14 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
             stored, reason = None, f"RMS niet bereikbaar: {getattr(e, 'reason', e)}"
         evidence: dict[str, Any] = {"ingevuld": entered, "in_rms_voor": in_rms or None}
         if stored == entered:
-            self.report[setting.report_key] = setting.show(entered)
-            self.record_step(setting.step, PASSED, remark="opgeslagen in RMS", **evidence)
+            self.run_data[setting.run_data_key] = setting.show(entered)
+            self.record_outcome(setting.outcome, PASSED, remark="opgeslagen in RMS", **evidence)
             return
-        self.report[setting.report_key] = f"{setting.show(entered)} (niet opgeslagen in RMS)"
+        self.run_data[setting.run_data_key] = f"{setting.show(entered)} (niet opgeslagen in RMS)"
         if stored is None:
-            self.record_step(setting.step, INCOMPLETE, reason=reason, **evidence)
+            self.record_outcome(setting.outcome, INCOMPLETE, reason=reason, **evidence)
         else:
-            self.record_step(setting.step, REJECTED, reason="RMS bevestigt de waarde niet", in_rms_na=stored or None,
+            self.record_outcome(setting.outcome, REJECTED, reason="RMS bevestigt de waarde niet", in_rms_na=stored or None,
                              **evidence)
 
     def handover_music_overview(self):
@@ -250,16 +250,16 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         mo = self.cfg["music_overview"]
         name = "13 Muziekoverzicht"
         if not mo["enabled"]:
-            self.report["muziekoverzicht"] = "niet gemaakt: music_overview staat uit"
-            self.record_step(name, SKIPPED, reason="music_overview staat uit in de config")
+            self.run_data["muziekoverzicht"] = "niet gemaakt: music_overview staat uit"
+            self.record_outcome(name, SKIPPED, reason="music_overview staat uit in de config")
             return
         print("Muziekoverzicht maken...")
         source = mo["script"]
         try:
             script = fetch_tool(source, os.path.basename(source.rstrip("/")))
         except (urllib.error.URLError, OSError) as e:
-            self.report["muziekoverzicht"] = "niet gemaakt: script niet op te halen"
-            self.record_step(name, INCOMPLETE, reason=f"USB_Muziek2pdf.sh niet op te halen: {getattr(e, 'reason', e)}",
+            self.run_data["muziekoverzicht"] = "niet gemaakt: script niet op te halen"
+            self.record_outcome(name, INCOMPLETE, reason=f"USB_Muziek2pdf.sh niet op te halen: {getattr(e, 'reason', e)}",
                              bron=source)
             return
         names = self.music_names()
@@ -271,8 +271,8 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
             run, output = run_music_tool(work, script, mo["timeout_s"])
             pdf = work / "stick" / "Muziek_overzicht.pdf"
             if run is None or run.returncode != 0 or not pdf.exists():
-                self.report["muziekoverzicht"] = "niet gemaakt: script mislukt"
-                self.record_step(name, INCOMPLETE, reason="USB_Muziek2pdf.sh mislukt", uitvoer=output[-400:])
+                self.run_data["muziekoverzicht"] = "niet gemaakt: script mislukt"
+                self.record_outcome(name, INCOMPLETE, reason="USB_Muziek2pdf.sh mislukt", uitvoer=output[-400:])
                 return
             self.deliver_music_overview(pdf.read_bytes(), source, output)
         finally:
@@ -287,8 +287,8 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
                                      "\\( -type f -iname '*.mp3' -printf 'f/%P\\0' \\)")],
                            capture_output=True, timeout=60, env=self.o.env, check=False)
         if p.returncode != 0:
-            self.report["muziekoverzicht"] = "niet gemaakt: map Muziek niet leesbaar"
-            self.record_step("13 Muziekoverzicht", INCOMPLETE, reason="map Muziek op de stick niet leesbaar",
+            self.run_data["muziekoverzicht"] = "niet gemaakt: map Muziek niet leesbaar"
+            self.record_outcome("13 Muziekoverzicht", INCOMPLETE, reason="map Muziek op de stick niet leesbaar",
                              uitvoer=p.stderr.decode(errors="replace")[-300:])
             return None
         return p.stdout
@@ -310,11 +310,11 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         evidence: dict[str, Any] = {"bron": source, "aantallen": counts, "bytes": len(data), "kopie": str(copy),
                                     "lettertype": "DejaVu" if Path(DEJAVU).exists() else "Helvetica (geen DejaVu op de testcomputer)"}
         if put.returncode == 0 and on_stick == str(len(data)):
-            self.report["muziekoverzicht"] = f"op de stick gezet ({counts})"
-            self.record_step("13 Muziekoverzicht", PASSED, **evidence)
+            self.run_data["muziekoverzicht"] = f"op de stick gezet ({counts})"
+            self.record_outcome("13 Muziekoverzicht", PASSED, **evidence)
         else:
-            self.report["muziekoverzicht"] = "gemaakt, maar niet op de stick gezet"
-            self.record_step("13 Muziekoverzicht", INCOMPLETE, reason="PDF niet op de stick gezet",
+            self.run_data["muziekoverzicht"] = "gemaakt, maar niet op de stick gezet"
+            self.record_outcome("13 Muziekoverzicht", INCOMPLETE, reason="PDF niet op de stick gezet",
                              uitvoer=put.stderr.decode(errors="replace")[-300:], **evidence)
 
     def s13_handover(self):
@@ -328,9 +328,9 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         self.handover_retention()
         self.handover_music_overview()
         _, out = self.r("nmcli -t -f NAME,TYPE,AUTOCONNECT connection show", 5)
-        self.report["nm_profielen_voor_oplevering"] = [l for l in out.splitlines() if "wireless" in l]
+        self.run_data["nm_profielen_voor_oplevering"] = [l for l in out.splitlines() if "wireless" in l]
         test = self.cfg["test_wifi_ssid"]
-        tw = self.report.setdefault("testwifi", {})
+        tw = self.run_data.setdefault("testwifi", {})
         if not self.cfg["remove_test_wifi"]:
             tw["resultaat"] = "niet verwijderd: remove_test_wifi staat uit"
         elif not test:

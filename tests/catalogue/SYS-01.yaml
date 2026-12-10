@@ -3,7 +3,7 @@ titel: Geen onderspanning, temperatuur en diensten na de test
 herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 12"
 suites: [eindcontrole, functioneel]
 volgorde: 950
-stap: 12 Systeem na test
+uitslag: 12 Systeem na test
 uitvoering: tests/real_oradio/logs.py::s12_system_after_test
 verwacht: >-
   Na de test geen onderspanning, temperatuur binnen de grens en alle diensten actief.

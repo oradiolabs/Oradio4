@@ -43,7 +43,7 @@ class FreshStart(Base):
         restart, and install/usb_sync are the history of the device.
         Everything first goes as an archive to the test computer; if that fails, nothing is erased."""
         if not self.cfg["fresh_start"]:
-            self.record_step("02 Verse start", SKIPPED,
+            self.record_outcome("02 Verse start", SKIPPED,
                              reason="fresh_start staat uit in de config; de checks lezen de logs sinds de boot")
             return
         # 1. Archive of all logs to the test computer
@@ -56,10 +56,10 @@ class FreshStart(Base):
                 raise ValueError("leeg archief")
             archive.write_bytes(data)
             self.created_files.append(archive)
-            self.report["logs_voor_test"] = str(archive)
+            self.run_data["logs_voor_test"] = str(archive)
         except (ValueError, IndexError) as e:
             # Nothing is erased without a copy: no fresh start, the other tests use the logs since boot
-            self.record_step("02 Verse start", REJECTED, reason=f"logs niet veiliggesteld ({e}); geen verse start, niets gewist")
+            self.record_outcome("02 Verse start", REJECTED, reason=f"logs niet veiliggesteld ({e}); geen verse start, niets gewist")
             return
         # 2. Stop, empty, start
         print("Verse start: Oradio en MPD worden herstart, wacht op het startgeluid...")
@@ -93,11 +93,11 @@ class FreshStart(Base):
         code, out = self.r(script, 60)
         m = re.search(r"EPOCH=(\d+)", out)
         if code != 0 or not m or "KLAAR" not in out:
-            self.record_step("02 Verse start", REJECTED, reason="herstart mislukt", uitvoer=out[-300:])
+            self.record_outcome("02 Verse start", REJECTED, reason="herstart mislukt", uitvoer=out[-300:])
             return
         self.start_epoch = int(m.group(1))
         not_active = re.findall(r"NIET_ACTIEF=(\S+)", out)
-        self.report["diensten_voor_verse_start"] = {
+        self.run_data["diensten_voor_verse_start"] = {
             "gestopt": re.findall(r"GESTOPT=(\S+)", out), "draaiden_niet": not_active}
         if not_active:
             print(f"Let op: draaiden niet voor de verse start: {', '.join(not_active)}")
@@ -108,6 +108,6 @@ class FreshStart(Base):
         duration = round(time.monotonic() - t0, 1)
         if ok:
             time.sleep(2)  # let the start sound and the transition to Idle finish
-            self.record_step("02 Verse start", PASSED, opstartduur_s=duration, archief=str(archive))
+            self.record_outcome("02 Verse start", PASSED, opstartduur_s=duration, archief=str(archive))
         else:
-            self.record_step("02 Verse start", REJECTED, reason=f"opstart niet binnen {limit} s afgerond", archief=str(archive))
+            self.record_outcome("02 Verse start", REJECTED, reason=f"opstart niet binnen {limit} s afgerond", archief=str(archive))

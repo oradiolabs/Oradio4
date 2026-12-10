@@ -47,15 +47,15 @@ class Logs(Base):
         rejected += [r for r in system if matches(r, lr["system_reject"])]
         rest = [r for r in system if r not in rejected and not matches(r, lr["system_allowed"])]
         if rejected:
-            self.record_step(name, REJECTED, reason=f"{len(rejected)} afkeurmelding(en)", afkeur=rejected[:20], te_beoordelen=rest[:20])
+            self.record_outcome(name, REJECTED, reason=f"{len(rejected)} afkeurmelding(en)", afkeur=rejected[:20], te_beoordelen=rest[:20])
         elif rest:
             print("\n".join("     | " + r[:160] for r in rest[:15]))
             verdict = self.judge(f"{len(rest)} onbekende foutmelding(en) hierboven. Zijn deze bekend en onschuldig?")
-            self.record_step(name, PASSED if verdict else REJECTED,
+            self.record_outcome(name, PASSED if verdict else REJECTED,
                              reason="" if verdict else "onbekende logmeldingen niet vrijgegeven",
                              te_beoordelen=rest[:20], oordeel_testpersoon=verdict)
         else:
-            self.record_step(name, PASSED)
+            self.record_outcome(name, PASSED)
 
     # LOG-02, LOG-03 and SYS-01 run after every other check (volgorde 950), also the checks with
     # steps, so they judge what happened during those as well.
@@ -75,14 +75,14 @@ class Logs(Base):
         _, out = self.r('cd ~/Oradio4/logging && for f in traceback.log traceback1.log traceback2.log crash.log; do '
                         '[ -s "$f" ] && { echo "== $f"; tail -n 5 "$f"; }; done; true', 8)
         if out.strip() and self.start_epoch:
-            self.record_step("12 Geen crash of traceback", REJECTED, reason="traceback- of crashlog niet leeg",
+            self.record_outcome("12 Geen crash of traceback", REJECTED, reason="traceback- of crashlog niet leeg",
                              inhoud=out.splitlines()[-20:])
         elif out.strip():
-            self.record_step("12 Geen crash of traceback", INCOMPLETE,
+            self.record_outcome("12 Geen crash of traceback", INCOMPLETE,
                              reason="traceback- of crashlog niet leeg (geen verse start, kan oud zijn)",
                              inhoud=out.splitlines()[-20:])
         else:
-            self.record_step("12 Geen crash of traceback", PASSED)
+            self.record_outcome("12 Geen crash of traceback", PASSED)
 
     def s12_system_after_test(self):
         """SYS-01, after the load of volume and speaker tests: no undervoltage or throttling, temperature
@@ -98,13 +98,13 @@ class Logs(Base):
         limit = self.cfg["max_temperature_c"]
         evidence = {"get_throttled": thr.strip(), "temperatuur_c": celsius, "mislukte_diensten": failed}
         if throttled is not None and throttled & 0xF000F:
-            self.record_step("12 Systeem na test", REJECTED, reason="onderspanning of throttling (nu of eerder)",
+            self.record_outcome("12 Systeem na test", REJECTED, reason="onderspanning of throttling (nu of eerder)",
                              **evidence)
         elif celsius is not None and celsius >= limit:
-            self.record_step("12 Systeem na test", REJECTED, reason=f"temperatuur {celsius} °C (grens {limit})", **evidence)
+            self.record_outcome("12 Systeem na test", REJECTED, reason=f"temperatuur {celsius} °C (grens {limit})", **evidence)
         elif failed:
-            self.record_step("12 Systeem na test", REJECTED, reason=f"mislukte diensten: {', '.join(failed)}", **evidence)
+            self.record_outcome("12 Systeem na test", REJECTED, reason=f"mislukte diensten: {', '.join(failed)}", **evidence)
         elif throttled is None or celsius is None:
-            self.record_step("12 Systeem na test", INCOMPLETE, reason="throttling of temperatuur niet leesbaar", **evidence)
+            self.record_outcome("12 Systeem na test", INCOMPLETE, reason="throttling of temperatuur niet leesbaar", **evidence)
         else:
-            self.record_step("12 Systeem na test", PASSED, **evidence)
+            self.record_outcome("12 Systeem na test", PASSED, **evidence)

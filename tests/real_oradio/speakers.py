@@ -104,9 +104,9 @@ class Speakers(Base):
             evidence = {"links": left, "rechts": right}
             all_answers = [left, right]
         if all(all_answers):
-            self.record_step("08 Luidsprekers", PASSED, **evidence)
+            self.record_outcome("08 Luidsprekers", PASSED, **evidence)
         else:
-            self.record_step("08 Luidsprekers", REJECTED, reason="luidspreker niet (correct) hoorbaar", **evidence)
+            self.record_outcome("08 Luidsprekers", REJECTED, reason="luidspreker niet (correct) hoorbaar", **evidence)
 
     def s08_phase(self):
         """SPK-02. Antiphase: the same tone on both channels, first in phase, then in antiphase.
@@ -114,7 +114,7 @@ class Speakers(Base):
         has reversed polarity, it is the other way round. The tone is generated on the test computer and
         played directly via SSH with aplay: no file ends up on the Oradio."""
         if not self.cfg["phase_test"]:
-            self.record_step("08 Fase luidsprekers", SKIPPED, reason="phase_test staat uit in de config")
+            self.record_outcome("08 Fase luidsprekers", SKIPPED, reason="phase_test staat uit in de config")
             return
         f = self.cfg["phase_test_frequency_hz"]
         duration = self.cfg["phase_test_duration_s"]
@@ -134,9 +134,9 @@ class Speakers(Base):
             self.follow_up()
         evidence = {"frequentie_hz": f, "aplay_code": results, "eerste_voller": a}
         if a:
-            self.record_step("08 Fase luidsprekers", PASSED, **evidence)
+            self.record_outcome("08 Fase luidsprekers", PASSED, **evidence)
         else:
-            self.record_step("08 Fase luidsprekers", REJECTED, reason="luidsprekers mogelijk in tegenfase aangesloten",
+            self.record_outcome("08 Fase luidsprekers", REJECTED, reason="luidsprekers mogelijk in tegenfase aangesloten",
                              **evidence)
 
     def play_wav(self, data: bytes, timeout: float) -> tuple[int, str]:

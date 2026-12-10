@@ -3,7 +3,7 @@ titel: Leestest over de hele stick haalt de minimale leessnelheid
 herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 04"
 suites: [eindcontrole]
 volgorde: 41
-stap: 04 USB leestest
+uitslag: 04 USB leestest
 uitvoering: tests/real_oradio/stick.py::s04_usb_read_test
 verwacht: >-
   usb.read_blocks blokken van usb.read_block_mb MB, verspreid over de stick, zonder leesfout en

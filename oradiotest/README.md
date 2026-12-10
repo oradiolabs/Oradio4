@@ -53,7 +53,7 @@ id: VOL-01
 titel: Volumeknop regelt het volume
 suites: [regressie, eindcontrole, functioneel]
 volgorde: 70
-stap: 07 Volume
+uitslag: 07 Volume
 uitvoering:
   - tests/simulated_oradio/test_volume.py::test_knob_sets_volume   # regression test: this test against the simulation
   - tests/real_oradio/volume.py::s07_volume                    # on the Oradio: this code
@@ -78,6 +78,16 @@ All fields of a check and of a step, with templates and the ranges of `volgorde`
 [`tests/catalogue/README.md`](../tests/catalogue/README.md): that file is the reference for the
 catalogue, and `oradiotest/catalogue.py` enforces it.
 
+Two words have one meaning each, in the catalogue and in the code:
+
+- **stap** (step): one step in `stappen` of a check, that a tester goes through
+  (`oradiotest/testcases.py`). The results of the checks with steps are `step_results`.
+- **uitslag** (outcome): what code on a real Oradio records with `record_outcome(name, status, ...)`;
+  the field `uitslag` of a check is that name. The outcomes of a run are `outcomes`.
+
+`Report` (`oradiotest/report.py`) is the report; what the run collects for it on the way (serial
+number, address, handover) is `run_data`.
+
 The rules, guarded by regression test TST-03:
 
 - **A check of the Oradio has a YAML file.** The regression test uses only the ID:
@@ -90,9 +100,10 @@ The rules, guarded by regression test TST-03:
 - `functioneel` or `eindcontrole` in suites needs `stappen` or code on the Oradio.
 - Every `uitvoering` in `tests/real_oradio/` or `oradiotest/real_oradio/` exists: the file, with the
   method in a class.
-- Every step the code in those two folders records belongs to a check, and the other way round.
+- Every outcome the code in those two folders records belongs to a check (its `uitslag`), and the
+  other way round.
 - The order on the Oradio is `volgorde`, nothing else. A method name `sNN_` marks a starting point
-  from the catalogue: `NN` is the number at the start of its `stap` (the step number in the
+  from the catalogue: `NN` is the number at the start of its `uitslag` (the number of the part in the
   report), and it goes up with `volgorde`. Helper methods have no `sNN_` prefix.
 
 Unit tests in `tests/unit/` are outside these rules; they go into the report per file as
@@ -121,7 +132,7 @@ Every file has one class with the methods of that subject, and that class inheri
 (`oradiotest/real_oradio/base.py`); helper classes in the same file (such as `KnobWatch` in
 `volume.py`) do not inherit from `Base` and are not part of the checks. The framework loads all files in this folder and combines
 the classes into `OradioRun`; a check uses the framework through `self` (`self.r(...)` for a
-command on the Oradio, `self.judge(...)` for a question, `self.record_step(...)` for the
+command on the Oradio, `self.judge(...)` for a question, `self.record_outcome(...)` for the
 outcome). A new subject is therefore a new file with a class; nothing else is needed.
 
 `Base` declares everything a check may use, including what one check reads that another sets
@@ -137,15 +148,15 @@ from oradiotest.real_oradio.base import Base
 class Volume(Base):
     def s07_volume(self):
         ...
-        self.record_step("07 Volume", PASSED if good else REJECTED, reason=reason)
+        self.record_outcome("07 Volume", PASSED if good else REJECTED, reason=reason)
 ```
 
 `reason` and `remark` go into the report as `reden` and `opmerking`; every other keyword of
-`record_step` is evidence and goes into the report under its own (Dutch) name.
+`record_outcome` is evidence and goes into the report under its own (Dutch) name.
 
 Method names must be unique across all files, because together they make one class; TST-03
 fails when two classes have a method with the same name. Give every check that has its own
-`stap` a method of its own, so a bug in one check's code does not make another incomplete.
+`uitslag` a method of its own, so a bug in one check's code does not make another incomplete.
 Checks share a method in two cases only:
 
 - they come from one measurement: STK-01 and STK-02 from one script on the stick
@@ -244,7 +255,7 @@ Every check of the run is in the report, with one of four statuses:
 |---|---|---|
 | **passed** (`geslaagd`) | Everything matches what is expected | — |
 | **rejected** (`afgekeurd`) | Something does not match: a deviation was found, also when its cause may lie outside the Oradio (a slow read test can be the stick) | Repair, or test again and explain in the remark |
-| **incomplete** (`onvolledig`) | No verdict was possible: something it needed is missing (an earlier step did not finish), measuring failed (SSH lost, time-out, unreadable output), the test setup is wrong (no stick, RMS or test wifi not reachable, tests not from the release tag), the run did not get to it (stopped or aborted, or the code recorded nothing), or the tester could not judge | Fix the cause and test again |
+| **incomplete** (`onvolledig`) | No verdict was possible: something it needed is missing (an earlier part did not finish), measuring failed (SSH lost, time-out, unreadable output), the test setup is wrong (no stick, RMS or test wifi not reachable, tests not from the release tag), the run did not get to it (stopped or aborted, or the code recorded nothing), or the tester could not judge | Fix the cause and test again |
 | **skipped** (`overgeslagen`) | Off in the config on purpose (for example `phase_test`, `usb.read_test`, or NET-01 without `test_wifi_ssid`), with the reason | — |
 
 A found deviation is always rejected, never incomplete. Incomplete says nothing about the Oradio,

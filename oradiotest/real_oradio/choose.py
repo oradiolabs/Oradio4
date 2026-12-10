@@ -39,7 +39,7 @@ from oradiotest.real_oradio.connection import (
     resolve_all,
     sort_probes,
 )
-from oradiotest.real_oradio.base import STEP_CONNECTION, Base
+from oradiotest.real_oradio.base import OUTCOME_CONNECTION, Base
 
 
 class Choosing(Base):
@@ -56,7 +56,7 @@ class Choosing(Base):
             return None
         names, addresses, not_found = found
         candidates, others, failed = self.probe_addresses(addresses, password)
-        self.report["zoeken"] = {"namen": f"{names[0]} t/m {names[-1]}",
+        self.run_data["zoeken"] = {"namen": f"{names[0]} t/m {names[-1]}",
                                  "gevonden": [e for e, _ in candidates] + others + failed}
         for e in others + failed:
             print(f"  overgeslagen: {e['naam']} ({e['ip']}): {e['resultaat']}")
@@ -78,8 +78,8 @@ class Choosing(Base):
             # and the tester confirms it (ID-02) before anything is tested
             ip, method = resolve_address(host)
             if ip is None:
-                self.report["adres"] = {"host": host, "ip": None, "gevonden": method}
-                self.record_step(STEP_CONNECTION, REJECTED, reason="Oradio niet bereikbaar",
+                self.run_data["adres"] = {"host": host, "ip": None, "gevonden": method}
+                self.record_outcome(OUTCOME_CONNECTION, REJECTED, reason="Oradio niet bereikbaar",
                                  remark=f"{method}\n{TIP_NOT_FOUND}")
                 return None
             if ip != host:
@@ -114,7 +114,7 @@ class Choosing(Base):
         return candidates, others, failed
 
     def record_nothing_usable(self, others: list[dict], failed: list[dict], not_found: dict[str, str]):
-        """CON-01 rejected: a short reason on the step line; per address what happened, and what
+        """CON-01 rejected: a short reason on the status line; per address what happened, and what
         to do, below it."""
         host = self.cfg["host"]
         if failed:
@@ -129,8 +129,8 @@ class Choosing(Base):
             why = "geen Oradio gevonden op het netwerk"
             lines = [f"{host}: {not_found.get(host, 'niet gevonden')}"]
             tip = TIP_NOT_FOUND
-        self.report["adres"] = {"host": host, "ip": None, "gevonden": why}
-        self.record_step(STEP_CONNECTION, REJECTED, reason=why, remark="\n".join(lines + [tip]))
+        self.run_data["adres"] = {"host": host, "ip": None, "gevonden": why}
+        self.record_outcome(OUTCOME_CONNECTION, REJECTED, reason=why, remark="\n".join(lines + [tip]))
 
     def pick_candidate(self, candidates: list[tuple[dict, Oradio]]) -> tuple[dict, Oradio]:
         """Let the Oradio4s blink one by one until the tester says j; also a single Oradio4 blinks,
@@ -159,18 +159,18 @@ class Choosing(Base):
 
     def record_choice(self, chosen: dict):
         """CON-01 and ID-02 for the chosen Oradio."""
-        self.report["zoeken"]["gekozen"] = f"{chosen['naam']} ({chosen['ip']}), serienummer {chosen['serienummer']}"
-        self.report["adres"] = {"host": chosen["naam"], "ip": chosen["ip"], "gevonden": chosen["gevonden"]}
+        self.run_data["zoeken"]["gekozen"] = f"{chosen['naam']} ({chosen['ip']}), serienummer {chosen['serienummer']}"
+        self.run_data["adres"] = {"host": chosen["naam"], "ip": chosen["ip"], "gevonden": chosen["gevonden"]}
         # CON-01: found on the network and logged in via SSH (the probe ran over SSH)
-        self.record_step(STEP_CONNECTION, PASSED, adres=self.report["adres"])
+        self.record_outcome(OUTCOME_CONNECTION, PASSED, adres=self.run_data["adres"])
         # ID-02: the tester saw this Oradio blink and chose it. Without pinctrl there was nothing to
         # see, so the check is incomplete (and the handover does not happen).
         if chosen["knipperen"]:
-            self.record_step("01 Leds knipperen", PASSED, gekozen=self.report["zoeken"]["gekozen"],
+            self.record_outcome("01 Leds knipperen", PASSED, gekozen=self.run_data["zoeken"]["gekozen"],
                              led_pins=chosen["led_pins"], led_pins_bron=chosen["led_pins_bron"])
         else:
-            self.record_step("01 Leds knipperen", INCOMPLETE, reason="knipperen niet mogelijk (pinctrl werkt niet)",
-                             gekozen=self.report["zoeken"]["gekozen"])
+            self.record_outcome("01 Leds knipperen", INCOMPLETE, reason="knipperen niet mogelijk (pinctrl werkt niet)",
+                             gekozen=self.run_data["zoeken"]["gekozen"])
 
     def blink_until_answer(self, o: Oradio, question: str, pins: list[int]) -> bool:
         """Blink all LEDs of this Oradio while the tester answers j/n."""

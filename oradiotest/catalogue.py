@@ -50,7 +50,7 @@ SUITES = ("regressie", "functioneel", "eindcontrole")
 ON_ORADIO = ("functioneel", "eindcontrole")
 SELF_TEST = "TST-"          # checks of the test library itself: no YAML
 DEFAULT_ORDER = 200      # checks with steps and no volgorde: after the acceptance test steps
-FIELDS = {"id", "titel", "herkomst", "suites", "volgorde", "stap", "uitvoering", "verwacht", "voorwaarde", "testdata", "stappen",
+FIELDS = {"id", "titel", "herkomst", "suites", "volgorde", "uitslag", "uitvoering", "verwacht", "voorwaarde", "testdata", "stappen",
           "na_geslaagde_test"}
 STEP_FIELDS = {"doe", "verwacht", "vraag", "log", "binnen", "herstart", "actie", "uitvoer"}
 
@@ -156,10 +156,10 @@ def load(folder: Path = FOLDER) -> list[dict]:
             raise InvalidCheck(f"{path.name}: geen YAML-blok")
         _validate(path, data)
         checks.append(data)
-    steps = [c["stap"] for c in checks if c.get("stap")]
-    duplicates = {s for s in steps if steps.count(s) > 1}
+    outcomes = [c["uitslag"] for c in checks if c.get("uitslag")]
+    duplicates = {s for s in outcomes if outcomes.count(s) > 1}
     if duplicates:
-        raise InvalidCheck(f"Dezelfde stap bij meer checks: {', '.join(sorted(duplicates))}")
+        raise InvalidCheck(f"Dezelfde uitslag bij meer checks: {', '.join(sorted(duplicates))}")
     after_pass = {m for c in checks if c.get("na_geslaagde_test") for m in code_on_oradio(c)}
     mixed = sorted(c["id"] for c in checks if set(code_on_oradio(c)) & after_pass and not c.get("na_geslaagde_test"))
     if mixed:

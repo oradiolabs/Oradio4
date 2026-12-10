@@ -150,15 +150,15 @@ def test_catalogue_and_code():
             elif not callable(getattr(ro.OradioRun, method, None)):
                 errors.append(f"{c['id']}.yaml: {method} zit niet in OradioRun")
 
-    # 4. Every step name the acceptance test records belongs to a check; and every 'stap' in the
+    # 4. Every outcome name the code records belongs to a check; and every 'uitslag' in the
     #    catalogue occurs in the code (otherwise nobody records that outcome)
     source = "".join(p.read_text(encoding="utf-8") for m in catalogue.CODE_FOLDERS for p in sorted((REPO / m).glob("*.py")))
-    recorded = set(re.findall(r'record_step\(\s*"([^"]+)"', source))
+    recorded = set(re.findall(r'record_outcome\(\s*"([^"]+)"', source))
     recorded |= set(re.findall(r'classify_logs\(\s*"([^"]+)"', source))
-    steps = {c["stap"] for c in checks.values() if c.get("stap")}
+    outcomes = {c["uitslag"] for c in checks.values() if c.get("uitslag")}
     where = " en ".join(f"{m}/" for m in catalogue.CODE_FOLDERS)
-    errors += [f"{where} leggen '{n}' vast, maar geen check heeft die stap" for n in sorted(recorded - steps)]
-    errors += [f"stap '{n}' komt niet voor in {where}" for n in sorted(steps) if f'"{n}"' not in source]
+    errors += [f"{where} leggen '{n}' vast, maar geen check heeft die uitslag" for n in sorted(recorded - outcomes)]
+    errors += [f"uitslag '{n}' komt niet voor in {where}" for n in sorted(outcomes) if f'"{n}"' not in source]
 
     # 5. Every method name occurs once in the classes that make OradioRun: with two, the order of
     #    the classes would silently decide which one runs
@@ -180,7 +180,7 @@ def test_catalogue_and_code():
             errors.append(f"tests/real_oradio/{name}.py: {len(checks)} klassen die van Base erven, verwacht 1")
 
     # 7. The order is set by volgorde alone. A method name sNN_ marks a starting point from the
-    #    catalogue: NN is the number at the start of its stap, and it never goes down in the
+    #    catalogue: NN is the number at the start of its uitslag, and it never goes down in the
     #    order of volgorde. Helpers have no sNN_ prefix.
     entry = re.compile(r"s(\d\d)_")
     by_id = catalogue.per_id(catalogue.load())
@@ -193,11 +193,11 @@ def test_catalogue_and_code():
             found = entry.match(method)
             if not found:
                 continue
-            if c.get("stap") and not c["stap"].startswith(found.group(1) + " "):
-                errors.append(f"{c['id']}.yaml: stap '{c['stap']}' hoort te beginnen met {found.group(1)},"
+            if c.get("uitslag") and not c["uitslag"].startswith(found.group(1) + " "):
+                errors.append(f"{c['id']}.yaml: uitslag '{c['uitslag']}' hoort te beginnen met {found.group(1)},"
                               f" het nummer van {method}")
             numbers.append((int(found.group(1)), c["id"]))
-    errors += [f"{later} (stap {b:02d}) komt in volgorde na {earlier} (stap {a:02d}); nummer en volgorde"
+    errors += [f"{later} (nummer {b:02d}) komt in volgorde na {earlier} (nummer {a:02d}); nummer en volgorde"
                " horen samen op te lopen"
                for (a, earlier), (b, later) in zip(numbers, numbers[1:], strict=False) if b < a]
 

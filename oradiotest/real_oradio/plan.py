@@ -28,7 +28,7 @@ from typing import Any
 from oradiotest import catalogue
 
 # Everything here comes from the catalogue (tests/catalogue/<id>.yaml): per check the ID, title,
-# suites, the order on the Oradio, and the step name under which this script records the result.
+# suites, the order on the Oradio, and the outcome name (uitslag) under which the code records the result.
 # The catalogue is loaded and validated on first use, not on import, so an invalid file stops the
 # run with a clear message (InvalidCheck) instead of stopping every import of this package.
 
@@ -40,9 +40,9 @@ def checks() -> list[dict]:
 
 
 @cache
-def step_ids() -> dict[str, tuple[str, str]]:
-    """Step name -> (check ID, title)."""
-    return {c["stap"]: (c["id"], c["titel"]) for c in checks() if c.get("stap")}
+def outcome_ids() -> dict[str, tuple[str, str]]:
+    """Outcome name (uitslag) -> (check ID, title)."""
+    return {c["uitslag"]: (c["id"], c["titel"]) for c in checks() if c.get("uitslag")}
 
 
 @cache
@@ -69,7 +69,7 @@ def after_passed_test() -> frozenset[str]:
 def plan(suite: str, only: list[str] | None = None) -> list[tuple[int, str, Any]]:
     """What runs on the Oradio in this suite, in order: (volgorde, "code", method name) once per
     method of the acceptance test, and (volgorde, "stappen", check) per check with steps. With
-    only, only those checks with steps run (the steps of the acceptance test always run)."""
+    only, only those checks with steps run (the code of the acceptance test always runs)."""
     code: dict[str, int] = {}
     steps: list[tuple[int, str, Any]] = []
     for c in catalogue.for_suite(checks(), suite):
@@ -105,7 +105,7 @@ def in_suite(cid: str, suite: str) -> bool:
 
 
 def check_id(name: str) -> tuple[str, str]:
-    """Check ID and title for a step name; unknown names get STAP-<name>."""
-    if name in step_ids():
-        return step_ids()[name]
-    return "STAP-" + re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-").upper(), name
+    """Check ID and title for an outcome name; unknown names get UITSLAG-<name>."""
+    if name in outcome_ids():
+        return outcome_ids()[name]
+    return "UITSLAG-" + re.sub(r"[^A-Za-z0-9]+", "-", name).strip("-").upper(), name

@@ -36,7 +36,7 @@ Created on December 9, 2026
 
     Which checks run in which suite, and in which order, is in the catalogue
     (tests/catalogue/<id>.yaml), where the field herkomst says where each check comes from. Every
-    step has a fixed check ID; the report is the common oradiotest format (JSON, txt, Excel).
+    outcome has a fixed check ID; the report is the common oradiotest format (JSON, txt, Excel).
     Report, log archive and music overview of a run start with the same name:
     <suite>_<serial number>_<start time>. The led pins are read on the Oradio itself
     (~/Oradio4/Main/gpio_service.py and constants.env), with this checkout as a fallback. The
@@ -68,7 +68,7 @@ from oradiotest.real_oradio.plan import (  # noqa: F401
     expected_checks,
     in_suite,
     plan,
-    step_ids,
+    outcome_ids,
     titles,
 )
 from oradiotest.real_oradio.run import Run, start  # noqa: F401

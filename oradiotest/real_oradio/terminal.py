@@ -88,10 +88,10 @@ def password_input(prompt: str) -> str:
     return read_line(prompt, secret=True)
 
 class Ticker:
-    """A status line that keeps moving while a long remote step runs, so the tester sees the test
-    is still going: a spinner, the elapsed time and a text that the step can update (.text).
-    It appears only after a second (quick steps stay quiet), only on a terminal, and removes itself
-    when the step ends. say() prints a normal line without garbling the status line."""
+    """A status line that keeps moving while a long remote command runs, so the tester sees the test
+    is still going: a spinner, the elapsed time and a text that the command can update (.text).
+    It appears only after a second (quick commands stay quiet), only on a terminal, and removes itself
+    when the command ends. say() prints a normal line without garbling the status line."""
     FRAMES = "|/-\\"
 
     def __init__(self, text: str, limit: float | None = None):

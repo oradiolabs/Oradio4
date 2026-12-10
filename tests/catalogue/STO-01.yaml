@@ -3,7 +3,7 @@ titel: Opslag schrijfbaar en genoeg vrije ruimte
 herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 03"
 suites: [eindcontrole, functioneel]
 volgorde: 32
-stap: 03 Opslag
+uitslag: 03 Opslag
 uitvoering: tests/real_oradio/system.py::s03_storage
 verwacht: >-
   Het root-bestandssysteem is schrijfbaar en heeft genoeg vrije ruimte.

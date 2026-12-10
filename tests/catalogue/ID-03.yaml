@@ -3,7 +3,7 @@ titel: Serienummer leesbaar
 herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 01"
 suites: [eindcontrole, functioneel]
 volgorde: 10
-stap: 01 Identiteit
+uitslag: 01 Identiteit
 uitvoering: tests/real_oradio/identity.py::s01_connection_identity
 verwacht: >-
   Het serienummer uit het OTP-geheugen is 8 hexadecimale tekens.

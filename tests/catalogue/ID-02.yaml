@@ -3,7 +3,7 @@ titel: Leds knipperen op de Oradio voor de tester
 herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 01"
 suites: [eindcontrole, functioneel]
 volgorde: 0
-stap: 01 Leds knipperen
+uitslag: 01 Leds knipperen
 uitvoering: oradiotest/real_oradio/choose.py::choose_oradio
 verwacht: >-
   Alle leds van de gevonden Oradio4 knipperen; de tester bevestigt dat het de Oradio voor hem is.

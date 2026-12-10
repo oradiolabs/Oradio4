@@ -3,7 +3,7 @@ titel: Volumeknop regelt het volume
 herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 07"
 suites: [regressie, eindcontrole, functioneel]
 volgorde: 70
-stap: 07 Volume
+uitslag: 07 Volume
 uitvoering:
   - tests/simulated_oradio/test_volume.py::test_knob_sets_volume
   - tests/real_oradio/volume.py::s07_volume

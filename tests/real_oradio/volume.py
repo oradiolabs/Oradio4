@@ -141,7 +141,7 @@ class Volume(Base):
         try:
             limits = self.volume_limits()
         except ValueError as e:
-            self.record_step("07 Volume", INCOMPLETE, reason=str(e))
+            self.record_outcome("07 Volume", INCOMPLETE, reason=str(e))
             return
         v = {**self.cfg["volume"], **limits}
         self.ask("Druk op Play en wacht tot je muziek hoort. Druk dan op Enter")
@@ -159,12 +159,12 @@ class Volume(Base):
         evidence = {"metingen": len(watch.points), "zachter_gezien": watch.down, "harder_gezien": watch.up,
                     "gehoord": heard, "grenzen_uit_main": limits, **measured}
         if measured["metingen_geldig"] < 5:
-            self.record_step("07 Volume", INCOMPLETE, reason="te weinig metingen",
+            self.record_outcome("07 Volume", INCOMPLETE, reason="te weinig metingen",
                              uitvoer="".join(watch.raw)[-300:], **evidence)
         elif not errors and followed and heard:
-            self.record_step("07 Volume", PASSED, **evidence)
+            self.record_outcome("07 Volume", PASSED, **evidence)
         else:
-            self.record_step("07 Volume", REJECTED,
+            self.record_outcome("07 Volume", REJECTED,
                              reason="; ".join(errors) or "hoorbaar volume volgde de knop niet, of vervormd", **evidence)
 
     def watch_knob(self, v: dict) -> tuple[KnobWatch, bool]:

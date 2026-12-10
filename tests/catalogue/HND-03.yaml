@@ -4,7 +4,7 @@ herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 13"
 suites: [eindcontrole]
 volgorde: 990
 na_geslaagde_test: true          # de oplevering: alleen na een volledig geslaagde test
-stap: 13 Omgeving
+uitslag: 13 Omgeving
 uitvoering: tests/real_oradio/handover.py::s13_handover
 verwacht: >-
   De omgeving (productie of test) staat in RMS.

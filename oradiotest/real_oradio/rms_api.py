@@ -78,18 +78,18 @@ def rms_check_key(base_url: str, key: str) -> tuple[bool, str]:
 
 @dataclass
 class RmsSetting:
-    """A setting of the handover in RMS: the RMS field, the step name ("13 Omgeving"), the key in
-    the report and show(), which turns a stored value into the text for screen and report."""
+    """A setting of the handover in RMS: the RMS field, the outcome name ("13 Omgeving"), the key in
+    run_data and show(), which turns a stored value into the text for screen and report."""
 
     field: str
-    step: str
-    report_key: str
+    outcome: str
+    run_data_key: str
     show: Callable[[str], str]
 
     @property
     def noun(self) -> str:
         """The label without number, as a word in a sentence: "omgeving", "Oradio Identifier"."""
-        label = self.step.split(" ", 1)[1]
+        label = self.outcome.split(" ", 1)[1]
         return label if label.startswith("Oradio") else label.lower()
 
     @property
@@ -99,12 +99,12 @@ class RmsSetting:
 
 
 class RmsAccess(Base):
-    """The RMS access of the acceptance test: set up from step 01 (identity), used by the RMS
-    check (step 11) and the handover (step 13)."""
+    """The RMS access of the acceptance test: set up from part 01 (identity), used by the RMS
+    check (part 11) and the handover (part 13)."""
 
     def rms_setup(self, info: dict):
         """RMS address and key: from the config, else as the Oradio itself uses them. Checked once
-        here, so a problem shows at the start instead of at step 11; on failure RMS is checked by hand."""
+        here, so a problem shows at the start instead of at part 11; on failure RMS is checked by hand."""
         rms = self.cfg["rms"]
         if not rms["automatic"]:
             return
@@ -114,7 +114,7 @@ class RmsAccess(Base):
             print("RMS: adres of sleutel niet gevonden; RMS wordt handmatig gecontroleerd")
             return
         ok, text = rms_check_key(url, key)
-        self.report["rms_api"] = {"url": url, "controle": text}   # the key itself is not reported
+        self.run_data["rms_api"] = {"url": url, "controle": text}   # the key itself is not reported
         print(f"RMS: {text}" + ("" if ok else "; RMS wordt handmatig gecontroleerd"))
         if ok:
             self.rms_url, self.rms_key = url, key

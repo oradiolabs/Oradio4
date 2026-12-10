@@ -41,7 +41,7 @@ PD_AMP = [0.5, 0.7, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5, 
 class System(Base):
     """Checks: Power, services and storage."""
 
-    # Each check of steps 03 to 05 has its own method, so that an error in one does not make the
+    # Each check of parts 03 to 05 has its own method, so that an error in one does not make the
     # others incomplete, and the catalogue decides per check in which suite and order it runs (the
     # read test only in the acceptance test).
     def s03_power(self):
@@ -59,20 +59,20 @@ class System(Base):
         log_ok = any(POWER_SUPPLY.format(volt=want) in r for r in pwr)
         log_error = any(PD_PROFILE_ERROR in r for r in pwr)
         evidence = {"logregels": pwr[-2:], "pd_contract": f"{volt}V @ {amp}A", "get_throttled": thr.strip(),
-                    "pd_fout": i2c.get("pd_status0_fout"), "uptime_s": self.report.get("uptime_s")}
+                    "pd_fout": i2c.get("pd_status0_fout"), "uptime_s": self.run_data.get("uptime_s")}
         # The PD register is the primary source: it gives the current contract. The start-up line
         # is extra evidence, but log rotation may have removed it when the Oradio has been on for
         # longer. A missing log line is then not an error.
         if throttled is not None and throttled & 0x50005:
-            self.record_step("03 Voeding", REJECTED, reason="onderspanning/throttling sinds boot", **evidence)
+            self.record_outcome("03 Voeding", REJECTED, reason="onderspanning/throttling sinds boot", **evidence)
         elif log_error or (volt is not None and volt != want):
-            self.record_step("03 Voeding", REJECTED, reason=f"contract {volt}V, verwacht {want}V", **evidence)
+            self.record_outcome("03 Voeding", REJECTED, reason=f"contract {volt}V, verwacht {want}V", **evidence)
         elif volt == want or (volt is None and log_ok):
             remark = "" if log_ok else "opstartregel niet meer in log (geroteerd); register is leidend"
-            self.record_step("03 Voeding", PASSED, remark=remark, **evidence)
+            self.record_outcome("03 Voeding", PASSED, remark=remark, **evidence)
         else:
-            self.record_step("03 Voeding", INCOMPLETE, reason=f"PD-register niet leesbaar en geen {want}V-logregel", **evidence)
-        self.report["i2c_start"] = i2c
+            self.record_outcome("03 Voeding", INCOMPLETE, reason=f"PD-register niet leesbaar en geen {want}V-logregel", **evidence)
+        self.run_data["i2c_start"] = i2c
 
     def s03_services(self):
         """SVC-01: Oradio, MPD and NetworkManager active, no restarts, no StateError, no failed units."""
@@ -84,11 +84,11 @@ class System(Base):
         state_err = [r for r in lines if STATE_ERROR in r]
         failed = self.failed_units()
         if not_ok or state_err or failed or d.get("NRESTART", "0") not in ("0", ""):
-            self.record_step("03 Diensten", REJECTED, reason=f"niet actief: {not_ok}, mislukt: {failed}, "
+            self.record_outcome("03 Diensten", REJECTED, reason=f"niet actief: {not_ok}, mislukt: {failed}, "
                              f"StateError: {len(state_err)}, herstarts: {d.get('NRESTART')}", diensten=d,
                              mislukte_diensten=failed)
         else:
-            self.record_step("03 Diensten", PASSED, diensten=d)
+            self.record_outcome("03 Diensten", PASSED, diensten=d)
 
     def s03_storage(self):
         """STO-01: root file system writable and enough free space."""
@@ -98,10 +98,10 @@ class System(Base):
         free_mb = int(d["FREE_KB"]) // 1024 if d.get("FREE_KB", "").isdigit() else None
         evidence: dict[str, Any] = {"opties": d.get("OPTIONS"), "vrij_mb": free_mb}
         if "rw" not in options:
-            self.record_step("03 Opslag", REJECTED, reason="root-bestandssysteem niet schrijfbaar", **evidence)
+            self.record_outcome("03 Opslag", REJECTED, reason="root-bestandssysteem niet schrijfbaar", **evidence)
         elif free_mb is None:
-            self.record_step("03 Opslag", INCOMPLETE, reason="vrije ruimte niet leesbaar", **evidence)
+            self.record_outcome("03 Opslag", INCOMPLETE, reason="vrije ruimte niet leesbaar", **evidence)
         elif free_mb < self.cfg["min_free_disk_mb"]:
-            self.record_step("03 Opslag", REJECTED, reason=f"te weinig vrije ruimte ({free_mb} MB)", **evidence)
+            self.record_outcome("03 Opslag", REJECTED, reason=f"te weinig vrije ruimte ({free_mb} MB)", **evidence)
         else:
-            self.record_step("03 Opslag", PASSED, **evidence)
+            self.record_outcome("03 Opslag", PASSED, **evidence)
