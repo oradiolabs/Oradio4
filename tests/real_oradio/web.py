@@ -23,14 +23,14 @@ from __future__ import annotations
 import time
 
 from oradiotest.report import PASSED, REJECTED
-from oradiotest.real_oradio.base import Base
+from oradiotest.real_oradio.check import Check
 
 # The log messages this check waits for; TST-24 checks that Main/ writes them
 LOG_MESSAGES = ("WebService active is acknowledged", "Serving Oradio4 page",
                 "Executing 'play'", "WebService idle is acknowledged")
 
 
-class Web(Base):
+class Web(Check):
     """Checks: Web interface through OradioAP."""
 
     def check_web_interface(self):

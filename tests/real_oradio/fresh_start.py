@@ -25,14 +25,14 @@ import re
 import time
 
 from oradiotest.report import PASSED, REJECTED, SKIPPED
-from oradiotest.real_oradio.base import Base
+from oradiotest.real_oradio.check import Check
 
 # The log messages this check waits for; TST-24 checks that Main/ writes them
 WEB_STARTED = "STARTUP web service"
 LOG_MESSAGES = (WEB_STARTED,)
 
 
-class FreshStart(Base):
+class FreshStart(Check):
     """Checks: Fresh start."""
 
     def check_fresh_start(self):
@@ -55,7 +55,7 @@ class FreshStart(Base):
             if len(data) < 20:
                 raise ValueError("leeg archief")
             archive.write_bytes(data)
-            self.created_files.append(archive)
+            self.ctx.created_files.append(archive)
             self.run_data["logs_voor_test"] = str(archive)
         except (ValueError, IndexError) as e:
             # Nothing is erased without a copy: no fresh start, the other tests use the logs since boot
@@ -95,7 +95,7 @@ class FreshStart(Base):
         if code != 0 or not m or "KLAAR" not in out:
             self.record_outcome("Verse start", REJECTED, reason="herstart mislukt", uitvoer=out[-300:])
             return
-        self.start_epoch = int(m.group(1))
+        self.ctx.start_epoch = int(m.group(1))
         not_active = re.findall(r"NIET_ACTIEF=(\S+)", out)
         self.run_data["diensten_voor_verse_start"] = {
             "gestopt": re.findall(r"GESTOPT=(\S+)", out), "draaiden_niet": not_active}
@@ -104,7 +104,7 @@ class FreshStart(Base):
         # 3. Wait until start-up is complete (last STARTUP step in oradio_control.py)
         t0 = time.monotonic()
         limit = self.cfg["fresh_start_timeout_s"]
-        ok, _ = self.wait_for_log([WEB_STARTED], self.start_epoch, limit)
+        ok, _ = self.wait_for_log([WEB_STARTED], self.ctx.start_epoch, limit)
         duration = round(time.monotonic() - t0, 1)
         if ok:
             time.sleep(2)  # let the start sound and the transition to Idle finish

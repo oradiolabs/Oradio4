@@ -55,11 +55,11 @@ For what needs calculation, repetition or waiting for a state. The code is a met
 
 ```python
 # tests/real_oradio/system.py
-from oradiotest.real_oradio.base import Base
+from oradiotest.real_oradio.check import Check
 from oradiotest.real_oradio.config import PASSED, REJECTED
 
 
-class System(Base):
+class System(Check):
     def check_name(self):
         _, out = self.r("vcgencmd get_throttled", 5)    # command on the Oradio: (code, output)
         if out.strip().endswith("0x0"):

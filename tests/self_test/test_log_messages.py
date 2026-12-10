@@ -126,7 +126,7 @@ def test_log_of_this_boot(tmp_path):
     import subprocess  # pylint: disable=import-outside-toplevel
     import sys  # pylint: disable=import-outside-toplevel
 
-    from oradiotest.real_oradio import base  # pylint: disable=import-outside-toplevel
+    from oradiotest.real_oradio import context  # pylint: disable=import-outside-toplevel
 
     # The marker on which the log is cut per boot is written by the Oradio4 at every start
     source = (REPO / "Main" / "oradio_control.py").read_text(encoding="utf-8")
@@ -146,7 +146,7 @@ def test_log_of_this_boot(tmp_path):
         encoding="utf-8")
 
     def read(since: str) -> list[str]:
-        out = subprocess.run([sys.executable, "-c", base.LOG_PY, since], capture_output=True, text=True,
+        out = subprocess.run([sys.executable, "-c", context.LOG_PY, since], capture_output=True, text=True,
                              env={**os.environ, "HOME": str(tmp_path)}, check=True).stdout
         return [r for r in out.splitlines() if r]
 
@@ -246,14 +246,14 @@ def _messages_waited_for() -> dict[str, str]:
     """{log message: where it is waited for}: the 'log' of every step in the catalogue, the
     LOG_MESSAGES of every check in tests/real_oradio/, and the boot marker of the framework."""
     from oradiotest import real_oradio as ro  # pylint: disable=import-outside-toplevel
-    from oradiotest.real_oradio import base  # pylint: disable=import-outside-toplevel
-    found = {base.STARTUP_MARK: "oradiotest/real_oradio/base.py (STARTUP_MARK)"}
+    from oradiotest.real_oradio import context  # pylint: disable=import-outside-toplevel
+    found = {context.STARTUP_MARK: "oradiotest/real_oradio/context.py (STARTUP_MARK)"}
     for c in catalogue.load():
         for nr, step in enumerate(c.get("stappen") or [], start=1):
             log = step.get("log")
             for message in (log if isinstance(log, list) else [log] if log else []):
                 found[re.sub(r"\{[^{}]*\}", _WILDCARD, message)] = f"{c['id']} stap {nr}"
-    for name, module in ro.MODULES.items():
+    for name, module in ro.modules().items():
         for message in getattr(module, "LOG_MESSAGES", ()):
             found[re.sub(r"\{[^{}]*\}", _WILDCARD, message)] = f"tests/real_oradio/{name}.py"
     return found

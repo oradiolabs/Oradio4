@@ -24,7 +24,7 @@ import time
 from dataclasses import dataclass
 
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED
-from oradiotest.real_oradio.base import Base
+from oradiotest.real_oradio.check import Check
 
 
 @dataclass
@@ -75,14 +75,14 @@ def _backlight_verdict(r: LightReadings, g: dict) -> tuple[str, str] | None:
     return None
 
 
-class Light(Base):
+class Light(Check):
     """Checks: Light sensor and backlight, with the limits from Main/backlight_service.py."""
 
     def check_light_sensor(self):
         """The light sensor sees dark when covered, and the backlight dims (limits from
         Main/backlight_service.py on the Oradio)."""
-        if not self.main:
-            self.record_outcome("Lichtsensor", INCOMPLETE, reason=f"waarden uit Main/ niet te lezen ({self.main_error})")
+        if not self.ctx.main:
+            self.record_outcome("Lichtsensor", INCOMPLETE, reason=f"waarden uit Main/ niet te lezen ({self.ctx.main_error})")
             return
 
         def measure(n=3):
@@ -103,7 +103,7 @@ class Light(Base):
         _, dac_covered = measure(1)
         seen = self.judge("Houd nog even afgedekt: werd het achtergrondlicht zwakker?")
         self.ask("Maak de lichtsensor weer vrij en druk op Enter")
-        limits = self.main["licht"]
+        limits = self.ctx.main["licht"]
         status, reason = light_verdict(LightReadings(uncovered, covered, dac_uncovered, dac_covered, seen), limits)
         evidence = {"licht_open": uncovered, "licht_afgedekt": covered, "dac_open": dac_uncovered, "dac_afgedekt": dac_covered,
                     "achtergrondlicht_gezien": seen, "grenzen_uit_main": limits}

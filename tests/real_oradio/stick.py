@@ -28,7 +28,8 @@ import time
 from oradiotest.patterns import matches
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED
 from oradiotest.real_oradio.terminal import Ticker, progress_bar
-from oradiotest.real_oradio.base import Base
+from oradiotest.real_oradio.check import Check
+from oradiotest.real_oradio.context import RunContext
 
 # Check the USB content, on the Oradio (system python3, read only). Returns JSON with:
 # - presets: per button whether the name in presets.json belongs to a folder in Muziek or a
@@ -236,8 +237,12 @@ class ReadProgress:
             self.ticker.text = self.text()
 
 
-class Stick(Base):
+class Stick(Check):
     """Checks: The stick."""
+
+    def __init__(self, ctx: RunContext):
+        super().__init__(ctx)
+        self.usb_device: str | None = None  # from check_usb_hardware, for check_usb_read_test
 
     def check_usb_content(self):
         """STK-01 and STK-02 (presets, invalid files): one script on the stick."""
@@ -390,7 +395,7 @@ true
         the USB connection, such as a reset or disconnect. Only messages below priority err: those
         of err and higher (I/O and FAT errors) belong to the log checks (LOG-01, LOG-02), so a
         line is judged by one step only."""
-        since = f"--since @{self.start_epoch}" if self.start_epoch else "-b"
+        since = f"--since @{self.ctx.start_epoch}" if self.ctx.start_epoch else "-b"
         code, out = self.r(f"sudo -n journalctl -k -p warning..debug {since} -o cat --no-pager", 10)
         if code != 0:
             self.record_outcome("USB communicatie", INCOMPLETE, reason="kernelmeldingen niet leesbaar",
@@ -402,4 +407,4 @@ true
             self.record_outcome("USB communicatie", REJECTED, reason=f"{len(found)} verdachte kernelmelding(en)",
                              meldingen=found[:20])
         else:
-            self.record_outcome("USB communicatie", PASSED, vanaf="verse start" if self.start_epoch else "boot")
+            self.record_outcome("USB communicatie", PASSED, vanaf="verse start" if self.ctx.start_epoch else "boot")

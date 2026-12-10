@@ -39,10 +39,10 @@ from oradiotest.real_oradio.connection import (
     resolve_all,
     sort_probes,
 )
-from oradiotest.real_oradio.base import OUTCOME_CONNECTION, Base
+from oradiotest.real_oradio.context import OUTCOME_CONNECTION, RunContext
 
 
-class Choosing(Base):
+class Choosing(RunContext):
     """Choosing the Oradio to test: searching, blinking its leds and asking the tester."""
     # ---------- choosing the Oradio ----------
     def choose_oradio(self, password) -> Oradio | None:

@@ -27,7 +27,7 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from oradiotest.real_oradio.base import Base
+from oradiotest.real_oradio.check import Check
 
 
 def rms_call(base_url: str, key: str, path: str, body: dict | None = None) -> dict:
@@ -97,7 +97,7 @@ class RmsSetting:
         return f"niet ingesteld (geen {self.noun} opgegeven)"
 
 
-class RmsAccess(Base):
+class RmsAccess(Check):
     """The RMS access of the acceptance test: set up by the identity check, used by the RMS
     check (RMS-01) and the handover."""
 
@@ -116,12 +116,12 @@ class RmsAccess(Base):
         self.run_data["rms_api"] = {"url": url, "controle": text}   # the key itself is not reported
         print(f"RMS: {text}" + ("" if ok else "; RMS wordt handmatig gecontroleerd"))
         if ok:
-            self.rms_url, self.rms_key = url, key
+            self.ctx.rms_url, self.ctx.rms_key = url, key
 
     def rms_auto(self) -> bool:
         """Whether RMS is checked automatically (address and key known and accepted)."""
-        return bool(self.rms_url and self.rms_key)
+        return bool(self.ctx.rms_url and self.ctx.rms_key)
 
     def rms_request(self, path: str, body: dict | None = None) -> dict:
         """A call of the RMS API (see rms_call)."""
-        return rms_call(self.rms_url, self.rms_key, path, body)
+        return rms_call(self.ctx.rms_url, self.ctx.rms_key, path, body)

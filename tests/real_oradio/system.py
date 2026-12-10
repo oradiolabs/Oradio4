@@ -24,7 +24,7 @@ import re
 from typing import Any
 
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED
-from oradiotest.real_oradio.base import Base
+from oradiotest.real_oradio.check import Check
 
 # HUSB238 PD_STATUS0 decoding (see Main/power_service.py)
 # The log messages these checks look for; TST-24 checks that Main/ writes them
@@ -38,7 +38,7 @@ PD_VOLT = {0b0001: 5, 0b0010: 9, 0b0011: 12}
 PD_AMP = [0.5, 0.7, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5, 4.0, 4.5, 5.0]
 
 
-class System(Base):
+class System(Check):
     """Checks: Power, services and storage."""
 
     # Each check here has its own method, so that an error in one does not make the
@@ -46,7 +46,7 @@ class System(Base):
     # read test only in the acceptance test).
     def check_power(self):
         """PWR-01: log line from the current boot + independent register readout + undervoltage."""
-        lines = self.log_lines_since(self.start_epoch)  # since fresh start (or boot)
+        lines = self.log_lines_since(self.ctx.start_epoch)  # since fresh start (or boot)
         pwr = [r for r in lines if POWER_SUPPLY.split("{", maxsplit=1)[0] in r or PD_PROFILE_ERROR in r]
         i2c = self.i2c()
         _, thr = self.r("vcgencmd get_throttled", 5)
@@ -58,7 +58,7 @@ class System(Base):
         want = self.cfg["supply_voltage"]
         log_ok = any(POWER_SUPPLY.format(volt=want) in r for r in pwr)
         log_error = any(PD_PROFILE_ERROR in r for r in pwr)
-        evidence = {"logregels": pwr[-2:], "pd_contract": f"{volt}V @ {amp}A", "get_throttled": thr.strip(),
+        evidence: dict[str, Any] = {"logregels": pwr[-2:], "pd_contract": f"{volt}V @ {amp}A", "get_throttled": thr.strip(),
                     "pd_fout": i2c.get("pd_status0_fout"), "uptime_s": self.run_data.get("uptime_s")}
         # The PD register is the primary source: it gives the current contract. The start-up line
         # is extra evidence, but log rotation may have removed it when the Oradio has been on for
@@ -76,7 +76,7 @@ class System(Base):
 
     def check_services(self):
         """SVC-01: Oradio, MPD and NetworkManager active, no restarts, no StateError, no failed units."""
-        lines = self.log_lines_since(self.start_epoch)
+        lines = self.log_lines_since(self.ctx.start_epoch)
         _, out = self.r("for s in oradio mpd NetworkManager; do echo \"$s=$(systemctl is-active $s)\"; done;"
                            " echo NRESTART=$(systemctl show oradio -p NRestarts --value)", 8)
         d = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)

@@ -29,13 +29,10 @@ import time
 import traceback
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from oradiotest import testcases as tc
 from oradiotest.interaction import ConsoleInteraction, StopRequested
 
-if TYPE_CHECKING:
-    from oradiotest.real_oradio import OradioRun
 from oradiotest.real_oradio.config import DEFAULT_CONFIG, REPO, merge_config
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED, Report, git_info
 from oradiotest.real_oradio.music_overview import prepare_music_overview
@@ -50,7 +47,8 @@ from oradiotest.real_oradio.plan import (
 )
 from oradiotest.real_oradio.terminal import Ticker, password_input, read_line
 from oradiotest.real_oradio.connection import Aborted, NotChosen
-from oradiotest.real_oradio.base import OUTCOME_STILL_REACHABLE
+from oradiotest.real_oradio.context import OUTCOME_STILL_REACHABLE
+from oradiotest.real_oradio.check_files import check_objects, entry_points
 from oradiotest.real_oradio.choose import Choosing
 
 
@@ -61,8 +59,8 @@ class TestcaseOradio:
     """What a step of a check may do on the Oradio (oradiotest.testcases): run a command,
     and wait for messages in oradio.log."""
 
-    def __init__(self, check: OradioRun):
-        self.check = check
+    def __init__(self, run: Run):
+        self.run = run
         self.clock_fallback = False  # the last now() used the clock of this computer
 
     def now(self) -> int:
@@ -70,18 +68,18 @@ class TestcaseOradio:
         clock_fallback is True, and the step records it (oradiotest.testcases)."""
         self.clock_fallback = False
         try:
-            return self.check.remote_now()
+            return self.run.remote_now()
         except (ValueError, IndexError):  # no answer from the Oradio: then from this computer
             self.clock_fallback = True
             return int(time.time()) - 5
 
     def action(self, script: str) -> tuple[int, str]:
         """Run the command (actie) of a step on the Oradio."""
-        return self.check.r(script, 60)
+        return self.run.r(script, 60)
 
     def boot_id(self) -> str:
         """The boot ID of the Oradio; empty when not readable."""
-        code, out = self.check.r(f"cat {BOOT_ID}", 5)
+        code, out = self.run.r(f"cat {BOOT_ID}", 5)
         return out.strip() if code == 0 else ""
 
     def wait_for_restart(self, before: str, within: float) -> bool:
@@ -90,7 +88,7 @@ class TestcaseOradio:
         end = time.monotonic() + within
         with Ticker("Wacht tot de Oradio opnieuw is opgestart", within):
             while time.monotonic() < end:
-                code, out = self.check.r(f"cat {BOOT_ID}", 4)
+                code, out = self.run.r(f"cat {BOOT_ID}", 4)
                 if code == 0 and out.strip() and out.strip() != before:
                     return True
                 time.sleep(2)
@@ -100,7 +98,7 @@ class TestcaseOradio:
         """Wait for these log messages, with a visible countdown."""
         # Wait visibly: after a restart that can take minutes
         with Ticker("Wacht op de Oradio-log: " + ", ".join(f"'{m}'" for m in messages), within):
-            return self.check.wait_for_log(messages, since, within)
+            return self.run.wait_for_log(messages, since, within)
 
 def start(args, suite: str) -> int:
     """Start the acceptance test or the functional test on a real Oradio4."""
@@ -135,15 +133,20 @@ def start(args, suite: str) -> int:
     except (KeyboardInterrupt, EOFError):
         print("\nGestopt voor de test begon; er is niets verzameld.")
         return 1
-    # Built on first use from all checks in tests/real_oradio/, which import this module
-    from oradiotest.real_oradio import oradio_run_class  # pylint: disable=import-outside-toplevel
-    check = oradio_run_class()(args, cfg, suite)
-    check.run(pw or None)
-    return 0 if check.final_status == PASSED else 1
+    run = Run(args, cfg, suite)
+    run.run(pw or None)
+    return 0 if run.final_status == PASSED else 1
 
 
 class Run(Choosing):
-    """The run: choose the Oradio, the checks in the order of the plan, and the report."""
+    """The run: choose the Oradio, the checks in the order of the plan, and the report. The run is
+    the context every check gets (RunContext); it makes one object per file in tests/real_oradio/."""
+
+    def __init__(self, args, cfg, suite="eindcontrole"):
+        super().__init__(args, cfg, suite)
+        self.check_objects = check_objects(self)  # subject (file name) -> its Check object
+        self.entry_points = entry_points(self.check_objects)  # check_<subject> -> the method to run
+
     # ---------- execution ----------
     def run(self, password):
         """The whole test: choose the Oradio, run the plan, write the report."""
@@ -227,7 +230,7 @@ class Run(Choosing):
         """One method of the acceptance test. An unexpected error does not stop the rest: every
         check of this method without a result yet becomes incomplete."""
         try:
-            getattr(self, name)()
+            self.entry_points[name]()
         except (Aborted, KeyboardInterrupt, EOFError):
             raise
         except Exception as e:  # pylint: disable=broad-exception-caught  # an error in one test must not stop the rest

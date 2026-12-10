@@ -15,8 +15,9 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       The base of every check on a real Oradio: recording the outcome, questions, commands and
-    logs on the Oradio, reading I2C, values from Main/.
+@summary:       The context of a run on a real Oradio: the settings, the connection, the outcomes, the
+    questions to the tester, commands and logs on the Oradio, I2C, the values from Main/, and what
+    the checks share. Every check gets it (oradiotest.real_oradio.check.Check); the run is one.
 """
 
 from __future__ import annotations
@@ -108,22 +109,29 @@ for f in ("oradio.log.1", "oradio.log"):
 print("\n".join(out))
 '''.replace("@STARTUP_MARK@", STARTUP_MARK)
 
-# Base holds the state all checks share (what one check reads, another uses); declaring it here
-# in one place is the point, so the usual limit on attributes does not apply.
-class Base:  # pylint: disable=too-many-instance-attributes
-    """The framework every check uses: settings, connection, outcomes, questions, logs.
-    The attributes are declared in __init__, so every check knows what it may use."""
+# RunContext holds the state of the run and what checks share, declared here in one place; the
+# usual limit on attributes does not apply.
+class RunContext:  # pylint: disable=too-many-instance-attributes
+    """The run as the checks see it: settings, connection, outcomes, questions, logs, and the
+    findings that one check writes and another reads. A check reaches it as self.ctx."""
     def __init__(self, args, cfg, suite="eindcontrole"):
         self.args, self.cfg, self.suite = args, cfg, suite
-        # Read by check_connection_identity for the checks after it; None = not read
-        self.python_on_device: str | None = None
-        self.active_wifi: str | None = None
-        self.software_commit = ""  # commit of the software on the Oradio (from its version file)
-        self.software_gitinfo = ""  # gitinfo from that file, e.g. "Release 'v4.0.0'"
-        self.main: dict | None = None  # values from ~/Oradio4/Main on the Oradio (oradiotest.device)
+
+        # Shared between checks: written by one, read by another (or by the report). A check
+        # reads them as self.ctx.<name>; the default means "not (yet) found".
+        self.python_on_device: str | None = None  # identity -> SYS-02, report
+        self.software_commit = ""  # identity: commit of the software on the Oradio -> report
+        self.main: dict | None = None  # identity, read_main_values(): limits from Main/ -> volume, light
         self.main_error = "niet gelezen"
+        self.start_epoch = 0  # fresh start: remote epoch (0 = start of the current boot) -> logs, system, stick, rms
+        self.mark = 0  # buttons: remote epoch, log lines from this moment on -> logs after the test
+        self.rms_url = ""  # identity (RmsAccess.rms_setup): OradioRMS API base URL; empty = by hand -> rms, handover
+        self.rms_key = ""  # idem: X-Api-Key for RMS
+        self.handover_done = False  # handover: it was reached -> report
+        self.created_files: list[Path] = []  # fresh start: the log archive -> removed when the tester cleans up
+
+        # The run itself
         self.step_results: list[dict] = []  # checks with steps (oradiotest.testcases)
-        self.usb_device: str | None = None     # from check_usb_hardware, for check_usb_read_test
         self.ui = ConsoleInteraction(user_input=read_line)
         self.tester_notes: list[dict] = []     # from judge(), for the next record_outcome
         self.start = time.monotonic()
@@ -136,14 +144,8 @@ class Base:  # pylint: disable=too-many-instance-attributes
         }
         # The Oradio under test: set by choose_oradio(), before any check runs
         self.o: Oradio = None  # type: ignore[assignment]
-        self.mark = 0  # remote epoch; log lines from this moment on
-        self.start_epoch = 0  # remote epoch of the fresh start (0 = start of the current boot)
-        self.rms_url = ""  # OradioRMS API base URL; empty = check RMS by hand
-        self.rms_key = ""  # X-Api-Key for RMS
-        self.handover_done = False  # the handover was reached
         self.final_status = INCOMPLETE  # of the whole run, set when the report is written
         self.interrupted = False  # stopped with Ctrl-C or q
-        self.created_files: list[Path] = []  # removed when the tester stops and cleans up (the log archive)
 
     def file_name(self, suffix: str) -> Path:
         """A file in the report folder. Every file of one run starts with the same name as the

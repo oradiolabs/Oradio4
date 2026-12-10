@@ -138,7 +138,7 @@ jobs:
 
           # -----------------------------------------------------------------
           # Pylint and mypy – the test library (oradiotest/) and the checks on a real Oradio
-          # (tests/real_oradio/). Every check class inherits from Base, so pylint and mypy know
+          # (tests/real_oradio/). Every check class inherits from Check, so pylint and mypy know
           # what a check may use. The tests of the tests (tests/self_test/, tests/simulated_oradio/)
           # are covered by ruff above.
           # -----------------------------------------------------------------

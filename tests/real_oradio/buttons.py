@@ -23,7 +23,7 @@ from __future__ import annotations
 from typing import Any
 
 from oradiotest.report import PASSED, REJECTED
-from oradiotest.real_oradio.base import Base
+from oradiotest.real_oradio.check import Check
 
 # (label for the tester, message on the bus, state that follows)
 BUTTONS = [("Play", "ButtonPlay", "StatePlay"),
@@ -35,17 +35,17 @@ BUTTONS = [("Play", "ButtonPlay", "StatePlay"),
 LOG_MESSAGES = tuple(m for _, button, state in BUTTONS for m in (f"Short press:{button}", f"→ {state}"))
 
 
-class Buttons(Base):
+class Buttons(Check):
     """Checks: Buttons."""
 
     def check_buttons(self):
         """All five buttons in one go: press Play, 1, 2, 3, Stop briefly one after another.
         The log must show the button press and the matching state for each button; then one question
         for the LEDs and the sound."""
-        self.mark = self.remote_now()
+        self.ctx.mark = self.remote_now()
         self.ask("Druk KORT na elkaar op Play, 1, 2, 3 en Stop (wacht bij elke knop tot je muziek hoort), "
                  "en druk daarna op Enter")
-        _, lines = self.wait_for_log(list(LOG_MESSAGES), self.mark, 8)
+        _, lines = self.wait_for_log(list(LOG_MESSAGES), self.ctx.mark, 8)
         per_button, missing = {}, []
         for label, button, state in BUTTONS:
             pressed = any(f"Short press:{button}" in r for r in lines)

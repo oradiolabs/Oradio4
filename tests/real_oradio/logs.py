@@ -21,18 +21,19 @@ Created on December 9, 2026
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from oradiotest.patterns import matches
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED
-from oradiotest.real_oradio.base import Base
+from oradiotest.real_oradio.check import Check
 
 
-class Logs(Base):
+class Logs(Check):
     """Checks: Logs at startup and after the test, system after the test."""
 
     def check_logs_at_start(self):
         """LOG-01: system/kernel (journald, priority err+) and Oradio ERROR/CRITICAL from oradio.log."""
-        lines = self.log_lines_since(self.start_epoch)
+        lines = self.log_lines_since(self.ctx.start_epoch)
         _, sysout = self.r("sudo -n journalctl -b -p err -o cat --no-pager | grep -v '^$' | tail -200", 8)
         ora = [r for r in lines if re.search(r" - (ERROR|CRITICAL) - ", r)]
         self.classify_logs("Logs bij opstart", sysout.splitlines(), ora)
@@ -63,9 +64,9 @@ class Logs(Base):
     def check_logs_during_test(self):
         """LOG-02. The checks with steps can restart the Oradio; without -b, journalctl then also
         reads the boots before it, as far as the journal keeps them (only with persistent storage)."""
-        since = f"--since @{self.mark}" if self.mark else "-b"   # mark: start of the buttons test
+        since = f"--since @{self.ctx.mark}" if self.ctx.mark else "-b"   # mark: start of the buttons test
         _, out = self.r(f"sudo -n journalctl -p err {since} -o cat --no-pager", 8)
-        ora = [r for r in self.log_lines_since(self.mark) if re.search(r" - (ERROR|CRITICAL) - ", r)]
+        ora = [r for r in self.log_lines_since(self.ctx.mark) if re.search(r" - (ERROR|CRITICAL) - ", r)]
         self.classify_logs("Logs tijdens test", [l for l in out.splitlines() if l.strip()], ora)
 
     def check_no_crash(self):
@@ -74,7 +75,7 @@ class Logs(Base):
         # On a crash oradio-poststop.sh renames traceback.log to traceback1.log.
         _, out = self.r('cd ~/Oradio4/logging && for f in traceback.log traceback1.log traceback2.log crash.log; do '
                         '[ -s "$f" ] && { echo "== $f"; tail -n 5 "$f"; }; done; true', 8)
-        if out.strip() and self.start_epoch:
+        if out.strip() and self.ctx.start_epoch:
             self.record_outcome("Geen crash of traceback", REJECTED, reason="traceback- of crashlog niet leeg",
                              inhoud=out.splitlines()[-20:])
         elif out.strip():
@@ -96,7 +97,7 @@ class Logs(Base):
         celsius = float(t.group(1)) if t else None
         failed = self.failed_units()
         limit = self.cfg["max_temperature_c"]
-        evidence = {"get_throttled": thr.strip(), "temperatuur_c": celsius, "mislukte_diensten": failed}
+        evidence: dict[str, Any] = {"get_throttled": thr.strip(), "temperatuur_c": celsius, "mislukte_diensten": failed}
         if throttled is not None and throttled & 0xF000F:
             self.record_outcome("Systeem na test", REJECTED, reason="onderspanning of throttling (nu of eerder)",
                              **evidence)

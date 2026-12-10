@@ -135,8 +135,16 @@ def test_catalogue_and_code():
             if per_test.get(test) != c["id"]:
                 errors.append(f"{c['id']}.yaml: {test} bestaat niet of heeft geen @pytest.mark.check(\"{c['id']}\")")
 
-    # 3. Every code on the Oradio in the catalogue is in the named file, as a method of a
-    #    class, and is part of OradioRun
+    # 3. Every code on the Oradio in the catalogue is in the named file, as a method of its check
+    #    class (tests/real_oradio/) or of the run (oradiotest/real_oradio/)
+    classes: dict[str, type] = {}
+    for name, module in ro.modules().items():
+        found = [k for k in vars(module).values()
+                 if isinstance(k, type) and k.__module__ == module.__name__ and issubclass(k, ro.Check)]
+        if len(found) == 1:
+            classes[name] = found[0]
+        else:   # 6. Every check file has exactly one check class, and it inherits from Check
+            errors.append(f"tests/real_oradio/{name}.py: {len(found)} klassen die van Check erven, verwacht 1")
     for c in checks.values():
         for file, method in catalogue.code_paths(c):
             path = REPO / file
@@ -145,10 +153,11 @@ def test_catalogue_and_code():
                 continue
             methods = {f.name for k in ast.parse(path.read_text(encoding="utf-8")).body if isinstance(k, ast.ClassDef)
                        for f in k.body if isinstance(f, ast.FunctionDef)}
+            owner = classes.get(path.stem) if file.startswith("tests/real_oradio/") else ro.Run
             if method not in methods:
                 errors.append(f"{c['id']}.yaml: {file} heeft geen methode {method}")
-            elif not callable(getattr(ro.OradioRun, method, None)):
-                errors.append(f"{c['id']}.yaml: {method} zit niet in OradioRun")
+            elif owner is None or not callable(getattr(owner, method, None)):
+                errors.append(f"{c['id']}.yaml: {method} is geen methode van de checkklasse van {file}")
 
     # 4. Every outcome name the code records belongs to a check; and every 'uitslag' in the
     #    catalogue occurs in the code (otherwise nobody records that outcome)
@@ -160,24 +169,15 @@ def test_catalogue_and_code():
     errors += [f"{where} leggen '{n}' vast, maar geen check heeft die uitslag" for n in sorted(recorded - outcomes)]
     errors += [f"uitslag '{n}' komt niet voor in {where}" for n in sorted(outcomes) if f'"{n}"' not in source]
 
-    # 5. Every method name occurs once in the classes that make OradioRun: with two, the order of
-    #    the classes would silently decide which one runs
+    # 5. Every starting point check_<subject> occurs in one check file: the catalogue names it
+    #    by its method name. Helper methods may have the same name in two files.
     owners: dict[str, list[str]] = {}
-    for klass in ro.OradioRun.__mro__[1:-1]:
-        for name, value in vars(klass).items():
-            if callable(value) and not (name.startswith("__") and name.endswith("__")):
-                owners.setdefault(name, []).append(f"{klass.__module__}.{klass.__name__}")
-    errors += [f"methode {n} staat in meer klassen van OradioRun: {', '.join(k)}"
+    for name, klass in classes.items():
+        for method in dir(klass):
+            if method.startswith("check_") and callable(getattr(klass, method)):
+                owners.setdefault(method, []).append(f"tests/real_oradio/{name}.py")
+    errors += [f"startpunt {n} staat in meer checkbestanden: {', '.join(k)}"
                for n, k in sorted(owners.items()) if len(k) > 1]
-
-    # 6. Every check file has exactly one check class, and it inherits from Base, so pylint and
-    #    mypy know what it may use. A class that forgot Base is not part of OradioRun; point 3
-    #    then also reports its methods.
-    for name, module in ro.MODULES.items():
-        checks = [k for k in vars(module).values()
-                  if isinstance(k, type) and k.__module__ == module.__name__ and issubclass(k, ro.Base)]
-        if len(checks) != 1:
-            errors.append(f"tests/real_oradio/{name}.py: {len(checks)} klassen die van Base erven, verwacht 1")
 
     # 7. The order is set by volgorde alone. A starting point from the catalogue (code on a real
     #    Oradio in tests/real_oradio/) is named check_<subject>; helper methods are not.

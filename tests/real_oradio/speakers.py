@@ -30,7 +30,7 @@ import wave
 from typing import Any
 
 from oradiotest.report import PASSED, REJECTED, SKIPPED
-from oradiotest.real_oradio.base import Base
+from oradiotest.real_oradio.check import Check
 
 
 def phase_wav(frequency: float, duration: float, polarity: int, rate: int = 48000) -> bytes:
@@ -50,7 +50,7 @@ def phase_wav(frequency: float, duration: float, polarity: int, rate: int = 4800
     return buf.getvalue()
 
 
-class Speakers(Base):
+class Speakers(Check):
     """Checks: Speakers and phase."""
 
     def play_until_answer(self, command: str, question: str, choices: tuple[str, ...]) -> str:

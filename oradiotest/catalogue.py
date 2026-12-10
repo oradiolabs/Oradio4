@@ -80,7 +80,7 @@ def code_paths(check: dict) -> list[tuple[str, str]]:
 
 
 def code_on_oradio(check: dict) -> list[str]:
-    """The methods of OradioRun (oradiotest.real_oradio) that carry out this check."""
+    """The methods on a real Oradio that carry out this check (check_<subject>, or of the run)."""
     return [method for _, method in code_paths(check)]
 
 

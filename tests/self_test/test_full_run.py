@@ -45,6 +45,7 @@ from pathlib import Path
 import pytest
 
 from oradiotest import real_oradio as ro
+from oradiotest.real_oradio import context
 from oradiotest.real_oradio import run as run_module
 
 REPO = Path(__file__).resolve().parents[2]
@@ -144,11 +145,11 @@ def _run(tmp_path, monkeypatch, suite: str) -> tuple[dict, FakeTester]:
 
     tester = FakeTester()
     # Every place that asks the tester something reads through read_line
-    for module in (ro.base, run_module, ro.module("handover")):
+    for module in (context, run_module, ro.module("handover")):
         monkeypatch.setattr(module, "read_line", tester)
     # On the fake Oradio most log messages never appear: do not wait the full time
-    original = ro.base.Base.wait_for_log
-    monkeypatch.setattr(ro.base.Base, "wait_for_log",
+    original = context.RunContext.wait_for_log
+    monkeypatch.setattr(context.RunContext, "wait_for_log",
                         lambda self, patterns, since, timeout: original(self, patterns, since, min(timeout, 0.3)))
     # The fake Oradio does not restart: do not wait the full time for a restart
     restart = run_module.TestcaseOradio.wait_for_restart
@@ -167,10 +168,12 @@ def _run(tmp_path, monkeypatch, suite: str) -> tuple[dict, FakeTester]:
     for _, kind, method in ro.plan(suite, None):
         if kind == "code":
             # Bind the original method when the spy is made, not when it is called
-            def spy(self, *a, _m=method, _f=getattr(ro.OradioRun, method), **k):  # noqa: B008
+            # The check class that defines it; the run makes its objects after this patch
+            owner = next(k for k in ro.check_classes().values() if callable(getattr(k, method, None)))
+            def spy(self, *a, _m=method, _f=getattr(owner, method), **k):  # noqa: B008
                 tester.ran.append(_m)
                 return _f(self, *a, **k)
-            monkeypatch.setattr(ro.OradioRun, method, spy)
+            monkeypatch.setattr(owner, method, spy)
 
     reports = tmp_path / "reports"
     args = argparse.Namespace(host="127.0.0.1", config=str(config), user=None,
