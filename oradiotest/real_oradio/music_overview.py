@@ -142,7 +142,7 @@ def prepare_music_overview(cfg: dict):
                   f" sudo apt install {' '.join(MUSIC_OVERVIEW_PACKAGES)}")
             return
         print("Installeren met tools/pkg-helper.sh (vraagt mogelijk om je sudo-wachtwoord)...")
-        with tempfile.TemporaryDirectory(prefix="oradio_ec_pkg_") as tmp:
+        with tempfile.TemporaryDirectory(prefix="oradiotest_pkg_") as tmp:
             path = Path(tmp) / "pkg-helper.sh"
             path.write_bytes(helper)
             # Interactive: sudo may ask for the password on this terminal

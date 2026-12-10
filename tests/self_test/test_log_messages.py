@@ -58,7 +58,7 @@ def _info(recorder) -> list[str]:
     return [text for level, text in recorder.log if level == "info"]
 
 
-@pytest.mark.check("TST-24", "Stappen: de logmeldingen voor stick weg en opgestart schrijft de Oradio4 echt")
+@pytest.mark.check("TST-24")
 def test_stick_gone_in_the_log():
     harness = _harness()
     recorder = harness._Recorder()  # pylint: disable=protected-access
@@ -120,7 +120,7 @@ def test_stick_gone_in_the_log():
     assert not error, "\n".join(error)
 
 
-@pytest.mark.check("TST-25", "Stappen: na een herstart telt alleen de log van die opstart, ook met een achterlopende klok")
+@pytest.mark.check("TST-25")
 def test_log_of_this_boot(tmp_path):
     import os  # pylint: disable=import-outside-toplevel
     import subprocess  # pylint: disable=import-outside-toplevel
@@ -245,7 +245,7 @@ def _written_by_main(fragment: str, templates, tokens) -> bool:
 def _messages_waited_for() -> dict[str, str]:
     """{log message: where it is waited for}: the 'log' of every step in the catalogue, the
     LOG_MESSAGES of every check in tests/real_oradio/, and the boot marker of the framework."""
-    from oradiotest import real_oradio as ec  # pylint: disable=import-outside-toplevel
+    from oradiotest import real_oradio as ro  # pylint: disable=import-outside-toplevel
     from oradiotest.real_oradio import base  # pylint: disable=import-outside-toplevel
     found = {base.STARTUP_MARK: "oradiotest/real_oradio/base.py (STARTUP_MARK)"}
     for c in catalogue.load():
@@ -253,13 +253,13 @@ def _messages_waited_for() -> dict[str, str]:
             log = step.get("log")
             for message in (log if isinstance(log, list) else [log] if log else []):
                 found[re.sub(r"\{[^{}]*\}", _WILDCARD, message)] = f"{c['id']} stap {nr}"
-    for name, module in ec.MODULES.items():
+    for name, module in ro.MODULES.items():
         for message in getattr(module, "LOG_MESSAGES", ()):
             found[re.sub(r"\{[^{}]*\}", _WILDCARD, message)] = f"tests/real_oradio/{name}.py"
     return found
 
 
-@pytest.mark.check("TST-24", "Stappen: de logmeldingen voor stick weg en opgestart schrijft de Oradio4 echt")
+@pytest.mark.check("TST-24")
 def test_every_log_message_is_written():
     templates, tokens = _templates_and_tokens()
     messages = _messages_waited_for()

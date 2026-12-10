@@ -22,12 +22,11 @@ from __future__ import annotations
 
 import re
 import shlex
-import subprocess
 import time
 
 from oradiotest import device
 from oradiotest.real_oradio.config import INCOMPLETE, PASSED, REJECTED
-from oradiotest.real_oradio.base import Base
+from oradiotest.real_oradio.base import MIXER_CGET, Base
 
 # Measure the volume knob (MCP3021 at 0x4D) and the mixer value together, about 5 times per second.
 # Per line: "<adc> <mixer>" (-1 if a measurement fails). Read only.
@@ -41,7 +40,7 @@ while time.monotonic() < end:
         d = b.read_i2c_block_data(0x4D, 0x00, 2); adc = ((d[0] & 0x3F) << 6) | (d[1] >> 2)
     except Exception:
         adc = -1
-    o = subprocess.run(["amixer", "-c", "0", "cget", "name=Digital Playback Volume"],
+    o = subprocess.run(["amixer", "-c", "0", "cget", "name=Digital Playback Volume"],   # as MIXER_CGET
                        capture_output=True, text=True).stdout
     m = re.search(r": values=(\d+)", o)
     print(adc, int(m.group(1)) if m else -1, flush=True)
@@ -120,7 +119,7 @@ class Volume(Base):
         Raises ValueError when they cannot be read."""
         if not self.main:
             raise ValueError(f"waarden uit Main/ niet te lezen ({self.main_error})")
-        _, out = self.r("amixer -c 0 cget name='Digital Playback Volume'", 10)
+        _, out = self.r(MIXER_CGET, 10)
         m = re.search(r"max=(\d+)", out)
         if not m:
             raise ValueError("mixerbereik niet te lezen (amixer)")
@@ -172,11 +171,9 @@ class Volume(Base):
         """Run VOLUME_PY on the Oradio and follow its lines live, until the volume followed the knob
         in both directions or the time is up: (what was measured, followed)."""
         limit = float(v["timeout_s"])
-        command = self.o.ssh_command() + ["bash -c " + shlex.quote(
-            f"$HOME/.venv/bin/python3 -c {shlex.quote(VOLUME_PY)} {self.cfg['i2c_bus']} {limit}")]
-        # pylint: disable-next=consider-using-with  # read live while the tester turns the knob
-        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                   stderr=subprocess.STDOUT, text=True, env=self.o.env)
+        # Read live while the tester turns the knob
+        process = self.o.popen(f"$HOME/.venv/bin/python3 -c {shlex.quote(VOLUME_PY)} {self.cfg['i2c_bus']} {limit}",
+                               output=True, text=True)
         watch = KnobWatch(v["min_range_mixer"])
         deadline = time.monotonic() + limit + 5
         try:

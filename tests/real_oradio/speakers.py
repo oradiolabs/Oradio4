@@ -56,12 +56,9 @@ class Speakers(Base):
     def play_until_answer(self, command: str, question: str, choices: tuple[str, ...]) -> str:
         """Play a sound on the Oradio over and over until the tester answers.
         The sound runs as a background loop on the Oradio and is stopped after the answer."""
-        marker = "oradio_ec_geluid"
+        marker = "oradiotest_geluid"
         loop = f"while true; do {command} >/dev/null 2>&1; sleep 0.7; done"
-        # pylint: disable-next=consider-using-with  # plays while the tester listens; stopped below
-        process = subprocess.Popen(self.o.ssh_command() + ["bash -c " + shlex.quote(f"bash -c {shlex.quote(loop)} {marker}")],
-                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                   stderr=subprocess.DEVNULL, env=self.o.env)
+        process = self.o.popen(f"bash -c {shlex.quote(loop)} {marker}")   # plays while the tester listens; stopped below
         try:
             while True:
                 choice = self.ask(question).lower()

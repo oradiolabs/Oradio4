@@ -9,13 +9,13 @@
 #
 # Created on December 9, 2026
 # @author:        Henk Stevens & Olaf Mastenbroek & Onno Janssen
-# @copyright:     Stichting Oradio
+# @copyright:     Copyright 2026, Oradio Stichting
 # @license:       GNU General Public License (GPL)
-# @organization:  Stichting Oradio
+# @organization:  Oradio Stichting
 # @version:       1
-# @email:         info@stichtingoradio.nl
+# @email:         oradioinfo@stichtingoradio.nl
 # @status:        Development
-# @purpose:       fake ssh: skip the options and the host, run the command locally as "the Oradio".
+# @summary:       fake ssh: skip the options and the host, run the command locally as "the Oradio".
 #     Oradio paths outside the home folder point to $FAKE_ORADIO/root (see ../root/).
 while [ $# -gt 0 ]; do case "$1" in -o|-O|-p|-i|-l) shift 2;; -*) shift;; *) break;; esac; done
 shift

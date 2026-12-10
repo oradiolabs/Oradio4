@@ -44,7 +44,7 @@ from pathlib import Path
 
 import pytest
 
-from oradiotest import real_oradio as ec
+from oradiotest import real_oradio as ro
 from oradiotest.real_oradio import run as run_module
 
 REPO = Path(__file__).resolve().parents[2]
@@ -144,11 +144,11 @@ def _run(tmp_path, monkeypatch, suite: str) -> tuple[dict, FakeTester]:
 
     tester = FakeTester()
     # Every place that asks the tester something reads through read_line
-    for module in (ec.base, run_module, ec.module("handover")):
+    for module in (ro.base, run_module, ro.module("handover")):
         monkeypatch.setattr(module, "read_line", tester)
     # On the fake Oradio most log messages never appear: do not wait the full time
-    original = ec.base.Base.wait_for_log
-    monkeypatch.setattr(ec.base.Base, "wait_for_log",
+    original = ro.base.Base.wait_for_log
+    monkeypatch.setattr(ro.base.Base, "wait_for_log",
                         lambda self, patterns, since, timeout: original(self, patterns, since, min(timeout, 0.3)))
     # The fake Oradio does not restart: do not wait the full time for a restart
     restart = run_module.TestcaseOradio.wait_for_restart
@@ -158,19 +158,19 @@ def _run(tmp_path, monkeypatch, suite: str) -> tuple[dict, FakeTester]:
     sleep = time.sleep
     monkeypatch.setattr(time, "sleep", lambda s: sleep(min(s, 0.05)))
     # The acceptance test runs from the tag of the release: here the checkout plays that tag
-    monkeypatch.setattr(ec.module("identity"), "checkout_tag", lambda repo: ("v4.0.0", True))
+    monkeypatch.setattr(ro.module("identity"), "checkout_tag", lambda repo: ("v4.0.0", True))
     # Run the handover also when not everything passed (on the fake Oradio it never does)
     monkeypatch.setattr(run_module, "after_passed_test", frozenset)
 
     # Keep track of which code of the plan really ran
     tester.ran = []
-    for _, kind, method in ec.plan(suite, None):
+    for _, kind, method in ro.plan(suite, None):
         if kind == "code":
             # Bind the original method when the spy is made, not when it is called
-            def spy(self, *a, _m=method, _f=getattr(ec.Acceptance, method), **k):  # noqa: B008
+            def spy(self, *a, _m=method, _f=getattr(ro.OradioRun, method), **k):  # noqa: B008
                 tester.ran.append(_m)
                 return _f(self, *a, **k)
-            monkeypatch.setattr(ec.Acceptance, method, spy)
+            monkeypatch.setattr(ro.OradioRun, method, spy)
 
     reports = tmp_path / "reports"
     args = argparse.Namespace(host="127.0.0.1", config=str(config), user=None,
@@ -181,7 +181,7 @@ def _run(tmp_path, monkeypatch, suite: str) -> tuple[dict, FakeTester]:
 
 
 @pytest.mark.parametrize("suite", ["functioneel", "eindcontrole"])
-@pytest.mark.check("TST-23", "Op de Oradio: een volledige run tegen een nep-Oradio, zonder fout in het script")
+@pytest.mark.check("TST-23")
 def test_full_run(tmp_path, monkeypatch, suite):
     report, tester = _run(tmp_path, monkeypatch, suite)
     checks = report["checks"]
@@ -189,19 +189,19 @@ def test_full_run(tmp_path, monkeypatch, suite):
     # The run was not aborted, all code from the plan ran (choosing the Oradio and the run
     # itself are not part of it), and every check with steps has an outcome
     assert "afgebroken" not in report["extra"], report["extra"]["afgebroken"]
-    plan = ec.plan(suite, None)
+    plan = ro.plan(suite, None)
     code = [m for _, kind, m in plan if kind == "code"]
     assert tester.ran == code, f"niet gedraaid: {[m for m in code if m not in tester.ran]}"
     steps = {c["id"] for _, kind, c in plan if kind == "stappen"}
     assert steps - set(checks) == set(), f"geen uitslag voor: {sorted(steps - set(checks))}"
 
     # Every check of the run is in the report, also the checks of the framework itself
-    expected = {c["id"] for c in ec.expected_checks(suite)}
+    expected = {c["id"] for c in ro.expected_checks(suite)}
     assert expected - set(checks) == set(), f"niet in het rapport: {sorted(expected - set(checks))}"
     for cid in ("CON-01", "CON-02", "RUN-01"):
-        assert checks[cid]["status"] == ec.PASSED, f"{cid}: {checks[cid]}"
+        assert checks[cid]["status"] == ro.PASSED, f"{cid}: {checks[cid]}"
     # Off in the config: skipped with a reason (test_wifi_ssid is empty here)
-    assert checks["NET-01"]["status"] == ec.SKIPPED and "test_wifi_ssid" in checks["NET-01"]["opmerking"]
+    assert checks["NET-01"]["status"] == ro.SKIPPED and "test_wifi_ssid" in checks["NET-01"]["opmerking"]
 
     # No check incomplete because of a bug in the script, or without an outcome from the code
     errors = {cid: c["opmerking"] for cid, c in checks.items()
@@ -210,7 +210,7 @@ def test_full_run(tmp_path, monkeypatch, suite):
 
     # The parts that must always work also work on the fake Oradio
     for cid in ("ID-01", "ID-02", "ID-03", "SW-01", "SYS-02"):
-        assert checks[cid]["status"] == ec.PASSED, f"{cid}: {checks[cid]}"
+        assert checks[cid]["status"] == ro.PASSED, f"{cid}: {checks[cid]}"
     if suite == "eindcontrole":
         assert any("Oradio Identifier" in v for v in tester.questions), "de oplevering is niet gedraaid"
         assert "geheim123" not in json.dumps(report), "wachtwoord van de klantwifi in het rapport"

@@ -45,6 +45,7 @@ FOLDER = Path(__file__).resolve().parent.parent / "tests" / "catalogue"
 SIMULATED_ORADIO = "tests/simulated_oradio"  # pytest tests of checks from the catalogue
 CODE_FOLDERS = ("tests/real_oradio", "oradiotest/real_oradio")  # code on a real Oradio
 SELF_TEST_FOLDER = "tests/self_test"  # pytest tests of TST checks
+SELF_TEST_TITLES = FOLDER.parent / "self_test" / "titles.yaml"  # TST ID -> title
 SUITES = ("regressie", "functioneel", "eindcontrole")
 ON_ORADIO = ("functioneel", "eindcontrole")
 SELF_TEST = "TST-"          # checks of the test library itself: no YAML
@@ -79,7 +80,7 @@ def code_paths(check: dict) -> list[tuple[str, str]]:
 
 
 def code_on_oradio(check: dict) -> list[str]:
-    """The methods of Acceptance (oradiotest.real_oradio) that carry out this check."""
+    """The methods of OradioRun (oradiotest.real_oradio) that carry out this check."""
     return [method for _, method in code_paths(check)]
 
 
@@ -169,6 +170,14 @@ def load(folder: Path = FOLDER) -> list[dict]:
 def for_suite(checks: list[dict], suite: str) -> list[dict]:
     """The checks of one suite."""
     return [c for c in checks if suite in c["suites"]]
+
+
+def self_test_titles(path: Path = SELF_TEST_TITLES) -> dict[str, str]:
+    """The titles of the TST checks (the test library itself), from tests/self_test/titles.yaml."""
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    if not isinstance(data, dict):
+        raise InvalidCheck(f"{Path(path).name}: geen lijst van ID: titel")
+    return {str(k): str(v) for k, v in data.items()}
 
 
 def per_id(checks: list[dict]) -> dict[str, dict]:

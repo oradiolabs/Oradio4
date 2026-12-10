@@ -1,0 +1,32 @@
+# Titles of the checks of the test library itself (TST-), in Dutch like the report.
+# A test in tests/self_test/ has only the ID: @pytest.mark.check("TST-04"); the title comes from
+# here, as the title of a check of the Oradio comes from tests/catalogue/<ID>.yaml.
+# TST-03 checks that every TST ID in a marker is here, and every ID here is used.
+# TST-02, TST-13 and TST-16 are not in use.
+TST-01: De catalogus (tests/catalogue/) is geldig
+TST-03: Catalogus en code horen bij elkaar
+TST-04: 'Eindcontrole: de USB-leestest leest dd-uitvoer juist en oordeelt juist'
+TST-05: 'Eindcontrole: leestest staat uit = overgeslagen, zonder commando'
+TST-06: 'Eindcontrole: USB hardware keurt bestandssysteem, snelheid en serienummer'
+TST-07: 'Eindcontrole: USB communicatie leest alleen kernelmeldingen onder niveau err'
+TST-08: 'Eindcontrole: logregels krijgen het juiste oordeel (afkeur, ruis, tester)'
+TST-09: 'Eindcontrole: volumeknop wordt beoordeeld op bereik en meebewegen'
+TST-10: 'Eindcontrole: alleen Oradio4''s komen in aanmerking, elk apparaat één keer'
+TST-11: 'Eindcontrole: knipperen gebruikt de leds uit de code op de Oradio en een eigen stopbestand'
+TST-12: 'Eindcontrole: template = standaardwaarden; config bevat alleen bekende instellingen'
+TST-14: 'Eindcontrole: de commit van de software komt uit het versiebestand van de Oradio'
+TST-15: 'Eindcontrole: SW-01 eist een release-tag, met de tests van dezelfde tag'
+TST-17: 'Stappen: zelfde vragen als de eindcontrole, j/n/q, met opmerking en issue'
+TST-18: 'Stappen: log, actie en herstart worden op de Oradio gecontroleerd'
+TST-19: 'Catalogus: onbekende velden, losse regressie-ID''s en uitvoering buiten de testmappen geweigerd, volgorde telt'
+TST-20: Het rapport maskeert wachtwoorden, tokens en wifinamen
+TST-21: 'Eindcontrole: de grenzen uit Main/ bestaan en worden juist gelezen'
+TST-22: 'Eindcontrole: de lichtsensor wordt beoordeeld met de grenzen uit Main/'
+TST-23: 'Op de Oradio: een volledige run tegen een nep-Oradio, zonder fout in het script'
+TST-24: 'Stappen: de logmeldingen voor stick weg en opgestart schrijft de Oradio4 echt'
+TST-25: 'Stappen: na een herstart telt alleen de log van die opstart, ook met een achterlopende klok'
+TST-26: 'Op de Oradio: logs en systeem na de test, en de oplevering, komen na alle andere checks'
+TST-27: 'Op de Oradio: elke check van de run staat in het rapport, met een reden als hij niet draaide'
+TST-28: 'Op de Oradio: een fout antwoord bij luidsprekers en fase vraagt door, zoals bij n'
+TST-29: 'Eindcontrole: SYS-02 vergelijkt alleen major.minor van de Python-versie'
+TST-30: 'Eindcontrole: NET-01 keurt een ander netwerk af; zonder instelling onvolledig'

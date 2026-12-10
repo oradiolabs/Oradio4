@@ -9,11 +9,11 @@
 #
 # Created on December 1, 2026
 # @author:        Henk Stevens & Olaf Mastenbroek & Onno Janssen
-# @copyright:     Stichting Oradio
+# @copyright:     Copyright 2026, Oradio Stichting
 # @license:       GNU General Public License (GPL)
-# @organization:  Stichting Oradio
+# @organization:  Oradio Stichting
 # @version:       1
-# @email:         info@stichtingoradio.nl
+# @email:         oradioinfo@stichtingoradio.nl
 # @status:        Development
-# @purpose:       Fake journalctl for the simulated Oradio: see _fake.py
+# @summary:       Fake journalctl for the simulated Oradio: see _fake.py
 exec "${ORADIOTEST_PYTHON:-python3}" "$(dirname "$0")/_fake.py" journalctl "$@"

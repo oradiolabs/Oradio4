@@ -36,7 +36,7 @@ from oradiotest.interaction import ConsoleInteraction, StopRequested
 from oradiotest.report import Report, git_info
 
 if TYPE_CHECKING:
-    from oradiotest.real_oradio import Acceptance
+    from oradiotest.real_oradio import OradioRun
 from oradiotest.real_oradio.config import DEFAULT_CONFIG, INCOMPLETE, PASSED, REJECTED, REPO, SKIPPED
 from oradiotest.real_oradio.music_overview import prepare_music_overview
 from oradiotest.real_oradio.plan import (
@@ -60,7 +60,7 @@ class TestcaseOradio:
     """What a step of a check may do on the Oradio (oradiotest.testcases): run a command,
     and wait for messages in oradio.log."""
 
-    def __init__(self, check: Acceptance):
+    def __init__(self, check: OradioRun):
         self.check = check
         self.clock_fallback = False  # the last now() used the clock of this computer
 
@@ -147,8 +147,8 @@ def start(args, suite: str) -> int:
         print("\nGestopt voor de test begon; er is niets verzameld.")
         return 1
     # Built on first use from all checks in tests/real_oradio/, which import this module
-    from oradiotest.real_oradio import acceptance_class  # pylint: disable=import-outside-toplevel
-    check = acceptance_class()(args, cfg, suite)
+    from oradiotest.real_oradio import oradio_run_class  # pylint: disable=import-outside-toplevel
+    check = oradio_run_class()(args, cfg, suite)
     check.run(pw or None)
     return 0 if check.final_status == PASSED else 1
 

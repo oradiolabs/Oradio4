@@ -175,10 +175,7 @@ class Choosing(Base):
     def blink_until_answer(self, o: Oradio, question: str, pins: list[int]) -> bool:
         """Blink all LEDs of this Oradio while the tester answers j/n."""
         stop_file = f"{BLINK_STOP}_{uuid.uuid4().hex[:8]}"
-        # pylint: disable-next=consider-using-with  # runs while the tester answers; stopped below
-        process = subprocess.Popen(o.ssh_command() + ["bash -c " + shlex.quote(blink_script(stop_file, pins))],
-                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                   stderr=subprocess.DEVNULL, env=o.env)
+        process = o.popen(blink_script(stop_file, pins))   # runs while the tester answers; stopped below
         try:
             return self.yes_no(question)
         finally:

@@ -74,7 +74,7 @@ def case(*steps: dict, **fields) -> dict:
 VALUES = {"serienummer": "47b1a5c3", "softwareversie": "v4.0.0", "testwifi": "Oradio"}
 
 
-@pytest.mark.check("TST-17", "Stappen: zelfde vragen als de eindcontrole, j/n/q, met opmerking en issue")
+@pytest.mark.check("TST-17")
 def test_questions_and_answers():
     step = {"doe": "Open het scherm.", "verwacht": "Serienummer {serienummer}."}
     # j = passed
@@ -99,7 +99,7 @@ def test_questions_and_answers():
     assert [r["id"] for r in stop.value.results] == ["TC-01"] and stop.value.results[0]["status"] == INCOMPLETE
 
 
-@pytest.mark.check("TST-18", "Stappen: log, actie en herstart worden op de Oradio gecontroleerd")
+@pytest.mark.check("TST-18")
 def test_checks_on_the_oradio():
     log_step = {"doe": "Sluit de voeding aan.", "verwacht": "Stick ontbreekt.", "log": "→ StateUSBAbsent"}
     # Log only: the tester presses Enter, the log decides
@@ -136,7 +136,7 @@ def test_checks_on_the_oradio():
     assert r["status"] == INCOMPLETE
 
 
-@pytest.mark.check("TST-19", "Catalogus: onbekende velden, losse regressie-ID's en uitvoering buiten de testmappen geweigerd, volgorde telt")
+@pytest.mark.check("TST-19")
 def test_load(tmp_path):
     def write(cid, text):
         (tmp_path / f"{cid}.yaml").write_text(f"id: {cid}\ntitel: t\n" + text, encoding="utf-8")

@@ -92,7 +92,7 @@ def run_music_tool(work: Path, script: bytes, timeout: float) -> tuple[subproces
 class Handover(RmsAccess):
     """Checks: Handover, in the acceptance test only, after a test that passed completely (HND-01 to HND-05)."""
 
-    def s13_customer_wifi(self):
+    def handover_customer_wifi(self):
         """Optional, part of the handover after a passed test: save the customer's wifi profile, as
         wifi_service.networkmanager_add does (connection name = SSID), without activating it.
         Password via stdin, never in the report or log. Empty SSID = skip: the customer then sets up
@@ -141,16 +141,16 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
     RETENTIONS = {"a": ("all", "alles"), "j": ("year", "afgelopen jaar"),
                   "k": ("quarter", "afgelopen kwartaal"), "m": ("month", "afgelopen maand")}
 
-    def s13_identifier(self):
+    def handover_identifier(self):
         """HND-02: the Oradio Identifier in RMS."""
         self.rms_setting("identification", "13 Oradio Identifier", "rms_id", lambda v: v,
                          lambda hint: self.ask(f"Oradio Identifier ({hint}):"))
 
-    def s13_environment(self):
+    def handover_environment(self):
         """HND-03: the environment in RMS."""
         self.rms_option("environment", "13 Omgeving", "rms_omgeving", self.ENVIRONMENTS)
 
-    def s13_retention(self):
+    def handover_retention(self):
         """HND-04: the retention in RMS."""
         self.rms_option("retention", "13 Bewaartermijn", "rms_bewaartermijn", self.RETENTIONS)
 
@@ -237,7 +237,7 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
             self.record_step(setting.step, REJECTED, reason="RMS bevestigt de waarde niet", in_rms_na=stored or None,
                              **evidence)
 
-    def s13_music_overview(self):
+    def handover_music_overview(self):
         """Muziek_overzicht.pdf on the stick, made with tools/USB_Muziek2pdf.sh without installing
         anything on the Oradio.
 
@@ -265,7 +265,7 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         names = self.music_names()
         if names is None:
             return
-        work = Path(tempfile.mkdtemp(prefix="oradio_ec_pdf_"))
+        work = Path(tempfile.mkdtemp(prefix="oradiotest_pdf_"))
         try:
             copy_music_layout(work / "stick" / "Muziek", names)
             run, output = run_music_tool(work, script, mo["timeout_s"])
@@ -322,11 +322,11 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         retention (stored in RMS when there is RMS access), the music overview on the stick, then
         remove the test wifi (optional)."""
         self.handover_done = True
-        self.s13_customer_wifi()
-        self.s13_identifier()
-        self.s13_environment()
-        self.s13_retention()
-        self.s13_music_overview()
+        self.handover_customer_wifi()
+        self.handover_identifier()
+        self.handover_environment()
+        self.handover_retention()
+        self.handover_music_overview()
         _, out = self.r("nmcli -t -f NAME,TYPE,AUTOCONNECT connection show", 5)
         self.report["nm_profielen_voor_oplevering"] = [l for l in out.splitlines() if "wireless" in l]
         test = self.cfg["test_wifi_ssid"]

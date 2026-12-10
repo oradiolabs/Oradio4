@@ -81,14 +81,18 @@ The rules, guarded by regression test TST-03:
 
 - **A check of the Oradio has a YAML file.** The regression test uses only the ID:
   `@pytest.mark.check("VOL-01")`; the title comes from the YAML.
-- **A check of the test library itself** has an ID starting with `TST-`, no YAML, lives in
-  `tests/self_test/`, and has a title in the marker: `@pytest.mark.check("TST-04", "Eindcontrole: de leestest oordeelt juist")`.
+- **A check of the test library itself** has an ID starting with `TST-`, no YAML, and lives in
+  `tests/self_test/`. Its marker has only the ID, `@pytest.mark.check("TST-04")`; the title is in
+  `tests/self_test/titles.yaml`.
 - `regressie` in suites goes with a pytest test in `uitvoering`, and that test has the marker
   with the same ID. Forget a YAML or mistype an ID, and the regression test turns red.
 - `functioneel` or `eindcontrole` in suites needs `stappen` or code on the Oradio.
 - Every `uitvoering` in `tests/real_oradio/` or `oradiotest/real_oradio/` exists: the file, with the
   method in a class.
 - Every step the code in those two folders records belongs to a check, and the other way round.
+- The order on the Oradio is `volgorde`, nothing else. A method name `sNN_` marks a starting point
+  from the catalogue: `NN` is the number at the start of its `stap` (the step number in the
+  report), and it goes up with `volgorde`. Helper methods have no `sNN_` prefix.
 
 Unit tests in `tests/unit/` are outside these rules; they go into the report per file as
 UNIT-<module>.
@@ -115,7 +119,7 @@ A check that needs code is a method in a file per subject:
 Every file has one class with the methods of that subject, and that class inherits from `Base`
 (`oradiotest/real_oradio/base.py`); helper classes in the same file (such as `KnobWatch` in
 `volume.py`) do not inherit from `Base` and are not part of the checks. The framework loads all files in this folder and combines
-the classes into `Acceptance`; a check uses the framework through `self` (`self.r(...)` for a
+the classes into `OradioRun`; a check uses the framework through `self` (`self.r(...)` for a
 command on the Oradio, `self.judge(...)` for a question, `self.record_step(...)` for the
 outcome). A new subject is therefore a new file with a class; nothing else is needed.
 

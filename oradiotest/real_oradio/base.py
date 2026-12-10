@@ -61,6 +61,9 @@ t("adc", adc)
 print(json.dumps(o))
 '''
 
+# The volume control of the Oradio, read with amixer (the mixer value and its maximum)
+MIXER_CGET = "amixer -c 0 cget name='Digital Playback Volume'"
+
 # The line the Oradio software writes at every start (Main/oradio_control.py); TST-24 checks it
 STARTUP_MARK = "STARTUP imports done"
 
@@ -131,7 +134,6 @@ class Base:  # pylint: disable=too-many-instance-attributes
             "test_id": str(uuid.uuid4()),
             "datum_tijd": datetime.now().astimezone().isoformat(timespec="seconds"),
             "host": cfg["host"],
-            "script_versie": "7.0",
         }
         # The Oradio under test: set by choose_oradio(), before any check runs
         self.o: Oradio = None  # type: ignore[assignment]
@@ -244,7 +246,7 @@ class Base:  # pylint: disable=too-many-instance-attributes
 
     def mixer(self) -> int | None:
         """The mixer value of the Oradio (Digital Playback Volume); None when not readable."""
-        _, out = self.r("amixer -c 0 cget name='Digital Playback Volume'", 5)
+        _, out = self.r(MIXER_CGET, 5)
         m = re.search(r": values=(\d+)", out)
         return int(m.group(1)) if m else None
 

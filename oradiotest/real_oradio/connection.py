@@ -97,7 +97,7 @@ class _Lookup:
             self.attempts.append(f"powershell.exe niet te starten: {e}")
             return []
         output = p.stdout.decode("utf-8", errors="replace").replace("\x00", "").replace("\ufeff", "")
-        found = [r for r in (r.strip() for r in output.splitlines()) if _is_ipv4(r)]
+        found = [r for r in (r.strip() for r in output.splitlines()) if _is_ip(r, v4_only=True)]
         if not found:
             error = p.stderr.decode("utf-8", errors="replace")
             if re.search(r"onbekend|No such host|not known|niet bekend", error, re.I):
@@ -133,20 +133,28 @@ class _Lookup:
             return []
 
 
-def _is_ipv4(text: str) -> bool:
+def _is_ip(text: str, v4_only: bool = False) -> bool:
+    """Whether text is an IP address (with v4_only: an IPv4 address)."""
     try:
-        ipaddress.IPv4Address(text)
-        return True
+        address = ipaddress.ip_address(text)
     except ValueError:
         return False
+    return address.version == 4 or not v4_only
 
 
-def _is_ip(host: str) -> bool:
-    try:
-        ipaddress.ip_address(host)
-        return True
-    except ValueError:
-        return False
+def _candidates(lookup: _Lookup, skip_fallback: Callable[[], bool] = lambda: False):
+    """Every IPv4 address of the name, once, in the order of the lookup methods: (ip, method, all
+    addresses that method gave). The system's own lookup is not started when skip_fallback() is
+    true: under WSL it is only a fallback, and it waits seconds for a DNS timeout on .local."""
+    tried: set[str] = set()
+    for func, method in lookup.methods():
+        if func == lookup.via_system and skip_fallback():
+            return
+        found = list(dict.fromkeys(func()))
+        for ip in found:
+            if ip not in tried:
+                tried.add(ip)
+                yield ip, method, found
 
 
 def resolve_address(host: str) -> tuple[str | None, str]:
@@ -159,18 +167,14 @@ def resolve_address(host: str) -> tuple[str | None, str]:
         return host, "IP-adres uit de config"
     lookup = _Lookup(host)
     tried: list[str] = []
-    for func, method in lookup.methods():
-        candidates = list(dict.fromkeys(func()))
-        for ip in candidates:
-            if ip in tried:
-                continue
-            tried.append(ip)
-            if ssh_port_open(ip):
-                skipped = [t for t in tried if t != ip]
-                note = f"; geen SSH op {', '.join(skipped)}" if skipped else ""
-                others = [c for c in candidates if c != ip and c not in tried]
-                note += f"; ook gevonden: {', '.join(others)}" if others else ""
-                return ip, method + note
+    for ip, method, found in _candidates(lookup):
+        tried.append(ip)
+        if ssh_port_open(ip):
+            skipped = tried[:-1]
+            note = f"; geen SSH op {', '.join(skipped)}" if skipped else ""
+            others = [c for c in found if c not in tried]
+            note += f"; ook gevonden: {', '.join(others)}" if others else ""
+            return ip, method + note
     if tried:
         return None, f"{host} gevonden als {', '.join(tried)}, maar SSH (poort 22) antwoordt niet"
     return None, f"{host} {lookup.failure()}"
@@ -184,14 +188,10 @@ def resolve_all(host: str) -> tuple[list[tuple[str, str]], str]:
     lookup = _Lookup(host)
     tried: list[str] = []
     found: list[tuple[str, str]] = []
-    for func, method in lookup.methods():
-        if found and func == lookup.via_system:
-            break  # under WSL only a fallback: it waits seconds for a DNS timeout on .local
-        for ip in dict.fromkeys(func()):
-            if ip not in tried:
-                tried.append(ip)
-                if ssh_port_open(ip):
-                    found.append((ip, method))
+    for ip, method, _ in _candidates(lookup, skip_fallback=lambda: bool(found)):
+        tried.append(ip)
+        if ssh_port_open(ip):
+            found.append((ip, method))
     if found or not tried:
         return found, "" if found else lookup.failure()
     return found, f"gevonden als {', '.join(tried)}, maar SSH (poort 22) antwoordt niet"
@@ -218,7 +218,7 @@ echo "PINCTRL=$(command -v pinctrl >/dev/null && sudo -n pinctrl get >/dev/null 
 # STOP LED; Oradio code is not touched, and the LEDs are as before once the question has been answered.
 # Every blink has a stop file of its own (blink_script), so an answer given before the script has
 # started still stops that blink, and no stop file of an earlier blink can stop it.
-BLINK_STOP = "/tmp/oradio_ec_blink_stop"
+BLINK_STOP = "/tmp/oradiotest_blink_stop"
 
 BLINK_SH = r'''
 F=%s
@@ -297,7 +297,7 @@ class Oradio:
 
     def __init__(self, host: str, user: str, password: str | None):
         self.host, self.user = host, user
-        self.tmp = Path(tempfile.mkdtemp(prefix="oradio_ec_"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="oradiotest_"))
         self.ctl = self.tmp / "ctl"
         self.known_hosts = self.tmp / "known_hosts"
         self.env = os.environ.copy()
@@ -331,13 +331,21 @@ class Oradio:
         except subprocess.TimeoutExpired:
             return 124, f"time-out na {timeout}s"
 
+    def popen(self, script: str, *, output: bool = False, text: bool = False) -> subprocess.Popen:
+        """Start a shell script on the Oradio without waiting for it: for output read line by line
+        (output=True: stdout and stderr in one pipe), or for something that runs while the tester
+        answers (output=False). The caller stops it and waits for it."""
+        target = subprocess.PIPE if output else subprocess.DEVNULL
+        # pylint: disable-next=consider-using-with  # the caller stops it and waits for it
+        return subprocess.Popen(self.ssh_command() + ["bash -c " + shlex.quote(script)],
+                                stdin=subprocess.DEVNULL, stdout=target,
+                                stderr=subprocess.STDOUT if output else subprocess.DEVNULL,
+                                text=text, env=self.env)
+
     def run_stream(self, script: str, timeout: float, on_line) -> tuple[int, str]:
         """As run(), but hands every output line to on_line(line) as soon as it arrives, so a long
         command can show its progress. Lines end at a newline or a carriage return (dd progress)."""
-        cmd = self.ssh_command() + ["bash -c " + shlex.quote(script)]
-        # pylint: disable-next=consider-using-with  # read line by line below, then waited for
-        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, env=self.env)
+        p = self.popen(script, output=True)
         lines: queue.Queue = queue.Queue()
         stdout = p.stdout
         assert stdout is not None  # stdout=PIPE

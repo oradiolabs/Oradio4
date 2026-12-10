@@ -26,8 +26,7 @@ Created on December 9, 2026
         @pytest.mark.check("VOL-01")
     A check of the Oradio has a YAML file in tests/catalogue/: it holds the title, the suites and
     this test under 'uitvoering'. A check of the test library itself has an ID starting with TST-,
-    no YAML, and a title in the marker (in Dutch, like the report):
-        @pytest.mark.check("TST-04", "Eindcontrole: de USB-leestest oordeelt juist")
+    no YAML, and its title in tests/self_test/titles.yaml (in Dutch, like the report).
     TST-03 checks that link.
     Tests without a marker (the unit tests in tests/unit/) go into the report per file, as
     UNIT-<file name>.
@@ -61,8 +60,8 @@ def pytest_configure(config):
     # Before any Oradio import: pytest imports the test files after this hook. A conftest.py that
     # imports Oradio code calls activate() itself, because pytest may load it before this hook.
     simulated_oradio.activate()
-    config.addinivalue_line("markers", "check(id, title=None): tie this test to a fixed check ID;"
-                            " the title comes from tests/catalogue/<id>.yaml, except for TST checks")
+    config.addinivalue_line("markers", "check(id): tie this test to a fixed check ID; the title comes"
+                            " from tests/catalogue/<id>.yaml, or tests/self_test/titles.yaml for TST checks")
 
 
 ##### Fixtures: the building blocks #######################
@@ -137,19 +136,20 @@ def probe():
 _titles: dict[str, str] = {}
 
 
-def _title(check_id: str, from_marker: str) -> str:
+def _title(check_id: str, fallback: str) -> str:
     if not _titles:
         try:
             _titles.update({c["id"]: c["titel"] for c in catalogue.load()})
-        except catalogue.InvalidCheck:
-            pass  # TST-03 reports the error; the report falls back on the marker
-    return _titles.get(check_id) or from_marker
+            _titles.update(catalogue.self_test_titles())
+        except (catalogue.InvalidCheck, OSError):
+            pass  # TST-01 and TST-03 report the error; the report falls back on the test name
+    return _titles.get(check_id) or fallback
 
 
 def _check_of(item) -> tuple[str, str]:
     marker = item.get_closest_marker("check")
     if marker and marker.args:
-        return marker.args[0], _title(marker.args[0], marker.args[1] if len(marker.args) > 1 else item.name)
+        return marker.args[0], _title(marker.args[0], item.name)
     stem = Path(str(item.fspath)).stem
     return f"UNIT-{_short_stem(stem)}", f"Unittest {stem}"
 

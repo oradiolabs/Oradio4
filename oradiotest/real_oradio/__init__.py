@@ -48,7 +48,7 @@ Created on December 9, 2026
       tests/real_oradio/        the checks themselves, one file per subject; every file has a class
                               with methods the catalogue points to with
                               uitvoering: tests/real_oradio/<file>.py::<method>
-    Acceptance is the framework plus all classes from tests/real_oradio/ together. A check uses the
+    OradioRun is the framework plus all classes from tests/real_oradio/ together. A check uses the
     framework through self; it does not call a method of another check file (what checks share is
     declared in Base, see oradiotest/README.md).
 """
@@ -57,10 +57,9 @@ import importlib.util
 import sys
 from functools import cache
 
-from oradiotest import device  # noqa: F401  (the regression test uses ec.device)
+from oradiotest import device  # noqa: F401  (the self tests use ro.device)
 from oradiotest.real_oradio.base import Base
 from oradiotest.real_oradio.config import DEFAULT_CONFIG, INCOMPLETE, PASSED, REJECTED, REPO, SKIPPED  # noqa: F401
-from oradiotest.real_oradio.choose import Choosing
 from oradiotest.real_oradio.plan import (  # noqa: F401
     check_id,
     checks,
@@ -118,16 +117,17 @@ def _classes(m) -> list[type]:
 
 
 @cache
-def acceptance_class() -> type:
+def oradio_run_class() -> type:
     """The framework plus all classes from tests/real_oradio/, built once on first use."""
-    return type("Acceptance", (Run, Choosing, *[k for m in modules().values() for k in _classes(m)], Base),
+    # Run brings Choosing and Base along; every check class inherits from Base as well
+    return type("OradioRun", (Run, *[k for m in modules().values() for k in _classes(m)]),
                 {"__doc__": "The framework plus all checks from tests/real_oradio/."})
 
 
 def __getattr__(name: str):
-    """Acceptance and MODULES are built on first use (PEP 562), not on import."""
-    if name == "Acceptance":
-        return acceptance_class()
+    """OradioRun and MODULES are built on first use (PEP 562), not on import."""
+    if name == "OradioRun":
+        return oradio_run_class()
     if name == "MODULES":
         return modules()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
