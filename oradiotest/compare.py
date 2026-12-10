@@ -61,7 +61,7 @@ def as_markdown(headers, rows) -> str:
 def as_excel(headers, rows, path: Path) -> None:
     """The table as an Excel file, with a colour per status."""
     from openpyxl import Workbook  # pylint: disable=import-outside-toplevel
-    from openpyxl.styles import Font, PatternFill, Alignment  # pylint: disable=import-outside-toplevel
+    from openpyxl.styles import Alignment, Font, PatternFill  # pylint: disable=import-outside-toplevel
 
     workbook = Workbook()
     sheet = workbook.active

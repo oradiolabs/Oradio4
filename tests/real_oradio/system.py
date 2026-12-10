@@ -25,8 +25,8 @@ from typing import Any
 
 from oradiotest.log_contract import POWER_PROFILE_ERROR, POWER_SUPPLY, STATE_ERROR
 from oradiotest.patterns import matches
-from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 from oradiotest.real_oradio.check import Check
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 
 # HUSB238 PD_STATUS0 decoding (see Main/power_service.py)
 
@@ -76,7 +76,7 @@ class System(Check):
         lines = self.log_lines_since(self.ctx.start_epoch)
         _, out = self.r("for s in oradio mpd NetworkManager; do echo \"$s=$(systemctl is-active $s)\"; done;"
                            " echo NRESTART=$(systemctl show oradio -p NRestarts --value)", 8)
-        d = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+        d = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
         not_ok = [k for k in ("oradio", "mpd", "NetworkManager") if d.get(k) != "active"]
         state_err = [r for r in lines if matches(r, [STATE_ERROR.text])]
         failed = self.failed_units()
@@ -90,7 +90,7 @@ class System(Check):
     def check_storage(self):
         """STO-01: root file system writable and enough free space."""
         _, out = self.r("echo \"OPTIONS=$(findmnt -no OPTIONS /)\"; echo \"FREE_KB=$(df -Pk / | awk 'NR==2{print $4}')\"", 5)
-        d = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+        d = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
         options = d.get("OPTIONS", "").split(",")
         free_mb = int(d["FREE_KB"]) // 1024 if d.get("FREE_KB", "").isdigit() else None
         evidence: dict[str, Any] = {"opties": d.get("OPTIONS"), "vrij_mb": free_mb}

@@ -26,7 +26,6 @@ import subprocess
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
-from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 from oradiotest.real_oradio.connection import (
     BLINK_STOP,
     PROBE_SH,
@@ -40,6 +39,7 @@ from oradiotest.real_oradio.connection import (
     sort_probes,
 )
 from oradiotest.real_oradio.context import OUTCOME_CONNECTION, RunContext
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 
 
 class Choosing(RunContext):

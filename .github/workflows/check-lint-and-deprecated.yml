@@ -108,12 +108,19 @@ jobs:
           # -----------------------------------------------------------------
           # Ruff – the test library (oradiotest/ and the checks in tests/).
           # F: pyflakes (unused imports and variables, f-strings without placeholders, undefined
-          # names), E9: syntax errors, B: bugbear (likely bugs), PLE: pylint errors, UP: deprecations.
+          # names), E and W: pycodestyle (without E501: line length is free, as in .pylintrc),
+          # B: bugbear (likely bugs), PLE: pylint errors, UP: deprecations, I: import order.
+          # E301-E306 (blank lines) are preview rules: only those are switched on with --preview
+          # (explicit-preview-rules). Main/ is first-party, so imports of Oradio modules
+          # (constants, messaging, ...) sort the same everywhere. Fix locally with --fix.
           # Pylint and mypy cover the library and the checks on a real Oradio further down.
           # -----------------------------------------------------------------
           echo "### 🧹 Ruff analysis results (test library)" >> "$RESULT_FILE"
           ruff_tests=$(ruff check oradiotest tests/real_oradio tests/self_test tests/simulated_oradio \
-            --select F,E9,B,PLE,UP --target-version py311 \
+            --select F,E,W,B,PLE,UP,I --ignore E501 \
+            --preview --config lint.explicit-preview-rules=true \
+            --extend-select E301,E302,E303,E304,E305,E306 \
+            --config 'src = [".", "Main"]' --target-version py311 \
             --output-format=concise 2>&1)
           echo "$ruff_tests" >> "$RESULT_FILE"
           count_ruff_tests=$(printf '%s\n' "$ruff_tests" | grep -Ec '^[^:]+:[0-9]+:[0-9]+: [A-Z]+[0-9]+' || true)

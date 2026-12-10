@@ -26,10 +26,10 @@ import subprocess
 from pathlib import Path
 
 from oradiotest.real_oradio.config import REPO
-from oradiotest.real_oradio.context import OUTCOME_CONNECTION, RunContext
-from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED, git_info
 from oradiotest.real_oradio.connection import Aborted
+from oradiotest.real_oradio.context import OUTCOME_CONNECTION, RunContext
 from oradiotest.real_oradio.rms_api import RmsAccess
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED, git_info
 
 
 def software_commit(gitinfo: str) -> str:
@@ -117,7 +117,7 @@ true  # the exit code must reflect the SSH connection, not whether the last look
             last = (out.strip().splitlines() or ["geen melding"])[-1][:200]
             self.record_outcome(OUTCOME_CONNECTION, REJECTED, reason=f"SSH niet bereikbaar ({last})", uitvoer=out[-300:])
             raise Aborted("geen SSH-verbinding")
-        info = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+        info = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
         if info.get("ORADIO4", "").strip() != "ja":
             found = info.get("ORADIO_DIRS", "").split()
             self.record_outcome("Oradio4", REJECTED,

@@ -33,11 +33,18 @@ from typing import Any
 
 from oradiotest import device
 from oradiotest.interaction import ConsoleInteraction
-from oradiotest.log_contract import ANSI, LOG_DIR, LOG_FILES, STARTUP_IMPORTS_DONE, TIMESTAMP, TIMESTAMP_FORMAT
+from oradiotest.log_contract import (
+    ANSI,
+    LOG_DIR,
+    LOG_FILES,
+    STARTUP_IMPORTS_DONE,
+    TIMESTAMP,
+    TIMESTAMP_FORMAT,
+)
 from oradiotest.patterns import matches, missing
+from oradiotest.real_oradio.connection import Oradio
 from oradiotest.real_oradio.plan import check_id
 from oradiotest.real_oradio.terminal import read_line
-from oradiotest.real_oradio.connection import Oradio
 from oradiotest.report import INCOMPLETE
 
 # Read-only I2C readout, run with the smbus2 from the Oradio venv.
@@ -121,6 +128,7 @@ def _filled(source: str, **values: object) -> str:
 
 LOG_PY = _filled(_LOG_PY_SOURCE, STARTUP_MARK=STARTUP_MARK, LOG_DIR=LOG_DIR, ANSI=ANSI, TIMESTAMP=TIMESTAMP,
                  LOG_FILES=LOG_FILES, TIMESTAMP_FORMAT=TIMESTAMP_FORMAT)
+
 
 # RunContext holds the state of the run and what checks share, declared here in one place; the
 # usual limit on attributes does not apply.

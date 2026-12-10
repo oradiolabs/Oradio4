@@ -23,16 +23,15 @@ Created on December 9, 2026
 """
 
 import json
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
-
-import subprocess
 
 import pytest
 
 from oradiotest import device
-from oradiotest.interaction import ConsoleInteraction
 from oradiotest import real_oradio as ro
+from oradiotest.interaction import ConsoleInteraction
 from oradiotest.real_oradio.config import merge_config
 from oradiotest.real_oradio.plan import after_passed_test
 

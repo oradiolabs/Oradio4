@@ -196,6 +196,7 @@ def resolve_all(host: str) -> tuple[list[tuple[str, str]], str]:
         return found, "" if found else lookup.failure()
     return found, f"gevonden als {', '.join(tried)}, maar SSH (poort 22) antwoordt niet"
 
+
 # Searching for several Oradios: when the host in the config is a plain .local name (oradio.local),
 # the names the Oradios give themselves on a network with more of them are tried as well:
 # avahi on the Oradio renames oradio.local to oradio-2.local, oradio-3.local, ... on a name conflict.
@@ -241,9 +242,11 @@ echo "$SAVED" | while IFS= read -r line; do
 done
 '''
 
+
 def blink_script(stop_file: str, pins: list[int]) -> str:
     """BLINK_SH for one blink of these pins: it ends when stop_file appears (at most 60 s)."""
     return BLINK_SH % (shlex.quote(stop_file), ",".join(str(int(p)) for p in pins))
+
 
 def sort_probes(probes: list[tuple[str, str, str, int, str]]) -> tuple[list[dict], list[dict], list[dict]]:
     """Sort the answers of PROBE_SH per address: (name, ip, method, exit code, output) ->
@@ -255,7 +258,7 @@ def sort_probes(probes: list[tuple[str, str, str, int, str]]) -> tuple[list[dict
     seen: dict[str, str] = {}
     for name, ip, method, code, out in probes:
         head = out.split(device.SEPARATOR, 1)[0]  # the source files after it are not key=value lines
-        info = dict(l.split("=", 1) for l in head.splitlines() if "=" in l)
+        info = dict(line.split("=", 1) for line in head.splitlines() if "=" in line)
         entry: dict[str, Any] = {"naam": name, "ip": ip, "gevonden": method, "hostnaam": info.get("HOSTNAME"),
                                  "serienummer": info.get("SERIAL", "").strip() or None}
         if code == 255 or "ORADIO4=" not in out:
@@ -282,15 +285,19 @@ def sort_probes(probes: list[tuple[str, str, str, int, str]]) -> tuple[list[dict
             oradio4s.append(entry)
     return oradio4s, others, failed
 
+
 TIP_NOT_FOUND = ("Staat de Oradio aan en op het testnetwerk? Geef anders het IP-adres mee: --host <ip>"
                  " (op de Oradio: hostname -I)")
+
 
 class NotChosen(Exception):
     """Several Oradios found and the tester chose none of them: nothing is tested, no report."""
 
+
 class Aborted(Exception):
     """Only for what makes every further test impossible: no SSH connection, the Oradio no longer
     reachable, or the device is not an Oradio4. The test stops and the report is written."""
+
 
 class Oradio:
     """SSH connection with multiplexing: one password entry, fast successive commands."""

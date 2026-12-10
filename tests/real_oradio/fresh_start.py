@@ -25,9 +25,8 @@ import re
 import time
 
 from oradiotest.log_contract import STARTUP_WEB_SERVICE
-from oradiotest.report import PASSED, REJECTED, SKIPPED
 from oradiotest.real_oradio.check import Check
-
+from oradiotest.report import PASSED, REJECTED, SKIPPED
 
 
 class FreshStart(Check):

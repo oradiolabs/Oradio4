@@ -32,25 +32,23 @@ from pathlib import Path
 
 from oradiotest import testcases as tc
 from oradiotest.interaction import ConsoleInteraction, StopRequested
-
+from oradiotest.real_oradio.check_files import check_objects, entry_points
+from oradiotest.real_oradio.choose import Choosing
 from oradiotest.real_oradio.config import DEFAULT_CONFIG, REPO, merge_config
-from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED, Report, git_info
+from oradiotest.real_oradio.connection import Aborted, NotChosen
+from oradiotest.real_oradio.context import OUTCOME_STILL_REACHABLE
 from oradiotest.real_oradio.music_overview import prepare_music_overview
 from oradiotest.real_oradio.plan import (
     after_passed_test,
     check_id,
     checks_of,
+    expected_checks,
     in_suite,
     plan,
-    expected_checks,
     titles,
 )
 from oradiotest.real_oradio.terminal import Ticker, password_input, read_line
-from oradiotest.real_oradio.connection import Aborted, NotChosen
-from oradiotest.real_oradio.context import OUTCOME_STILL_REACHABLE
-from oradiotest.real_oradio.check_files import check_objects, entry_points
-from oradiotest.real_oradio.choose import Choosing
-
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED, Report, git_info
 
 BOOT_ID = "/proc/sys/kernel/random/boot_id"
 
@@ -99,6 +97,7 @@ class TestcaseOradio:
         # Wait visibly: after a restart that can take minutes
         with Ticker("Wacht op de Oradio-log: " + ", ".join(f"'{m}'" for m in messages), within):
             return self.run.wait_for_log(messages, since, within)
+
 
 def start(args, suite: str) -> int:
     """Start the acceptance test or the functional test on a real Oradio4."""

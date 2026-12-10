@@ -41,6 +41,7 @@ def _free_port() -> int:
 def web_url():
     """Start the web server of the simulated Oradio on a free port."""
     import uvicorn  # pylint: disable=import-outside-toplevel
+
     import web_server  # pylint: disable=import-outside-toplevel
 
     port = _free_port()

@@ -25,8 +25,8 @@ from typing import Any
 
 from oradiotest.log_contract import REJECTING_LINE
 from oradiotest.patterns import matches
-from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 from oradiotest.real_oradio.check import Check
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 
 
 class Logs(Check):
@@ -68,7 +68,7 @@ class Logs(Check):
         since = f"--since @{self.ctx.mark}" if self.ctx.mark else "-b"   # mark: start of the buttons test
         _, out = self.r(f"sudo -n journalctl -p err {since} -o cat --no-pager", 8)
         ora = [r for r in self.log_lines_since(self.ctx.mark) if re.search(REJECTING_LINE, r)]
-        self.classify_logs("Logs tijdens test", [l for l in out.splitlines() if l.strip()], ora)
+        self.classify_logs("Logs tijdens test", [line for line in out.splitlines() if line.strip()], ora)
 
     def check_no_crash(self):
         """LOG-03: no traceback or crash log."""

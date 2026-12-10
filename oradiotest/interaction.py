@@ -34,7 +34,7 @@ Created on December 9, 2026
 
 from dataclasses import dataclass
 
-from oradiotest.report import REJECTED, PASSED
+from oradiotest.report import PASSED, REJECTED
 
 STOP_ANSWERS = ("q", "quit")
 INDENT = " " * 19   # below the status line: status (11) + check ID (8)

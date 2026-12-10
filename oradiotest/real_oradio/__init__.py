@@ -65,20 +65,7 @@ from oradiotest.real_oradio.check_files import (  # noqa: F401
     module,
     modules,
 )
-from oradiotest.real_oradio.context import RunContext  # noqa: F401
 from oradiotest.real_oradio.config import DEFAULT_CONFIG, REPO  # noqa: F401
-from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED  # noqa: F401
-from oradiotest.real_oradio.plan import (  # noqa: F401
-    check_id,
-    checks,
-    checks_of,
-    expected_checks,
-    in_suite,
-    plan,
-    outcome_ids,
-    titles,
-)
-from oradiotest.real_oradio.run import Run, start  # noqa: F401
 from oradiotest.real_oradio.connection import (  # noqa: F401
     BLINK_SH,
     PROBE_SH,
@@ -90,3 +77,16 @@ from oradiotest.real_oradio.connection import (  # noqa: F401
     resolve_all,
     sort_probes,
 )
+from oradiotest.real_oradio.context import RunContext  # noqa: F401
+from oradiotest.real_oradio.plan import (  # noqa: F401
+    check_id,
+    checks,
+    checks_of,
+    expected_checks,
+    in_suite,
+    outcome_ids,
+    plan,
+    titles,
+)
+from oradiotest.real_oradio.run import Run, start  # noqa: F401
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED  # noqa: F401

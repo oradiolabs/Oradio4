@@ -26,10 +26,10 @@ import shlex
 import time
 
 from oradiotest.patterns import matches
-from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED
-from oradiotest.real_oradio.terminal import Ticker, progress_bar
 from oradiotest.real_oradio.check import Check
 from oradiotest.real_oradio.context import RunContext
+from oradiotest.real_oradio.terminal import Ticker, progress_bar
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED
 
 # Check the USB content, on the Oradio (system python3, read only). Returns JSON with:
 # - presets: per button whether the name in presets.json belongs to a folder in Muziek or a
@@ -333,7 +333,7 @@ true
 '''
         with Ticker("USB-stick zelf controleren", 10):
             _, out = self.r(script, 10)
-        info = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+        info = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
         self.run_data["usb_hardware"] = info
         device = info.get("DEVICE", "")
         if not device:
@@ -402,7 +402,7 @@ true
                              uitvoer=out[-300:])
             return
         patterns = self.cfg["usb"]["kernel_patterns"]
-        found = list(dict.fromkeys(l for l in out.splitlines() if matches(l, patterns)))
+        found = list(dict.fromkeys(line for line in out.splitlines() if matches(line, patterns)))
         if found:
             self.record_outcome("USB communicatie", REJECTED, reason=f"{len(found)} verdachte kernelmelding(en)",
                              meldingen=found[:20])

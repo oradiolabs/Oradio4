@@ -24,8 +24,8 @@ from typing import Any
 
 from oradiotest.log_contract import BUTTON_SHORT_PRESS, STATE_CHANGED
 from oradiotest.patterns import matches
-from oradiotest.report import PASSED, REJECTED
 from oradiotest.real_oradio.check import Check
+from oradiotest.report import PASSED, REJECTED
 
 # (label for the tester, message on the bus, state that follows)
 BUTTONS = [("Play", "ButtonPlay", "StatePlay"),

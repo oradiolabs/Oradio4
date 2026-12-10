@@ -128,7 +128,7 @@ def run_on_oradio(args) -> int:
 
 def compare(args) -> int:
     """python -m oradiotest compare: a table of several reports, as Markdown or Excel."""
-    from oradiotest.compare import table, as_markdown, as_excel  # pylint: disable=import-outside-toplevel
+    from oradiotest.compare import as_excel, as_markdown, table  # pylint: disable=import-outside-toplevel
     paths = [Path(p) for pattern in args.reports for p in glob.glob(pattern)]
     if not paths:
         print("Geen rapporten gevonden")

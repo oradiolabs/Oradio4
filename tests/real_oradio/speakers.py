@@ -29,8 +29,8 @@ import time
 import wave
 from typing import Any
 
-from oradiotest.report import PASSED, REJECTED, SKIPPED
 from oradiotest.real_oradio.check import Check
+from oradiotest.report import PASSED, REJECTED, SKIPPED
 
 
 def phase_wav(frequency: float, duration: float, polarity: int, rate: int = 48000) -> bytes:

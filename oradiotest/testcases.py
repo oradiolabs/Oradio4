@@ -32,7 +32,7 @@ from typing import Any
 
 from oradiotest.interaction import StopRequested
 from oradiotest.patterns import missing
-from oradiotest.report import REJECTED, PASSED, INCOMPLETE
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 
 LOG_WITHIN_S = 20
 RESTART_WITHIN_S = 180

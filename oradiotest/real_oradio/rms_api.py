@@ -51,6 +51,7 @@ def rms_call(base_url: str, key: str, path: str, body: dict | None = None) -> di
         raise ValueError("onverwacht antwoord van RMS")
     return result
 
+
 def http_error_text(e: urllib.error.HTTPError) -> str:
     """RMS's own explanation from an error response (Joomla API format), if there is one."""
     try:
@@ -59,6 +60,7 @@ def http_error_text(e: urllib.error.HTTPError) -> str:
         return str(err.get("title") or err.get("detail") or body.get("message") or "")
     except (ValueError, AttributeError, OSError, TypeError, IndexError):
         return ""
+
 
 def rms_check_key(base_url: str, key: str) -> tuple[bool, str]:
     """Checks address and key once, with the status of a serial that does not exist:

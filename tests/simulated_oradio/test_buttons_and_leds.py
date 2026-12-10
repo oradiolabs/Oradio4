@@ -25,9 +25,9 @@ import time
 import pytest
 
 # Import only after the oradiotest plugin has loaded (simulation active)
-from gpio_service import GPIOService, LEDS, BUTTONS
-from touch_buttons import TouchButtons, DEBOUNCE_SECONDS, LONG_PRESS_DURATION
-from constants import BUTTON_SHORT_PRESS, BUTTON_LONG_PRESS, BUTTON_PLAY
+from constants import BUTTON_LONG_PRESS, BUTTON_PLAY, BUTTON_SHORT_PRESS
+from gpio_service import BUTTONS, LEDS, GPIOService
+from touch_buttons import DEBOUNCE_SECONDS, LONG_PRESS_DURATION, TouchButtons
 
 
 @pytest.fixture(scope="module")

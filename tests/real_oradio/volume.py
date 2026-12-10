@@ -25,9 +25,9 @@ import shlex
 import time
 
 from oradiotest import device
-from oradiotest.report import INCOMPLETE, PASSED, REJECTED
-from oradiotest.real_oradio.context import MIXER_CGET
 from oradiotest.real_oradio.check import Check
+from oradiotest.real_oradio.context import MIXER_CGET
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 
 # Measure the volume knob (MCP3021 at 0x4D) and the mixer value together, about 5 times per second.
 # Per line: "<adc> <mixer>" (-1 if a measurement fails). Read only.
@@ -47,6 +47,7 @@ while time.monotonic() < end:
     print(adc, int(m.group(1)) if m else -1, flush=True)
     time.sleep(0.2)
 '''
+
 
 def rank_correlation(x: list[int], y: list[int]) -> float | None:
     """Spearman rank correlation: 1 = y always rises along with x, 0 = no relation."""

@@ -83,9 +83,11 @@ def read_line(prompt: str, secret: bool = False) -> str:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
         os.close(fd)
 
+
 def password_input(prompt: str) -> str:
     """Password prompt: one * per character, backspace erases the last character."""
     return read_line(prompt, secret=True)
+
 
 class Ticker:
     """A status line that keeps moving while a long remote command runs, so the tester sees the test
@@ -140,6 +142,7 @@ class Ticker:
         """Print a line above the ticker."""
         self._clear()
         print(line, flush=True)
+
 
 def progress_bar(fraction: float, width: int = 20) -> str:
     """A text progress bar, for example "[#####---------------]  25%"."""

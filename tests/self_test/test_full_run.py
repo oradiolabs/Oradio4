@@ -170,6 +170,7 @@ def _run(tmp_path, monkeypatch, suite: str) -> tuple[dict, FakeTester]:
             # Bind the original method when the spy is made, not when it is called
             # The check class that defines it; the run makes its objects after this patch
             owner = next(k for k in ro.check_classes().values() if callable(getattr(k, method, None)))
+
             def spy(self, *a, _m=method, _f=getattr(owner, method), **k):  # noqa: B008
                 tester.ran.append(_m)
                 return _f(self, *a, **k)

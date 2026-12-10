@@ -41,6 +41,7 @@ def fetch_tool(script_source: str, filename: str) -> bytes:
             return resp.read()
     return (Path(os.path.expanduser(script_source)).parent / filename).read_bytes()
 
+
 MUSIC_OVERVIEW_PACKAGES = ["python3-reportlab", "fonts-dejavu-core"]
 
 SYSTEM_PYTHON = "/usr/bin/python3"   # the interpreter USB_Muziek2pdf.sh calls
@@ -72,6 +73,7 @@ def pip_folder() -> Path | None:
             else Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"))
     return base / "oradio-eindcontrole" / f"python{version}" if version else None
 
+
 def system_python_ok() -> bool:
     """Whether /usr/bin/python3 can be called. On a Mac without the command line tools it is
     only a stub that opens an install window, so check for those first."""
@@ -80,6 +82,7 @@ def system_python_ok() -> bool:
     if sys.platform == "darwin":
         return subprocess.run(["xcode-select", "-p"], capture_output=True, check=False).returncode == 0
     return True
+
 
 def reportlab_ready() -> bool:
     """Whether the system Python USB_Muziek2pdf.sh uses finds reportlab (from the system, or from
@@ -97,10 +100,12 @@ def reportlab_ready() -> bool:
         return True
     return False
 
+
 def music_overview_ready() -> bool:
     """Whether USB_Muziek2pdf.sh can build the PDF with everything it wants on this computer:
     reportlab, and (where apt can provide it) the DejaVu font for accented characters."""
     return reportlab_ready() and (Path(DEJAVU).exists() or not shutil.which("apt-get"))
+
 
 def install_reportlab_pip() -> bool:
     """reportlab with pip, into our own folder, for /usr/bin/python3 only: no sudo, nothing
@@ -116,6 +121,7 @@ def install_reportlab_pip() -> bool:
     code = subprocess.run([SYSTEM_PYTHON, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
                            "--upgrade", "--target", str(folder), REPORTLAB_PIP], check=False).returncode
     return code == 0 and reportlab_ready()
+
 
 def prepare_music_overview(cfg: dict):
     """Before the test: make sure this computer can build the music overview, so that a password

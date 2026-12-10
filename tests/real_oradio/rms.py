@@ -22,15 +22,13 @@ from __future__ import annotations
 
 import time
 import urllib.error
-import urllib.request
 from datetime import datetime
 from typing import Any
 
 from oradiotest.log_contract import RMS_POST_FAILED, RMS_SYSTEM_INFO_SENT
 from oradiotest.patterns import matches
-from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 from oradiotest.real_oradio.rms_api import RmsAccess, http_error_text
-
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 
 # Allowance for clock skew between the Oradio and the RMS server, both on NTP
 CLOCK_SKEW_S = 60

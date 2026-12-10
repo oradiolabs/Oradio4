@@ -24,7 +24,7 @@ import pytest
 
 from oradiotest import catalogue, testcases
 from oradiotest.interaction import ConsoleInteraction, StopRequested
-from oradiotest.report import REJECTED, PASSED, INCOMPLETE
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 
 
 class FakeTester(ConsoleInteraction):

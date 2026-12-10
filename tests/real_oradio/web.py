@@ -23,8 +23,8 @@ from __future__ import annotations
 import time
 
 from oradiotest.log_contract import WEB_ACTIVE, WEB_COMMAND, WEB_IDLE, WEB_PAGE_SERVED
-from oradiotest.report import PASSED, REJECTED
 from oradiotest.real_oradio.check import Check
+from oradiotest.report import PASSED, REJECTED
 
 # The log messages this check waits for, from the log contract
 WAITED_FOR = (WEB_ACTIVE.text, WEB_PAGE_SERVED.text, WEB_COMMAND.filled(command="play"), WEB_IDLE.text)

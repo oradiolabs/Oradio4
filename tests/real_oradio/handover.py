@@ -28,15 +28,14 @@ import stat
 import subprocess
 import tempfile
 import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Any
 
 from oradiotest.real_oradio import music_overview
-from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED
 from oradiotest.real_oradio.music_overview import DEJAVU, fetch_tool
 from oradiotest.real_oradio.rms_api import RmsAccess, RmsSetting, http_error_text
 from oradiotest.real_oradio.terminal import read_line
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED
 
 
 def copy_music_layout(music: Path, names: bytes) -> None:
@@ -120,7 +119,7 @@ echo "PSK_OK=$( [ "$(sudo -n nmcli --escape no -s -g 802-11-wireless-security.ps
 echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
 '''
         _, out = self.r(script, 15, stdin=password + "\n")
-        d = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+        d = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
         ssid_nm = d.get("SSID_OPGESLAGEN", "")
         evidence: dict[str, Any] = {"ssid": ssid, "ssid_opgeslagen": ssid_nm, "autoconnect": d.get("AUTOCONNECT"),
                                     "nmcli_rc": d.get("RC"), "wachtwoord_gelijk": d.get("PSK_OK"), "actief_netwerk": d.get("ACTIEF"),
@@ -306,7 +305,7 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         on_stick = put.stdout.decode(errors="replace").strip()
         copy = self.file_name("Muziek_overzicht.pdf")
         copy.write_bytes(data)
-        counts = next((l for l in output.splitlines() if re.search(r"\d+ folders, \d+ mp3 files", l)), "")
+        counts = next((line for line in output.splitlines() if re.search(r"\d+ folders, \d+ mp3 files", line)), "")
         evidence: dict[str, Any] = {"bron": source, "aantallen": counts, "bytes": len(data), "kopie": str(copy),
                                     "lettertype": "DejaVu" if Path(DEJAVU).exists() else "Helvetica (geen DejaVu op de testcomputer)"}
         if put.returncode == 0 and on_stick == str(len(data)):
@@ -328,7 +327,7 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         self.handover_retention()
         self.handover_music_overview()
         _, out = self.r("nmcli -t -f NAME,TYPE,AUTOCONNECT connection show", 5)
-        self.run_data["nm_profielen_voor_oplevering"] = [l for l in out.splitlines() if "wireless" in l]
+        self.run_data["nm_profielen_voor_oplevering"] = [line for line in out.splitlines() if "wireless" in line]
         test = self.cfg["test_wifi_ssid"]
         tw = self.run_data.setdefault("testwifi", {})
         if not self.cfg["remove_test_wifi"]:

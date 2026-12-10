@@ -23,9 +23,16 @@ Created on December 8, 2026
 
 import pytest
 
-from messaging import VOLUME_CHANGED, I2C_READ_FAILED
-from volume_control import (VolumeControl, MCP3021_ADDRESS, READ_DATA_REGISTER, VOL_MIN, VOL_MAX,
-                            VOLUME_CONTROL_MASTER, POLLING_FAIL_INTERVAL)
+from messaging import I2C_READ_FAILED, VOLUME_CHANGED
+from volume_control import (
+    MCP3021_ADDRESS,
+    POLLING_FAIL_INTERVAL,
+    READ_DATA_REGISTER,
+    VOL_MAX,
+    VOL_MIN,
+    VOLUME_CONTROL_MASTER,
+    VolumeControl,
+)
 
 
 def set_knob(i2c, adc: int) -> None:
