@@ -23,6 +23,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from oradiotest.log_contract import REJECTING_LINE
 from oradiotest.patterns import matches
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 from oradiotest.real_oradio.check import Check
@@ -35,7 +36,7 @@ class Logs(Check):
         """LOG-01: system/kernel (journald, priority err+) and Oradio ERROR/CRITICAL from oradio.log."""
         lines = self.log_lines_since(self.ctx.start_epoch)
         _, sysout = self.r("sudo -n journalctl -b -p err -o cat --no-pager | grep -v '^$' | tail -200", 8)
-        ora = [r for r in lines if re.search(r" - (ERROR|CRITICAL) - ", r)]
+        ora = [r for r in lines if re.search(REJECTING_LINE, r)]
         self.classify_logs("Logs bij opstart", sysout.splitlines(), ora)
 
     def classify_logs(self, name: str, system: list[str], oradio: list[str]):
@@ -66,7 +67,7 @@ class Logs(Check):
         reads the boots before it, as far as the journal keeps them (only with persistent storage)."""
         since = f"--since @{self.ctx.mark}" if self.ctx.mark else "-b"   # mark: start of the buttons test
         _, out = self.r(f"sudo -n journalctl -p err {since} -o cat --no-pager", 8)
-        ora = [r for r in self.log_lines_since(self.ctx.mark) if re.search(r" - (ERROR|CRITICAL) - ", r)]
+        ora = [r for r in self.log_lines_since(self.ctx.mark) if re.search(REJECTING_LINE, r)]
         self.classify_logs("Logs tijdens test", [l for l in out.splitlines() if l.strip()], ora)
 
     def check_no_crash(self):

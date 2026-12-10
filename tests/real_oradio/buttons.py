@@ -22,6 +22,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from oradiotest.log_contract import BUTTON_SHORT_PRESS, STATE_CHANGED
+from oradiotest.patterns import matches
 from oradiotest.report import PASSED, REJECTED
 from oradiotest.real_oradio.check import Check
 
@@ -31,8 +33,9 @@ BUTTONS = [("Play", "ButtonPlay", "StatePlay"),
            ("2", "ButtonPreset2", "StatePreset2"),
            ("3", "ButtonPreset3", "StatePreset3"),
            ("Stop", "ButtonStop", "StateStop")]
-# The log messages this check waits for; TST-24 checks that Main/ writes them
-LOG_MESSAGES = tuple(m for _, button, state in BUTTONS for m in (f"Short press:{button}", f"→ {state}"))
+# The log messages this check waits for, from the log contract: per button the press and the state
+WAITED_FOR = tuple(m for _, button, state in BUTTONS
+                   for m in (BUTTON_SHORT_PRESS.filled(button=button), STATE_CHANGED.filled(state=state)))
 
 
 class Buttons(Check):
@@ -45,11 +48,11 @@ class Buttons(Check):
         self.ctx.mark = self.remote_now()
         self.ask("Druk KORT na elkaar op Play, 1, 2, 3 en Stop (wacht bij elke knop tot je muziek hoort), "
                  "en druk daarna op Enter")
-        _, lines = self.wait_for_log(list(LOG_MESSAGES), self.ctx.mark, 8)
+        _, lines = self.wait_for_log(list(WAITED_FOR), self.ctx.mark, 8)
         per_button, missing = {}, []
         for label, button, state in BUTTONS:
-            pressed = any(f"Short press:{button}" in r for r in lines)
-            state_seen = any(f"→ {state}" in r for r in lines)
+            pressed = any(matches(r, [BUTTON_SHORT_PRESS.filled(button=button)]) for r in lines)
+            state_seen = any(matches(r, [STATE_CHANGED.filled(state=state)]) for r in lines)
             per_button[label] = {"knopdruk": pressed, "toestand": state_seen}
             if not (pressed and state_seen):
                 missing.append(label)

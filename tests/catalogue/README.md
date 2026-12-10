@@ -123,7 +123,8 @@ Or `uitvoering` for the regression test with `stappen` for a real Oradio (like W
 | `na_geslaagde_test` | no | `true`: the code runs only after a test that passed completely (the handover, HND-01 to 05); every check of that code has it |
 
 Fields of a step: `doe` and `verwacht` (required), `vraag`, `log`, `binnen`, `herstart`, `actie`,
-and `uitvoer`. `log` is one message or a list; they must appear in oradio.log within `binnen`
+and `uitvoer`. `log` is one message or a list, each a message of the log contract
+(`oradiotest/log_contract.py`, filled in or not: `→ StatePlay` is `→ {state}`); they must appear in oradio.log within `binnen`
 seconds (default 20), anywhere in a line and without telling capitals from lower case, the same
 rule as for the log patterns in the config (`oradiotest/patterns.py`). `actie` must end with code 0, and its output must contain `uitvoer` when
 given. A step with `log` or `actie` and without `vraag` is judged by the test itself; without

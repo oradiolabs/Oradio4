@@ -23,7 +23,7 @@ TST-20: Het rapport maskeert wachtwoorden, tokens en wifinamen
 TST-21: 'Eindcontrole: de grenzen uit Main/ bestaan en worden juist gelezen'
 TST-22: 'Eindcontrole: de lichtsensor wordt beoordeeld met de grenzen uit Main/'
 TST-23: 'Op de Oradio: een volledige run tegen een nep-Oradio, zonder fout in het script'
-TST-24: 'Stappen: de logmeldingen voor stick weg en opgestart schrijft de Oradio4 echt'
+TST-24: 'Logcontract: Main/ schrijft elke melding op het afgesproken niveau, en de tests gebruiken alleen het contract'
 TST-25: 'Stappen: na een herstart telt alleen de log van die opstart, ook met een achterlopende klok'
 TST-26: 'Op de Oradio: logs en systeem na de test, en de oplevering, komen na alle andere checks'
 TST-27: 'Op de Oradio: elke check van de run staat in het rapport, met een reden als hij niet draaide'

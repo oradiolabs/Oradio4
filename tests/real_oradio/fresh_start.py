@@ -24,12 +24,10 @@ import base64
 import re
 import time
 
+from oradiotest.log_contract import STARTUP_WEB_SERVICE
 from oradiotest.report import PASSED, REJECTED, SKIPPED
 from oradiotest.real_oradio.check import Check
 
-# The log messages this check waits for; TST-24 checks that Main/ writes them
-WEB_STARTED = "STARTUP web service"
-LOG_MESSAGES = (WEB_STARTED,)
 
 
 class FreshStart(Check):
@@ -104,7 +102,7 @@ class FreshStart(Check):
         # 3. Wait until start-up is complete (last STARTUP step in oradio_control.py)
         t0 = time.monotonic()
         limit = self.cfg["fresh_start_timeout_s"]
-        ok, _ = self.wait_for_log([WEB_STARTED], self.ctx.start_epoch, limit)
+        ok, _ = self.wait_for_log([STARTUP_WEB_SERVICE.text], self.ctx.start_epoch, limit)
         duration = round(time.monotonic() - t0, 1)
         if ok:
             time.sleep(2)  # let the start sound and the transition to Idle finish

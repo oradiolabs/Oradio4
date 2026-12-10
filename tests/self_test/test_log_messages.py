@@ -15,8 +15,11 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       Regression test of the log messages in the catalogue: the steps wait for a line in oradio.log, so
-    the Oradio4 code must really write that line.
+@summary:       Regression test of the log contract (oradiotest/log_contract.py) against Main/: every
+    message of the contract is written by its file in Main/ at its level; every log text of the
+    catalogue and of the checks is in the contract; the log as a whole (place, old files, the form of
+    a line) is as the contract says. And by running the state machine, that the messages for a
+    missing stick and for the end of start-up really appear in those situations.
 
     A missing stick: the state machine (Main/oradio_control.py) then writes at INFO level
     "Transition to <state> blocked (USB absent)". The transition to StateUSBAbsent itself is only at
@@ -39,11 +42,12 @@ from pathlib import Path
 
 import pytest
 
-from oradiotest import catalogue
+from oradiotest import catalogue, device, log_contract
+from oradiotest.log_contract import ABSENT, PRESENT, REJECTING_LEVELS
 
 REPO = Path(__file__).resolve().parents[2]
-STICK_GONE = "blocked (USB absent)"
-STARTED_UP = "StateStartUp → StateIdle"
+STICK_GONE = log_contract.USB_ABSENT.text
+STARTED_UP = log_contract.STARTUP_COMPLETE.text
 
 
 def _harness():
@@ -165,11 +169,12 @@ _PLACEHOLDER = re.compile(r"%[-+ 0#]*\d*(?:\.\d+)?[sdifrxXc]|\{[^{}]*\}")
 _WILDCARD = "\x00"   # a {value} in a catalogue text: filled in by the test, anything goes
 
 
-def _templates_and_tokens() -> tuple[list[list[str]], set[str]]:
-    """The message templates of every log call at INFO and higher in Main/, as their literal parts
-    between placeholders, and every string constant and name in Main/ (the values that can fill a
-    placeholder)."""
-    templates, tokens = [], set()
+def _templates_and_tokens() -> tuple[list[tuple[list[str], str, str]], set[str]]:
+    """The message templates of every log call at INFO and higher in Main/, as (their literal parts
+    between placeholders, the level, the file), and every string constant and name in Main/ (the
+    values that can fill a placeholder)."""
+    templates: list[tuple[list[str], str, str]] = []
+    tokens: set[str] = set()
     for path in sorted((REPO / "Main").glob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         # A log message itself is not a value: a DEBUG line must not count as written
@@ -184,8 +189,9 @@ def _templates_and_tokens() -> tuple[list[list[str]], set[str]]:
                     and node.func.attr in _LEVELS and node.args):
                 continue
             message = node.args[0]
+            level = "ERROR" if node.func.attr == "exception" else node.func.attr.upper()
             if isinstance(message, ast.Constant) and isinstance(message.value, str):
-                templates.append(_PLACEHOLDER.split(message.value))
+                templates.append((_PLACEHOLDER.split(message.value), level, path.name))
             elif isinstance(message, ast.JoinedStr):
                 parts, current = [], ""
                 for value in message.values:
@@ -195,7 +201,7 @@ def _templates_and_tokens() -> tuple[list[list[str]], set[str]]:
                         parts.append(current)
                         current = ""
                 parts.append(current)
-                templates.append(parts)
+                templates.append((parts, level, path.name))
     return templates, {t for t in tokens if t and len(t) >= 2}
 
 
@@ -242,28 +248,75 @@ def _written_by_main(fragment: str, templates, tokens) -> bool:
     return False
 
 
-def _messages_waited_for() -> dict[str, str]:
-    """{log message: where it is waited for}: the 'log' of every step in the catalogue, the
-    LOG_MESSAGES of every check in tests/real_oradio/, and the boot marker of the framework."""
-    from oradiotest import real_oradio as ro  # pylint: disable=import-outside-toplevel
-    from oradiotest.real_oradio import context  # pylint: disable=import-outside-toplevel
-    found = {context.STARTUP_MARK: "oradiotest/real_oradio/context.py (STARTUP_MARK)"}
-    for c in catalogue.load():
-        for nr, step in enumerate(c.get("stappen") or [], start=1):
-            log = step.get("log")
-            for message in (log if isinstance(log, list) else [log] if log else []):
-                found[re.sub(r"\{[^{}]*\}", _WILDCARD, message)] = f"{c['id']} stap {nr}"
-    for name, module in ro.modules().items():
-        for message in getattr(module, "LOG_MESSAGES", ()):
-            found[re.sub(r"\{[^{}]*\}", _WILDCARD, message)] = f"tests/real_oradio/{name}.py"
-    return found
+def _fragment(text: str) -> str:
+    """A text of the contract or the catalogue, with every {value} as a wildcard."""
+    return re.sub(r"\{[^{}]*\}", _WILDCARD, text)
+
+
+def _instance_of(text: str, message: log_contract.LogMessage) -> bool:
+    """Whether a text of the catalogue is this message of the contract, filled in or not:
+    '→ StatePlay' is '→ {state}', "Connected with '{testwifi}'" is "Connected with '{network}'"."""
+    regex = ".+".join(re.escape(p) for p in re.split(r"\{[^{}]*\}", message.text))
+    return re.fullmatch(regex, re.sub(r"\{[^{}]*\}", "x", text)) is not None
 
 
 @pytest.mark.check("TST-24")
-def test_every_log_message_is_written():
+def test_main_writes_the_log_contract():
+    """Every message of the contract is written by its file in Main/, at its level; a message a test
+    waits for is at INFO or higher and does not reject the run."""
     templates, tokens = _templates_and_tokens()
-    messages = _messages_waited_for()
-    assert len(messages) > 20, messages      # the collection itself must keep working
-    missing = [f"{where}: '{m.replace(_WILDCARD, '{...}')}'" for m, where in sorted(messages.items())
-               if not _written_by_main(m, templates, tokens)]
-    assert not missing, ("niet in een logmelding van Main/ op INFO of hoger: " + "; ".join(missing))
+    assert len(log_contract.MESSAGES) > 10, log_contract.MESSAGES   # the contract itself must load
+    errors = []
+    for m in log_contract.MESSAGES:
+        if m.level not in log_contract.LEVELS or m.expect not in (PRESENT, ABSENT):
+            errors.append(f"{m.name}: niveau {m.level} of verwachting {m.expect} onbekend")
+        if m.expect == PRESENT and (m.level == "DEBUG" or m.level in REJECTING_LEVELS):
+            errors.append(f"{m.name}: een melding waarop een test wacht hoort op INFO of WARNING, niet {m.level}")
+        own = [(parts, level, file) for parts, level, file in templates if file == m.source and level == m.level]
+        if not _written_by_main(_fragment(m.text), [parts for parts, _, _ in own], tokens):
+            errors.append(f"{m.name}: '{m.text}' niet in een logmelding op {m.level} in Main/{m.source}")
+    assert not errors, "\n".join(errors)
+
+
+@pytest.mark.check("TST-24")
+def test_tests_use_the_log_contract():
+    """Every log text in the catalogue is a message of the contract, and every message of the
+    contract is used by a step or by code of a suite."""
+    errors, used = [], set()
+    for c in catalogue.load():
+        for nr, step in enumerate(c.get("stappen") or [], start=1):
+            log = step.get("log")
+            for text in log if isinstance(log, list) else [log] if log else []:
+                found = [m.name for m in log_contract.MESSAGES if _instance_of(text, m)]
+                used.update(found)
+                if not found:
+                    errors.append(f"{c['id']} stap {nr}: '{text}' staat niet in oradiotest/log_contract.py")
+    code = "".join(path.read_text(encoding="utf-8")
+                   for folder in ("oradiotest", "tests/real_oradio")
+                   for path in sorted((REPO / folder).rglob("*.py")) if path.name != "log_contract.py")
+    used |= {m.name for m in log_contract.MESSAGES if re.search(rf"\b{m.name.upper()}\b", code)}
+    errors += [f"{m.name} in het logcontract wordt door geen stap of check gebruikt"
+               for m in log_contract.MESSAGES if m.name not in used]
+    assert not errors, "\n".join(errors)
+
+
+@pytest.mark.check("TST-24")
+def test_the_log_as_a_whole():
+    """Where the log is, how many old files there are and how a line looks, as in the contract."""
+    env = {}
+    for line in (REPO / "constants.env").read_text(encoding="utf-8").splitlines():
+        if "=" in line and not line.lstrip().startswith("#"):
+            key, value = line.split("=", 1)
+            env[key.strip()] = value.strip().strip('"')
+    assert log_contract.LOG_DIR == f"~/Oradio4/{env['LOG_DIR']}", "LOG_DIR in constants.env"
+    assert log_contract.LOG_FILES == (f"{env['LOG_ORADIO']}.1", env["LOG_ORADIO"]), "LOG_ORADIO in constants.env"
+    rotate = re.search(r"^\s*rotate (\d+)", (REPO / "install_resources" / "logrotate.conf.template")
+                       .read_text(encoding="utf-8"), re.M)
+    assert rotate and rotate.group(1) == "1", "logrotate bewaart meer of minder dan één oud bestand"
+    source = (REPO / "Main" / "log_service.py").read_text(encoding="utf-8")
+    body = device.constants(source, {"LOG_BODY"})["LOG_BODY"]
+    assert re.search(r'^LOG_FORMAT\s*=\s*"%\(asctime\)s - " \+ LOG_BODY', source, re.M), "regel begint met de tijd"
+    assert " - %(levelname)s - " in body, "niveau tussen ' - ' in de regel"
+    assert "datefmt" not in source, "eigen tijdformat: TIMESTAMP in het logcontract klopt dan niet meer"
+    line = "2026-12-10 14:33:34,815 - MainThread - oradio_control.py:224 - ERROR - x"
+    assert re.match(log_contract.TIMESTAMP, line) and re.search(log_contract.REJECTING_LINE, line)

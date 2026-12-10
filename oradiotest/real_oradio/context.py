@@ -33,6 +33,7 @@ from typing import Any
 
 from oradiotest import device
 from oradiotest.interaction import ConsoleInteraction
+from oradiotest.log_contract import ANSI, LOG_DIR, LOG_FILES, STARTUP_IMPORTS_DONE, TIMESTAMP, TIMESTAMP_FORMAT
 from oradiotest.patterns import matches, missing
 from oradiotest.real_oradio.plan import check_id
 from oradiotest.real_oradio.terminal import read_line
@@ -71,25 +72,26 @@ OUTCOME_STILL_REACHABLE = "Verbinding tijdens test"
 # The volume control of the Oradio, read with amixer (the mixer value and its maximum)
 MIXER_CGET = "amixer -c 0 cget name='Digital Playback Volume'"
 
-# The line the Oradio software writes at every start (Main/oradio_control.py); TST-24 checks it
-STARTUP_MARK = "STARTUP imports done"
+# The line the Oradio software writes at every start: after a restart, the log is read from the last one
+STARTUP_MARK = STARTUP_IMPORTS_DONE.text
 
 # Oradio log lines from a point in time (0 = start of the current boot), without ANSI codes.
+# Where the log is and how a line looks come from the log contract (oradiotest/log_contract.py).
 # Lines without a timestamp (tracebacks) belong to the line above them.
-LOG_PY = r'''
+_LOG_PY_SOURCE = r'''
 import os, re, sys, time
 # argv[1]: a time (epoch; 0 = since this boot), or "boot": every line since the Oradio software
 # last started (the last STARTUP_MARK), whatever the clock said. After a power cut the clock can
 # be behind until it is synchronised, so the first lines of a new start would look too old.
-STARTUP_MARK = "@STARTUP_MARK@"
+STARTUP_MARK = @STARTUP_MARK@
 since = 0.0 if sys.argv[1] == "boot" else float(sys.argv[1])
 if since == 0 and sys.argv[1] != "boot":
     since = time.time() - float(open("/proc/uptime").read().split()[0])
-d = os.path.expanduser("~/Oradio4/logging")
-ansi = re.compile(r"\x1b\[[0-9;]*m")
-ts = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")
+d = os.path.expanduser(@LOG_DIR@)
+ansi = re.compile(@ANSI@)
+ts = re.compile(@TIMESTAMP@)
 out = []
-for f in ("oradio.log.1", "oradio.log"):
+for f in @LOG_FILES@:
     try:
         data = open(os.path.join(d, f), encoding="utf-8", errors="replace").read()
     except OSError:
@@ -103,11 +105,22 @@ for f in ("oradio.log.1", "oradio.log"):
                 out = []
             keep = True
         elif m:
-            keep = time.mktime(time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S")) >= since - 1
+            keep = time.mktime(time.strptime(m.group(1), @TIMESTAMP_FORMAT@)) >= since - 1
         if keep and l.strip():
             out.append(l)
 print("\n".join(out))
-'''.replace("@STARTUP_MARK@", STARTUP_MARK)
+'''
+
+
+def _filled(source: str, **values: object) -> str:
+    """source with every @NAME@ replaced by the Python literal of its value."""
+    for key, value in values.items():
+        source = source.replace(f"@{key}@", repr(value))
+    return source
+
+
+LOG_PY = _filled(_LOG_PY_SOURCE, STARTUP_MARK=STARTUP_MARK, LOG_DIR=LOG_DIR, ANSI=ANSI, TIMESTAMP=TIMESTAMP,
+                 LOG_FILES=LOG_FILES, TIMESTAMP_FORMAT=TIMESTAMP_FORMAT)
 
 # RunContext holds the state of the run and what checks share, declared here in one place; the
 # usual limit on attributes does not apply.

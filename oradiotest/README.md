@@ -31,6 +31,7 @@ python -m oradiotest compare reports/*.json --format xlsx --out comparison.xlsx
 | `oradiotest/test_config.json` | Settings of the functional test and the acceptance test (not the regression test), only those that differ from the default: test wifi, known system messages |
 | `oradiotest/test_config.json.template` | All settings with their default value, to copy one from |
 | `oradiotest/device.py` | What is derived from the Oradio4 code, read on the Oradio itself: the led pins, the volume range (VOL-01) and the limits of the light sensor and the backlight (LGT-01) |
+| `oradiotest/log_contract.py` | The log contract: what the tests rely on in the log of the Oradio, and every message they wait for or reject on, with its level and file in `Main/` |
 | `oradiotest/patterns.py` | How a text is found in a log line: anywhere, capitals and lower case alike; one rule for the steps, the code on the Oradio and the config |
 | `oradiotest/interaction.py` | Interaction: questions in the terminal, the same for all checks |
 | `oradiotest/report.py` | Report: JSON, txt and Excel; secrets masked |
@@ -207,6 +208,27 @@ def test_knob_sets_volume(i2c, probe, commands):
 The fields of a step (`doe`, `verwacht`, `log`, `actie`, `herstart`, ...) and how the test
 judges a step are in [`tests/catalogue/README.md`](../tests/catalogue/README.md).
 
+## The log contract
+
+Several checks decide by the log of the Oradio: they wait for a message (a step with `log`, the
+button press, the fresh start, the web interface, RMS), or reject on one (an ERROR line, a
+transition to `StateError`, a PD contract that does not fit). What they rely on is agreed in one
+place, `oradiotest/log_contract.py`, for every suite:
+
+- **the log as a whole:** `~/Oradio4/logging/oradio.log` and one older `oradio.log.1`; a line
+  starts with the time (`2026-12-10 14:33:34,815 - …`) and has the level between ` - `; ERROR and
+  CRITICAL reject the run; every start begins with `STARTUP imports done`;
+- **every message a test looks for:** a stable name, the text (`{x}` is a part that varies), the
+  level and the file in `Main/` that writes it, whether a test waits for it or rejects on it, and
+  when the Oradio writes it.
+
+Code uses the messages by name (`USB_ABSENT.text`, `STATE_CHANGED.filled(state="StatePlay")`); a
+step in the catalogue writes the text, and TST-24 checks that it is a message of the contract. A new
+log line to wait for is first added to the contract. Changing a message in `Main/` means changing
+the contract as well; TST-24 turns red until both agree. The names are meant to become the marker
+of the log line in `Main/` later (`# logcontract: usb_absent`), so the tests can read the text from
+`Main/` itself.
+
 ## Questions and answers
 
 All checks on the Oradio ask and show in the same way (`oradiotest/interaction.py`), in Dutch:
@@ -357,12 +379,15 @@ answers from the tester. The handover runs as well. It fails when a check become
 because of a bug in the script, or when code from the plan did not run. Whether the Oradio is
 good is not tested.
 
-TST-24 (`tests/self_test/test_log_messages.py`) guards that `Main/` writes every log message the
-checks wait for, at INFO or higher: the `log` of every step in the catalogue, the `LOG_MESSAGES` of
-every file in `tests/real_oradio/`, and the start marker. A check that looks for a log line declares
-it in `LOG_MESSAGES`. For the USB steps it also runs the state machine of `Main/oradio_control.py`
-(with the harness of `tests/unit/test_state_machine_race.py`), because which state is logged
-cannot be seen in the code alone.
+TST-24 (`tests/self_test/test_log_messages.py`) guards the log contract (see "The log contract"
+below): every message of the contract is written by its file in `Main/` at its level, and a message
+a test waits for is at INFO or WARNING; every `log` of a step in the catalogue is a message of the
+contract, and every message of the contract is used; the place of the log, the old files and the
+form of a line are as `constants.env`, the logrotate settings and `Main/log_service.py` have them.
+For the USB steps it also runs the state machine of `Main/oradio_control.py` (with the harness of
+`tests/unit/test_state_machine_race.py`), because which state is logged cannot be seen in the code
+alone. A message that is passed on as the value of another log line (a button press in
+`Send TouchButton message: %s`) can be checked for its text only, not for its file.
 
 TST-25 (same file) guards that a step with `herstart` reads only the log of the new boot:
 everything after the last `STARTUP imports done`, regardless of the clock of the Oradio.

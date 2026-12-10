@@ -22,12 +22,12 @@ from __future__ import annotations
 
 import time
 
+from oradiotest.log_contract import WEB_ACTIVE, WEB_COMMAND, WEB_IDLE, WEB_PAGE_SERVED
 from oradiotest.report import PASSED, REJECTED
 from oradiotest.real_oradio.check import Check
 
-# The log messages this check waits for; TST-24 checks that Main/ writes them
-LOG_MESSAGES = ("WebService active is acknowledged", "Serving Oradio4 page",
-                "Executing 'play'", "WebService idle is acknowledged")
+# The log messages this check waits for, from the log contract
+WAITED_FOR = (WEB_ACTIVE.text, WEB_PAGE_SERVED.text, WEB_COMMAND.filled(command="play"), WEB_IDLE.text)
 
 
 class Web(Check):
@@ -57,7 +57,7 @@ class Web(Check):
             self.record_outcome("Webinterface", REJECTED, reason=f"Oradio niet binnen {limit} s terug op testwifi",
                              gehoord=heard)
             return
-        ok, evidence = self.wait_for_log(list(LOG_MESSAGES), t0, 5)
+        ok, evidence = self.wait_for_log(list(WAITED_FOR), t0, 5)
         if ok and heard:
             self.record_outcome("Webinterface", PASSED, log=evidence, terug_op_testwifi_s=back_s)
         else:

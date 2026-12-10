@@ -26,13 +26,11 @@ import urllib.request
 from datetime import datetime
 from typing import Any
 
+from oradiotest.log_contract import RMS_POST_FAILED, RMS_SYSTEM_INFO_SENT
+from oradiotest.patterns import matches
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 from oradiotest.real_oradio.rms_api import RmsAccess, http_error_text
 
-# The log messages this check looks for; TST-24 checks that Main/ writes them
-SYS_INFO_SENT = "system info sent"
-POST_FAILED = "Failed to POST"
-LOG_MESSAGES = (SYS_INFO_SENT, POST_FAILED)
 
 # Allowance for clock skew between the Oradio and the RMS server, both on NTP
 CLOCK_SKEW_S = 60
@@ -54,8 +52,8 @@ class Rms(RmsAccess):
         """RMS-01: the Oradio sent SYS_INFO and RMS received it, with the right software version."""
         # Device-side evidence: SYS_INFO sent and no failed POST this boot
         lines = self.log_lines_since(self.ctx.start_epoch)
-        sent = any(SYS_INFO_SENT in r for r in lines)
-        failed = [r for r in lines if POST_FAILED in r]
+        sent = any(matches(r, [RMS_SYSTEM_INFO_SENT.text]) for r in lines)
+        failed = [r for r in lines if matches(r, [RMS_POST_FAILED.text])]
         if self.rms_auto():
             self.rms_automatic(sent, failed)
         else:

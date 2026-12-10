@@ -23,15 +23,12 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from oradiotest.log_contract import POWER_PROFILE_ERROR, POWER_SUPPLY, STATE_ERROR
+from oradiotest.patterns import matches
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 from oradiotest.real_oradio.check import Check
 
 # HUSB238 PD_STATUS0 decoding (see Main/power_service.py)
-# The log messages these checks look for; TST-24 checks that Main/ writes them
-POWER_SUPPLY = "Power supply: {volt}V"
-PD_PROFILE_ERROR = "operating profiles"
-STATE_ERROR = "→ StateError"
-LOG_MESSAGES = (POWER_SUPPLY, PD_PROFILE_ERROR, STATE_ERROR)
 
 PD_VOLT = {0b0001: 5, 0b0010: 9, 0b0011: 12}
 
@@ -47,7 +44,7 @@ class System(Check):
     def check_power(self):
         """PWR-01: log line from the current boot + independent register readout + undervoltage."""
         lines = self.log_lines_since(self.ctx.start_epoch)  # since fresh start (or boot)
-        pwr = [r for r in lines if POWER_SUPPLY.split("{", maxsplit=1)[0] in r or PD_PROFILE_ERROR in r]
+        pwr = [r for r in lines if matches(r, [POWER_SUPPLY.text.split("{", maxsplit=1)[0], POWER_PROFILE_ERROR.text])]
         i2c = self.i2c()
         _, thr = self.r("vcgencmd get_throttled", 5)
         m = re.search(r"0x([0-9a-fA-F]+)", thr)
@@ -56,8 +53,8 @@ class System(Check):
         volt = PD_VOLT.get(pd >> 4) if isinstance(pd, int) else None
         amp = PD_AMP[pd & 0x0F] if isinstance(pd, int) else None
         want = self.cfg["supply_voltage"]
-        log_ok = any(POWER_SUPPLY.format(volt=want) in r for r in pwr)
-        log_error = any(PD_PROFILE_ERROR in r for r in pwr)
+        log_ok = any(matches(r, [POWER_SUPPLY.filled(volt=want)]) for r in pwr)
+        log_error = any(matches(r, [POWER_PROFILE_ERROR.text]) for r in pwr)
         evidence: dict[str, Any] = {"logregels": pwr[-2:], "pd_contract": f"{volt}V @ {amp}A", "get_throttled": thr.strip(),
                     "pd_fout": i2c.get("pd_status0_fout"), "uptime_s": self.run_data.get("uptime_s")}
         # The PD register is the primary source: it gives the current contract. The start-up line
@@ -81,7 +78,7 @@ class System(Check):
                            " echo NRESTART=$(systemctl show oradio -p NRestarts --value)", 8)
         d = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
         not_ok = [k for k in ("oradio", "mpd", "NetworkManager") if d.get(k) != "active"]
-        state_err = [r for r in lines if STATE_ERROR in r]
+        state_err = [r for r in lines if matches(r, [STATE_ERROR.text])]
         failed = self.failed_units()
         if not_ok or state_err or failed or d.get("NRESTART", "0") not in ("0", ""):
             self.record_outcome("Diensten", REJECTED, reason=f"niet actief: {not_ok}, mislukt: {failed}, "
