@@ -131,7 +131,7 @@ def test_log_of_this_boot(tmp_path):
     import subprocess  # pylint: disable=import-outside-toplevel
     import sys  # pylint: disable=import-outside-toplevel
 
-    from oradiotest.real_oradio import context  # pylint: disable=import-outside-toplevel
+    from oradiotest.real_oradio import shell  # pylint: disable=import-outside-toplevel
 
     # The marker on which the log is cut per boot is written by the Oradio4 at every start
     source = (REPO / "Main" / "oradio_control.py").read_text(encoding="utf-8")
@@ -151,7 +151,7 @@ def test_log_of_this_boot(tmp_path):
         encoding="utf-8")
 
     def read(since: str) -> list[str]:
-        out = subprocess.run([sys.executable, "-c", context.LOG_PY, since], capture_output=True, text=True,
+        out = subprocess.run([sys.executable, "-c", shell.LOG_PY, since], capture_output=True, text=True,
                              env={**os.environ, "HOME": str(tmp_path)}, check=True).stdout
         return [r for r in out.splitlines() if r]
 

@@ -45,10 +45,10 @@ class Buttons(Check):
         """All five buttons in one go: press Play, 1, 2, 3, Stop briefly one after another.
         The log must show the button press and the matching state for each button; then one question
         for the LEDs and the sound."""
-        self.ctx.buttons_start_epoch = self.remote_now()
+        self.findings.buttons_start_epoch = self.remote_now()
         self.ask("Druk KORT na elkaar op Play, 1, 2, 3 en Stop (wacht bij elke knop tot je muziek hoort), "
                  "en druk daarna op Enter")
-        _, lines = self.wait_for_log(list(WAITED_FOR), self.ctx.buttons_start_epoch, 8)
+        _, lines = self.wait_for_log(list(WAITED_FOR), self.findings.buttons_start_epoch, 8)
         per_button, missing = {}, []
         for label, button, state in BUTTONS:
             pressed = any(matches(r, [BUTTON_SHORT_PRESS.filled(button=button)]) for r in lines)

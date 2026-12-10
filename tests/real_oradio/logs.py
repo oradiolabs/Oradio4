@@ -34,7 +34,7 @@ class Logs(Check):
 
     def check_logs_at_start(self):
         """LOG-01: system/kernel (journald, priority err+) and Oradio ERROR/CRITICAL from oradio.log."""
-        lines = self.log_lines_since(self.ctx.start_epoch)
+        lines = self.log_lines_since(self.findings.start_epoch)
         _, sysout = self.r("sudo -n journalctl -b -p err -o cat --no-pager | grep -v '^$' | tail -200", 8)
         ora = [r for r in lines if re.search(REJECTING_LINE, r)]
         self.classify_logs("Logs bij opstart", sysout.splitlines(), ora)
@@ -69,7 +69,7 @@ class Logs(Check):
         Oradio; without -b, journalctl then also reads the boots before it, as far as the journal
         keeps them (only with persistent storage). Without that start (BTN-01 did not run or failed
         before it) only the current boot is read, and the report says so."""
-        start = self.ctx.buttons_start_epoch
+        start = self.findings.buttons_start_epoch
         since = f"--since @{start}" if start else "-b"
         remark = None if start else "begin van de knoppentest (BTN-01) niet vastgelegd: alleen de log sinds de laatste opstart beoordeeld"
         _, out = self.r(f"sudo -n journalctl -p err {since} -o cat --no-pager", 8)
@@ -82,7 +82,7 @@ class Logs(Check):
         # On a crash oradio-poststop.sh renames traceback.log to traceback1.log.
         _, out = self.r('cd ~/Oradio4/logging && for f in traceback.log traceback1.log traceback2.log crash.log; do '
                         '[ -s "$f" ] && { echo "== $f"; tail -n 5 "$f"; }; done; true', 8)
-        if out.strip() and self.ctx.start_epoch:
+        if out.strip() and self.findings.start_epoch:
             self.record_outcome("Geen crash of traceback", REJECTED, reason="traceback- of crashlog niet leeg",
                              inhoud=out.splitlines()[-20:])
         elif out.strip():

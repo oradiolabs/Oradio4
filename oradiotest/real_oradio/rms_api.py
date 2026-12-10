@@ -118,12 +118,12 @@ class RmsAccess(Check):
         self.run_data["rms_api"] = {"url": url, "controle": text}   # the key itself is not reported
         print(f"RMS: {text}" + ("" if ok else "; RMS wordt handmatig gecontroleerd"))
         if ok:
-            self.ctx.rms_url, self.ctx.rms_key = url, key
+            self.findings.rms_url, self.findings.rms_key = url, key
 
     def rms_auto(self) -> bool:
         """Whether RMS is checked automatically (address and key known and accepted)."""
-        return bool(self.ctx.rms_url and self.ctx.rms_key)
+        return bool(self.findings.rms_url and self.findings.rms_key)
 
     def rms_request(self, path: str, body: dict | None = None) -> dict:
         """A call of the RMS API (see rms_call)."""
-        return rms_call(self.ctx.rms_url, self.ctx.rms_key, path, body)
+        return rms_call(self.findings.rms_url, self.findings.rms_key, path, body)

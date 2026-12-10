@@ -26,7 +26,7 @@ import time
 
 from oradiotest import device
 from oradiotest.real_oradio.check import Check
-from oradiotest.real_oradio.context import MIXER_CGET
+from oradiotest.real_oradio.shell import MIXER_CGET
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 
 # Measure the volume knob (MCP3021 at 0x4D) and the mixer value together, about 5 times per second.
@@ -119,13 +119,13 @@ class Volume(Check):
     def volume_limits(self) -> dict:
         """The volume range from Main/volume_control.py, with the mixer maximum that amixer reports.
         Raises ValueError when they cannot be read."""
-        if not self.ctx.main:
-            raise ValueError(f"waarden uit Main/ niet te lezen ({self.ctx.main_error})")
+        if not self.findings.main:
+            raise ValueError(f"waarden uit Main/ niet te lezen ({self.findings.main_error})")
         _, out = self.r(MIXER_CGET, 10)
         m = re.search(r"max=(\d+)", out)
         if not m:
             raise ValueError("mixerbereik niet te lezen (amixer)")
-        return self.limits_from_main(self.ctx.main["volume"], int(m.group(1)), self.cfg["volume"])
+        return self.limits_from_main(self.findings.main["volume"], int(m.group(1)), self.cfg["volume"])
 
     @staticmethod
     def limits_from_main(volume: dict, mixer_max: int, v: dict) -> dict:

@@ -66,18 +66,18 @@ class TestcaseOradio:
         clock_fallback is True, and the step records it (oradiotest.testcases)."""
         self.clock_fallback = False
         try:
-            return self.ctx.remote_now()
+            return self.ctx.shell.remote_now()
         except (ValueError, IndexError):  # no answer from the Oradio: then from this computer
             self.clock_fallback = True
             return int(time.time()) - 5
 
     def action(self, script: str) -> tuple[int, str]:
         """Run the command (actie) of a step on the Oradio."""
-        return self.ctx.r(script, 60)
+        return self.ctx.shell.r(script, 60)
 
     def boot_id(self) -> str:
         """The boot ID of the Oradio; empty when not readable."""
-        code, out = self.ctx.r(f"cat {BOOT_ID}", 5)
+        code, out = self.ctx.shell.r(f"cat {BOOT_ID}", 5)
         return out.strip() if code == 0 else ""
 
     def wait_for_restart(self, before: str, within: float) -> bool:
@@ -86,7 +86,7 @@ class TestcaseOradio:
         end = time.monotonic() + within
         with Ticker("Wacht tot de Oradio opnieuw is opgestart", within):
             while time.monotonic() < end:
-                code, out = self.ctx.r(f"cat {BOOT_ID}", 4)
+                code, out = self.ctx.shell.r(f"cat {BOOT_ID}", 4)
                 if code == 0 and out.strip() and out.strip() != before:
                     return True
                 time.sleep(2)
@@ -96,7 +96,7 @@ class TestcaseOradio:
         """Wait for these log messages, with a visible countdown."""
         # Wait visibly: after a restart that can take minutes
         with Ticker("Wacht op de Oradio-log: " + ", ".join(f"'{m}'" for m in messages), within):
-            return self.ctx.wait_for_log(messages, since, within)
+            return self.ctx.shell.wait_for_log(messages, since, within)
 
 
 def start(args, suite: str) -> int:
@@ -224,7 +224,7 @@ class Run:
                   "softwareversie": self.ctx.run_data.get("softwareversie", ""),
                   "testwifi": self.ctx.cfg["test_wifi_ssid"]}
         try:
-            result = tc.execute([case], self.ctx.ui, oradio=TestcaseOradio(self.ctx), values=values,
+            result = tc.execute([case], self.ctx.tester.ui, oradio=TestcaseOradio(self.ctx), values=values,
                                 raise_on_stop=True)[0]
         except StopRequested as stop:
             self.step_results.extend(stop.results)
@@ -251,13 +251,13 @@ class Run:
         stick. A second Ctrl-C (or q) counts as no. What already happened on the Oradio itself (fresh
         start, settings) is not undone."""
         try:
-            remove = self.ctx.yes_no("Verzamelde testgegevens opruimen (logarchief, geen rapport)?")
+            remove = self.ctx.tester.yes_no("Verzamelde testgegevens opruimen (logarchief, geen rapport)?")
         except (KeyboardInterrupt, EOFError):
             print()
             remove = False
         if not remove:
             return False
-        for f in self.ctx.created_files:
+        for f in self.ctx.findings.created_files:
             try:
                 f.unlink()
                 print(f"Verwijderd: {f}")
@@ -273,7 +273,7 @@ class Run:
         duration = round(time.monotonic() - self.ctx.start, 1)
         if self.interrupted and self.cleanup_after_interrupt():
             return
-        if self.ctx.suite == "eindcontrole" and not self.ctx.handover_started:
+        if self.ctx.suite == "eindcontrole" and not self.ctx.findings.handover_started:
             self.record_skipped_handover()
         tester = "" if self.interrupted else self.ask_tester_name()
         self.ctx.run_data["duur_s"] = duration
@@ -303,7 +303,7 @@ class Run:
         """The name of the tester for the report; empty when skipped or stopped with Ctrl-C."""
         role = "productiemedewerker" if self.ctx.suite == "eindcontrole" else "tester"
         try:
-            return self.ctx.ask(f"Naam van de {role} (leeg = overslaan):")
+            return self.ctx.tester.ask(f"Naam van de {role} (leeg = overslaan):")
         except (KeyboardInterrupt, EOFError):
             print()
             return ""
@@ -330,7 +330,7 @@ class Run:
                 continue
             if not self.ctx.run_data.get("alle_stappen_uitgevoerd"):
                 status, reason = INCOMPLETE, "niet uitgevoerd: " + self.ctx.run_data.get("afgebroken", "de run is niet afgemaakt")
-            elif c["id"] in handover and not self.ctx.handover_started:
+            elif c["id"] in handover and not self.ctx.findings.handover_started:
                 status, reason = SKIPPED, "oplevering alleen na een volledig geslaagde test"
             else:
                 status, reason = INCOMPLETE, "geen uitslag vastgelegd: fout in de testcode"
@@ -342,11 +342,11 @@ class Run:
         r = self.ctx.run_data
         report = Report(
             suite=self.ctx.suite,
-            software={"versie": r.get("softwareversie", "onbekend"), "commit": self.ctx.software_commit,
+            software={"versie": r.get("softwareversie", "onbekend"), "commit": self.ctx.findings.software_commit,
                       "tests": git_info(REPO)},
             device={"serienummer": r.get("serienummer", "onbekend"), "hardware": "Oradio4",
                     "host": self.ctx.cfg["host"], "ip": (r.get("adres") or {}).get("ip"),
-                    "python": self.ctx.python_on_device, "ssh_hostkey": r.get("ssh_hostkey"),
+                    "python": self.ctx.findings.python_on_device, "ssh_hostkey": r.get("ssh_hostkey"),
                     "boot_id": r.get("boot_id")},
             interaction="mens via terminal", tested_by=tester,
             start=self.ctx.stamp.astimezone())  # same name as file_name(): one prefix per run

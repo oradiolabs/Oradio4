@@ -26,7 +26,7 @@ python -m oradiotest compare reports/*.json --format xlsx --out comparison.xlsx
 | `oradiotest/simulated_oradio/` | Device, simulated: fake `RPi.GPIO`, fake `smbus2`, fake `dbus`/`gi`, fake commands (`amixer`, `aplay`, `nmcli`, ...) |
 | `tests/catalogue/` | **The catalogue: every check of the Oradio**, one YAML file per check with ID, title, suites, order, and how the check is tested (see below) |
 | `oradiotest/catalogue.py` | Reads and validates the catalogue |
-| `oradiotest/real_oradio/` | The framework for the acceptance test and the functional test on a real Oradio4 over SSH: connection and choosing the Oradio (`connection.py`, `choose.py`), the context of a run: outcomes, questions, logs and what checks share (`context.py`), the base class of the checks (`check.py`) and loading them (`check_files.py`), the plan from the catalogue (`plan.py`), the run and the report (`run.py`), default settings (`config.py`). The checks themselves are in `tests/real_oradio/` |
+| `oradiotest/real_oradio/` | The framework for the acceptance test and the functional test on a real Oradio4 over SSH: connection and choosing the Oradio (`connection.py`, `choose.py`), the context of a run: outcomes, the tester and what checks share (`context.py`), commands and logs on the Oradio (`shell.py`), the base class of the checks (`check.py`) and loading them (`check_files.py`), the plan from the catalogue (`plan.py`), the run and the report (`run.py`), default settings (`config.py`). The checks themselves are in `tests/real_oradio/` |
 | `oradiotest/testcases.py` | Carries out the `stappen` (steps) of a check on a real Oradio |
 | `oradiotest/test_config.json` | Settings of the functional test and the acceptance test (not the regression test), only those that differ from the default: test wifi, known system messages |
 | `oradiotest/test_config.json.template` | All settings with their default value, to copy one from |
@@ -141,15 +141,15 @@ Every file has one class with the methods of that subject, and that class inheri
 (`oradiotest/real_oradio/check.py`); helper classes in the same file (such as `KnobWatch` in
 `volume.py`) do not inherit from `Check` and are not part of the checks. The run loads all files in
 this folder (`check_files.py`) and makes one object of every check class, with the context of the
-run as `self.ctx` (`RunContext`, `oradiotest/real_oradio/context.py`). Through `Check` a check uses
-the run by short names: `self.r(...)` for a command on the Oradio, `self.judge(...)` for a
+run as `self.ctx` (`RunContext`, `oradiotest/real_oradio/context.py`). A check uses the run only
+through the helpers of `Check`: `self.r(...)` for a command on the Oradio, `self.judge(...)` for a
 question, `self.record_outcome(...)` for the outcome, `self.cfg` for the settings. A new subject is
 therefore a new file with a class; nothing else is needed.
 
-What one check sets and another reads is on the context and is written as `self.ctx.<name>`, so
-it shows in the code where a check depends on another: for example `self.ctx.start_epoch` from the
-fresh start, read by the logs and the system checks. `RunContext.__init__` lists every one of them
-with who writes and who reads it; a new one is declared there. What only one file needs is an
+What one check sets and another reads is in `self.findings.<name>`, so it shows in the code where
+a check depends on another: for example `self.findings.start_epoch` from the fresh start, read by
+the logs and the system checks. `Findings` (`context.py`) lists every one of them with who writes
+and who reads it; a new one is declared there. What only one file needs is an
 attribute of its own object (`self.usb_device` in `stick.py`). RMS access, used by identity, RMS
 and handover, is the shared base class `RmsAccess` in `rms_api.py`. A check does not call a method
 of another check file.

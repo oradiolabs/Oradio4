@@ -395,7 +395,7 @@ true
         the USB connection, such as a reset or disconnect. Only messages below priority err: those
         of err and higher (I/O and FAT errors) belong to the log checks (LOG-01, LOG-02), so a
         line is judged by one step only."""
-        since = f"--since @{self.ctx.start_epoch}" if self.ctx.start_epoch else "-b"
+        since = f"--since @{self.findings.start_epoch}" if self.findings.start_epoch else "-b"
         code, out = self.r(f"sudo -n journalctl -k -p warning..debug {since} -o cat --no-pager", 10)
         if code != 0:
             self.record_outcome("USB communicatie", INCOMPLETE, reason="kernelmeldingen niet leesbaar",
@@ -407,4 +407,4 @@ true
             self.record_outcome("USB communicatie", REJECTED, reason=f"{len(found)} verdachte kernelmelding(en)",
                              meldingen=found[:20])
         else:
-            self.record_outcome("USB communicatie", PASSED, vanaf="verse start" if self.ctx.start_epoch else "boot")
+            self.record_outcome("USB communicatie", PASSED, vanaf="verse start" if self.findings.start_epoch else "boot")

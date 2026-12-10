@@ -45,7 +45,7 @@ from pathlib import Path
 import pytest
 
 from oradiotest import real_oradio as ro
-from oradiotest.real_oradio import context
+from oradiotest.real_oradio import context, shell
 from oradiotest.real_oradio import run as run_module
 
 REPO = Path(__file__).resolve().parents[2]
@@ -150,8 +150,8 @@ def _run(tmp_path, monkeypatch, suite: str) -> tuple[dict, FakeTester]:  # pylin
     for module in (context, run_module, ro.module("handover")):
         monkeypatch.setattr(module, "read_line", tester)
     # On the fake Oradio most log messages never appear: do not wait the full time
-    original = context.RunContext.wait_for_log
-    monkeypatch.setattr(context.RunContext, "wait_for_log",
+    original = shell.OradioShell.wait_for_log
+    monkeypatch.setattr(shell.OradioShell, "wait_for_log",
                         lambda self, patterns, since, timeout: original(self, patterns, since, min(timeout, 0.3)))
     # The fake Oradio does not restart: do not wait the full time for a restart
     restart = run_module.TestcaseOradio.wait_for_restart

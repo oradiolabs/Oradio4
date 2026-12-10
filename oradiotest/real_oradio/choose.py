@@ -154,7 +154,7 @@ class Choosing:
                     if self.blink_until_answer(candidate, "Wil je DEZE (knipperende) Oradio testen?", entry["led_pins"]):
                         chosen = entry, candidate
                         break
-                if chosen is None and not self.ctx.yes_no(f"Geen Oradio gekozen. {again}"):
+                if chosen is None and not self.ctx.tester.yes_no(f"Geen Oradio gekozen. {again}"):
                     raise NotChosen
         finally:
             for _, candidate in candidates:
@@ -184,7 +184,7 @@ class Choosing:
         stop_file = f"{BLINK_STOP}_{uuid.uuid4().hex[:8]}"
         process = o.popen(blink_script(stop_file, pins))   # runs while the tester answers; stopped below
         try:
-            return self.ctx.yes_no(question)
+            return self.ctx.tester.yes_no(question)
         finally:
             o.run(f"touch {shlex.quote(stop_file)}", 5)
             try:

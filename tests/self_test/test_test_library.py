@@ -198,3 +198,14 @@ def test_catalogue_and_code():  # pylint: disable=too-many-locals,too-many-branc
                for n in sorted(owners) if n.startswith("check_") and n not in starts]
 
     assert not errors, "\n".join(errors)
+
+
+@pytest.mark.check("TST-32")
+def test_checks_use_helpers_and_findings():
+    # A check reaches the run only through the helpers of Check and self.findings; self.ctx directly
+    # would be a second way to the same thing, and hides where one check depends on another
+    errors = [f"{path.relative_to(REPO)}:{number}: {line.strip()}"
+              for path in sorted((REPO / "tests" / "real_oradio").glob("*.py"))
+              for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+              if "self.ctx." in line and not line.lstrip().startswith("#")]
+    assert not errors, "gebruik de helpers van Check of self.findings in plaats van self.ctx:\n" + "\n".join(errors)

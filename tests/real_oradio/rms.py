@@ -49,7 +49,7 @@ class Rms(RmsAccess):
     def check_rms(self):
         """RMS-01: the Oradio sent SYS_INFO and RMS received it, with the right software version."""
         # Device-side evidence: SYS_INFO sent and no failed POST this boot
-        lines = self.log_lines_since(self.ctx.start_epoch)
+        lines = self.log_lines_since(self.findings.start_epoch)
         sent = any(matches(r, [RMS_SYSTEM_INFO_SENT.text]) for r in lines)
         failed = [r for r in lines if matches(r, [RMS_POST_FAILED.text])]
         if self.rms_auto():
@@ -75,8 +75,8 @@ class Rms(RmsAccess):
 
     def rms_since(self) -> int:
         """From when a SYS_INFO counts: the fresh start, else the start of this boot (epoch)."""
-        if self.ctx.start_epoch:
-            return self.ctx.start_epoch
+        if self.findings.start_epoch:
+            return self.findings.start_epoch
         _, out = self.r("echo $(( $(date +%s) - $(cut -d. -f1 /proc/uptime) ))", 5)
         return int(out.strip() or 0)
 

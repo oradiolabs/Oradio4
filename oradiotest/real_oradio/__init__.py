@@ -44,14 +44,14 @@ Created on December 9, 2026
 
     Layout:
       oradiotest/real_oradio/   the framework: connection, choosing the Oradio, the context of the
-                              run (context.py: outcomes, questions, logs, what checks share), the
-                              base class of the checks (check.py), the plan from the catalogue, the
-                              run, the report and start()
+                              run (context.py: outcomes, the tester, what checks share), commands
+                              and logs on the Oradio (shell.py), the base class of the checks
+                              (check.py), the plan from the catalogue, the run, the report and start()
       tests/real_oradio/        the checks themselves, one file per subject; every file has one
                               class that inherits from Check, with methods check_<subject> the
                               catalogue points to with uitvoering: tests/real_oradio/<file>.py::<method>
-    The run makes one object per check file, with the run as its context (self.ctx). A check does
-    not call a method of another check file; what checks share is on the context.
+    The run makes one object per check file, with the context of the run as self.ctx. A check does
+    not call a method of another check file; what checks share is in self.findings.
 """
 
 from oradiotest import device  # noqa: F401  (the self tests use ro.device)

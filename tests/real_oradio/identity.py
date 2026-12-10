@@ -116,7 +116,7 @@ true  # the exit code must reflect the SSH connection, not whether the last look
                                 uitvoer=out[-300:])
             raise Aborted("Oradio niet meer bereikbaar via SSH")
         info = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
-        self.ctx.python_on_device = info.get("PYTHON", "").strip()
+        self.findings.python_on_device = info.get("PYTHON", "").strip()
         self.active_wifi = info.get("WIFI_ACTIVE", "").strip()
         serial = info.get("SERIAL", "").strip()
         self.run_data.update({"serienummer": serial, "boot_id": info.get("BOOT_ID"),
@@ -129,7 +129,7 @@ true  # the exit code must reflect the SSH connection, not whether the last look
             version, gitinfo = "ongeldig", ""
         self.run_data["softwareversie"] = version
         self.software_gitinfo = gitinfo
-        self.ctx.software_commit = software_commit(gitinfo)
+        self.findings.software_commit = software_commit(gitinfo)
         print(f"Serienummer: {serial}   Versie: {version}   Netwerk: {info.get('WIFI')}")
         # The serial number comes from the Oradio itself (OTP memory, same source as RMS)
         if re.fullmatch(r"[0-9a-fA-F]{8}", serial):
@@ -144,15 +144,15 @@ true  # the exit code must reflect the SSH connection, not whether the last look
         Only major.minor counts: a minor version changes behaviour and removes what was deprecated,
         so the regression must test that one; a patch version only fixes bugs, and an update of the
         OS must not reject the acceptance test."""
-        if self.ctx.python_on_device is None:
+        if self.findings.python_on_device is None:
             self.record_outcome("Python", INCOMPLETE, reason="niet gelezen: 01 Oradio4 is niet afgerond")
             return
         expected = (REPO / ".python-version").read_text(encoding="utf-8").strip()
-        evidence = {"oradio": self.ctx.python_on_device, "verwacht": f"{minor_version(expected)}.x"}
-        if minor_version(self.ctx.python_on_device) == minor_version(expected):
+        evidence = {"oradio": self.findings.python_on_device, "verwacht": f"{minor_version(expected)}.x"}
+        if minor_version(self.findings.python_on_device) == minor_version(expected):
             self.record_outcome("Python", PASSED, **evidence)
         else:
-            self.record_outcome("Python", REJECTED, reason=f"Python {self.ctx.python_on_device or '?'} op de Oradio,"
+            self.record_outcome("Python", REJECTED, reason=f"Python {self.findings.python_on_device or '?'} op de Oradio,"
                              f" {minor_version(expected)}.x verwacht", **evidence)
 
     def check_software_version(self):
@@ -168,10 +168,10 @@ true  # the exit code must reflect the SSH connection, not whether the last look
             self.record_outcome("Softwareversie", INCOMPLETE, reason="niet gelezen: 01 Oradio4 is niet afgerond")
             return
         tests = git_info(REPO).get("commit", "")
-        evidence = {"versie": version, "commit": self.ctx.software_commit or "onbekend", "tests_commit": tests}
-        if self.ctx.software_commit and tests and not self.ctx.software_commit.startswith(tests[:7]) \
-                and not tests.startswith(self.ctx.software_commit[:7]):
-            evidence["opmerking"] = f"tests van commit {tests}, software van commit {self.ctx.software_commit}"
+        evidence = {"versie": version, "commit": self.findings.software_commit or "onbekend", "tests_commit": tests}
+        if self.findings.software_commit and tests and not self.findings.software_commit.startswith(tests[:7]) \
+                and not tests.startswith(self.findings.software_commit[:7]):
+            evidence["opmerking"] = f"tests van commit {tests}, software van commit {self.findings.software_commit}"
         if self.suite != "eindcontrole":
             if version == "ongeldig" or "?" in version:
                 self.record_outcome("Softwareversie", INCOMPLETE, reason="softwareversie niet leesbaar", **evidence)

@@ -172,7 +172,7 @@ def test_usb_hardware(output, expected, in_reason):
 ], ids=["schoon", "reset", "ontkoppeld", "fat-waarschuwing", "hoofdletters"])
 def test_usb_communication(output, expected):
     check = make_check(output)
-    check.ctx.start_epoch = 1764800000
+    check.ctx.findings.start_epoch = 1764800000
     check.check_objects["stick"].usb_communication()
     assert check.ctx.outcomes["USB communicatie"]["status"] == expected
     # Only level warning and lower: the log check judges err and higher (one verdict per line)
@@ -196,13 +196,13 @@ def test_log_judgement(monkeypatch):
     config = json.loads((REPO / "oradiotest" / "test_config.json").read_text(encoding="utf-8"))
     noise = config["log_lines"]["system_allowed"]
     check = make_check(log_lines={"system_allowed": noise})
-    monkeypatch.setattr(check.ctx, "judge", lambda ask: pytest.fail(f"onverwachte vraag: {ask}"))
+    monkeypatch.setattr(check.ctx.tester, "judge", lambda ask: pytest.fail(f"onverwachte vraag: {ask}"))
     check.check_objects["logs"].classify_logs("Logs bij opstart", [f"brcmfmac: {noise[-1]} 13"], [])
     assert check.ctx.outcomes["Logs bij opstart"]["status"] == ro.PASSED
 
     # An unknown message goes to the tester; their 'no' rejects
     check = make_check()
-    monkeypatch.setattr(check.ctx, "judge", lambda ask: False)
+    monkeypatch.setattr(check.ctx.tester, "judge", lambda ask: False)
     check.check_objects["logs"].classify_logs("Logs bij opstart", ["iets onbekends"], [])
     assert check.ctx.outcomes["Logs bij opstart"]["status"] == ro.REJECTED
 
@@ -215,7 +215,7 @@ def test_log_judgement(monkeypatch):
 def test_logs_during_test_from(start, since, remark):
     # LOG-02 reads from the start of the buttons test; without it the report says what was read
     check = make_check()
-    check.ctx.buttons_start_epoch = start
+    check.ctx.findings.buttons_start_epoch = start
     check.check_objects["logs"].check_logs_during_test()
     assert f"journalctl -p err {since} " in fake(check).scripts[0]
     outcome = check.ctx.outcomes["Logs tijdens test"]
@@ -365,7 +365,7 @@ def test_software_version(monkeypatch, suite, gitinfo, checkout, expected):
     check.ctx.suite = suite
     check.ctx.run_data["softwareversie"] = f"2026-12-06 ({gitinfo})"
     check.check_objects["identity"].software_gitinfo = gitinfo
-    check.ctx.software_commit = "540c006"
+    check.ctx.findings.software_commit = "540c006"
     check.check_objects["identity"].check_software_version()
     step = check.ctx.outcomes["Softwareversie"]
     assert step["status"] == expected, step.get("reden")
@@ -415,7 +415,7 @@ def test_python_version(on_oradio, expected):
     same = (REPO / ".python-version").read_text(encoding="utf-8").strip()
     minor = ro.module("identity").minor_version(same)
     check = make_check()
-    check.ctx.python_on_device = None if on_oradio is None else on_oradio.format(same=same, minor=minor)
+    check.ctx.findings.python_on_device = None if on_oradio is None else on_oradio.format(same=same, minor=minor)
     check.check_objects["identity"].check_python()
     step = check.ctx.outcomes["Python"]
     assert step["status"] == expected, step.get("reden")
@@ -544,17 +544,17 @@ def test_report_aborted_before_handover(monkeypatch):
 def test_speakers_follow_up(monkeypatch):
     answers = iter(["Links bleef stil", "#61", "Klonk gelijk", "#62"])
     check = make_check()
-    check.ctx.ui = ConsoleInteraction(user_input=lambda _: next(answers), output=lambda *_: None)
+    check.ctx.tester.ui = ConsoleInteraction(user_input=lambda _: next(answers), output=lambda *_: None)
     # Channel 1 belongs left, the tester hears it right; channel 2 right as expected
     heard = iter(["r", "r"])
     monkeypatch.setattr(check.check_objects["speakers"], "play_until_answer", lambda *a: next(heard))
-    monkeypatch.setattr(check.ctx, "ask", lambda text: "")
+    monkeypatch.setattr(check.ctx.tester, "ask", lambda text: "")
     check.check_objects["speakers"].check_speakers()
     step = check.ctx.outcomes["Luidsprekers"]
     assert step["status"] == ro.REJECTED and step["opmerking"] == "Links bleef stil" and step["issue"] == "#61"
     # Phase: n gives the same follow-up
     monkeypatch.setattr(check.check_objects["speakers"], "play_wav", lambda data, timeout: (0, ""))
-    monkeypatch.setattr(check.ctx, "ask", lambda text: "n")
+    monkeypatch.setattr(check.ctx.tester, "ask", lambda text: "n")
     monkeypatch.setattr(ro.module("speakers").time, "sleep", lambda s: None)
     check.check_objects["speakers"].check_phase()
     step = check.ctx.outcomes["Fase luidsprekers"]

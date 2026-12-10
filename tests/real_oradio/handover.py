@@ -320,7 +320,7 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         """Only after a passed test: customer wifi (optional), Oradio Identifier, environment and
         retention (stored in RMS when there is RMS access), the music overview on the stick, then
         remove the test wifi (optional)."""
-        self.ctx.handover_started = True
+        self.findings.handover_started = True
         self.handover_customer_wifi()
         self.handover_identifier()
         self.handover_environment()

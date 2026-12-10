@@ -52,7 +52,7 @@ class FreshStart(Check):
             if len(data) < 20:
                 raise ValueError("leeg archief")
             archive.write_bytes(data)
-            self.ctx.created_files.append(archive)
+            self.findings.created_files.append(archive)
             self.run_data["logs_voor_test"] = str(archive)
         except (ValueError, IndexError) as e:
             # Nothing is erased without a copy: no fresh start, the other tests use the logs since boot
@@ -92,7 +92,7 @@ class FreshStart(Check):
         if code != 0 or not m or "KLAAR" not in out:
             self.record_outcome("Verse start", REJECTED, reason="herstart mislukt", uitvoer=out[-300:])
             return
-        self.ctx.start_epoch = int(m.group(1))
+        self.findings.start_epoch = int(m.group(1))
         not_active = re.findall(r"NIET_ACTIEF=(\S+)", out)
         self.run_data["diensten_voor_verse_start"] = {
             "gestopt": re.findall(r"GESTOPT=(\S+)", out), "draaiden_niet": not_active}
@@ -101,7 +101,7 @@ class FreshStart(Check):
         # 3. Wait until start-up is complete (last STARTUP step in oradio_control.py)
         t0 = time.monotonic()
         limit = self.cfg["fresh_start_timeout_s"]
-        ok, _ = self.wait_for_log([STARTUP_WEB_SERVICE.text], self.ctx.start_epoch, limit)
+        ok, _ = self.wait_for_log([STARTUP_WEB_SERVICE.text], self.findings.start_epoch, limit)
         duration = round(time.monotonic() - t0, 1)
         if ok:
             time.sleep(2)  # let the start sound and the transition to Idle finish

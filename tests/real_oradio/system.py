@@ -43,7 +43,7 @@ class System(Check):
     # read test only in the acceptance test).
     def check_power(self):
         """PWR-01: log line from the current boot + independent register readout + undervoltage."""
-        lines = self.log_lines_since(self.ctx.start_epoch)  # since fresh start (or boot)
+        lines = self.log_lines_since(self.findings.start_epoch)  # since fresh start (or boot)
         pwr = [r for r in lines if matches(r, [POWER_SUPPLY.text.split("{", maxsplit=1)[0], POWER_PROFILE_ERROR.text])]
         i2c = self.i2c()
         _, thr = self.r("vcgencmd get_throttled", 5)
@@ -73,7 +73,7 @@ class System(Check):
 
     def check_services(self):
         """SVC-01: Oradio, MPD and NetworkManager active, no restarts, no StateError, no failed units."""
-        lines = self.log_lines_since(self.ctx.start_epoch)
+        lines = self.log_lines_since(self.findings.start_epoch)
         _, out = self.r("for s in oradio mpd NetworkManager; do echo \"$s=$(systemctl is-active $s)\"; done;"
                            " echo NRESTART=$(systemctl show oradio -p NRestarts --value)", 8)
         d = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
