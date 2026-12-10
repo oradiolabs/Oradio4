@@ -1,6 +1,6 @@
 id: SPK-02
 titel: Luidsprekers in fase
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 08"
+herkomst: "eindcontrole Oradio3, stap 08"
 suites: [eindcontrole, functioneel]
 volgorde: 81
 uitslag: 08 Fase luidsprekers

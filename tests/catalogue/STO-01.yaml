@@ -1,6 +1,6 @@
 id: STO-01
 titel: Opslag schrijfbaar en genoeg vrije ruimte
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 03"
+herkomst: "eindcontrole Oradio3, stap 03"
 suites: [eindcontrole, functioneel]
 volgorde: 32
 uitslag: 03 Opslag

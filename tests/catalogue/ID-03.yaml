@@ -1,6 +1,6 @@
 id: ID-03
 titel: Serienummer leesbaar
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 01"
+herkomst: "eindcontrole Oradio3, stap 01"
 suites: [eindcontrole, functioneel]
 volgorde: 10
 uitslag: 01 Identiteit

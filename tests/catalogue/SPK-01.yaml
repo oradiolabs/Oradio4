@@ -1,6 +1,6 @@
 id: SPK-01
 titel: Beide luidsprekers aangesloten, juiste kant
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 08"
+herkomst: "eindcontrole Oradio3, stap 08"
 suites: [eindcontrole, functioneel]
 volgorde: 80
 uitslag: 08 Luidsprekers

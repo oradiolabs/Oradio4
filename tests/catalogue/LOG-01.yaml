@@ -1,6 +1,6 @@
 id: LOG-01
 titel: Geen foutmeldingen bij het opstarten
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 05"
+herkomst: "eindcontrole Oradio3, stap 05"
 suites: [eindcontrole, functioneel]
 volgorde: 50
 uitslag: 05 Logs bij opstart

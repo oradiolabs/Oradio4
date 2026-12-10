@@ -1,6 +1,6 @@
 id: FRS-01
 titel: Verse start met lege logs
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 02"
+herkomst: "eindcontrole Oradio3, stap 02"
 suites: [eindcontrole, functioneel]
 volgorde: 20
 uitslag: 02 Verse start

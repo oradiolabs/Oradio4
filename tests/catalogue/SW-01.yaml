@@ -1,6 +1,6 @@
 id: SW-01
 titel: "Softwareversie en commit bekend (eindcontrole: release-tag)"
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 01"
+herkomst: "eindcontrole Oradio3, stap 01"
 suites: [eindcontrole, functioneel]
 volgorde: 12
 uitslag: 01 Softwareversie

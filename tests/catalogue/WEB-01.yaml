@@ -1,6 +1,6 @@
 id: WEB-01
 titel: Webinterface via OradioAP
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 10"
+herkomst: "eindcontrole Oradio3, stap 10"
 suites: [eindcontrole, functioneel]
 volgorde: 100
 uitslag: 10 Webinterface

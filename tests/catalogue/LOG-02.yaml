@@ -1,6 +1,6 @@
 id: LOG-02
 titel: Geen foutmeldingen tijdens de test
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 12"
+herkomst: "eindcontrole Oradio3, stap 12"
 suites: [eindcontrole, functioneel]
 volgorde: 950
 uitslag: 12 Logs tijdens test

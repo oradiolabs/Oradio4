@@ -1,6 +1,6 @@
 id: STK-02
 titel: Geen ongeldige bestanden op de stick
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 04"
+herkomst: "eindcontrole Oradio3, stap 04"
 suites: [eindcontrole, functioneel]
 volgorde: 40
 uitslag: 04 USB ongeldige bestanden

@@ -1,6 +1,6 @@
 id: STK-05
 titel: Geen USB-resets, ontkoppelingen of FAT-waarschuwingen
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 04"
+herkomst: "eindcontrole Oradio3, stap 04"
 suites: [eindcontrole, functioneel]
 volgorde: 42
 uitslag: 04 USB communicatie

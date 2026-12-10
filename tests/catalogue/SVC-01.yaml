@@ -1,6 +1,6 @@
 id: SVC-01
 titel: Diensten actief, geen herstarts
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 03"
+herkomst: "eindcontrole Oradio3, stap 03"
 suites: [eindcontrole, functioneel]
 volgorde: 31
 uitslag: 03 Diensten

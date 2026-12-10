@@ -1,6 +1,6 @@
 id: BTN-01
 titel: Knoppen Play, 1, 2, 3 en Stop werken
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 06"
+herkomst: "eindcontrole Oradio3, stap 06"
 suites: [regressie, eindcontrole, functioneel]
 volgorde: 60
 uitslag: 06 Knoppen

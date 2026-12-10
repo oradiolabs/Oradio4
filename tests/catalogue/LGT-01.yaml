@@ -1,6 +1,6 @@
 id: LGT-01
 titel: Lichtsensor en achtergrondlicht
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 09"
+herkomst: "eindcontrole Oradio3, stap 09"
 suites: [eindcontrole, functioneel]
 volgorde: 90
 uitslag: 09 Lichtsensor

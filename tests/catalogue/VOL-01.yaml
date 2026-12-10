@@ -1,6 +1,6 @@
 id: VOL-01
 titel: Volumeknop regelt het volume
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 07"
+herkomst: "eindcontrole Oradio3, stap 07"
 suites: [regressie, eindcontrole, functioneel]
 volgorde: 70
 uitslag: 07 Volume

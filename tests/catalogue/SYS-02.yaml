@@ -1,6 +1,6 @@
 id: SYS-02
 titel: Python-versie (major.minor) gelijk aan .python-version
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 01"
+herkomst: "eindcontrole Oradio3, stap 01"
 suites: [eindcontrole, functioneel]
 volgorde: 11
 uitslag: 01 Python

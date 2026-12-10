@@ -1,6 +1,6 @@
 id: STK-04
 titel: Leestest over de hele stick haalt de minimale leessnelheid
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 04"
+herkomst: "eindcontrole Oradio3, stap 04"
 suites: [eindcontrole]
 volgorde: 41
 uitslag: 04 USB leestest

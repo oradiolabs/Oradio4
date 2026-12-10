@@ -1,6 +1,6 @@
 id: PWR-01
 titel: "Voeding: PD-contract met de juiste spanning, geen onderspanning"
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 03"
+herkomst: "eindcontrole Oradio3, stap 03"
 suites: [eindcontrole, functioneel]
 volgorde: 30
 uitslag: 03 Voeding

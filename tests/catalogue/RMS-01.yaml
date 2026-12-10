@@ -1,6 +1,6 @@
 id: RMS-01
 titel: SYS_INFO komt aan in RMS
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 11"
+herkomst: "eindcontrole Oradio3, stap 11"
 suites: [eindcontrole, functioneel]
 volgorde: 110
 uitslag: 11 RMS

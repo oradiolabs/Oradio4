@@ -1,6 +1,6 @@
 id: ID-02
 titel: Leds knipperen op de Oradio voor de tester
-herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 01"
+herkomst: "eindcontrole Oradio3, stap 01"
 suites: [eindcontrole, functioneel]
 volgorde: 0
 uitslag: 01 Leds knipperen
