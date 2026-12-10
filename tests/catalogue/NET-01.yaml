@@ -3,7 +3,7 @@ titel: Verbonden met de testwifi
 herkomst: "eindcontrole Oradio3, stap 01"
 suites: [eindcontrole, functioneel]
 volgorde: 13
-uitslag: 01 Testwifi
-uitvoering: tests/real_oradio/identity.py::s01_test_wifi
+uitslag: Testwifi
+uitvoering: tests/real_oradio/identity.py::check_test_wifi
 verwacht: >-
   De Oradio is verbonden met het testnetwerk uit de config.

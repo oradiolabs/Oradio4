@@ -3,8 +3,8 @@ titel: Geen foutmeldingen bij het opstarten
 herkomst: "eindcontrole Oradio3, stap 05"
 suites: [eindcontrole, functioneel]
 volgorde: 50
-uitslag: 05 Logs bij opstart
-uitvoering: tests/real_oradio/logs.py::s05_logs_at_start
+uitslag: Logs bij opstart
+uitvoering: tests/real_oradio/logs.py::check_logs_at_start
 verwacht: >-
   Geen afkeurmeldingen in systeem- en Oradio-log sinds het opstarten; onbekende meldingen
   beoordeelt de tester.

@@ -3,7 +3,7 @@ titel: Presets op de stick wijzen naar muziek
 herkomst: "eindcontrole Oradio3, stap 04"
 suites: [eindcontrole, functioneel]
 volgorde: 40
-uitslag: 04 USB presets
-uitvoering: tests/real_oradio/stick.py::s04_usb_content
+uitslag: USB presets
+uitvoering: tests/real_oradio/stick.py::check_usb_content
 verwacht: >-
   Elke preset wijst naar een speellijst of map met muziek.

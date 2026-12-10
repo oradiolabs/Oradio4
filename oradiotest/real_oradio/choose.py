@@ -166,10 +166,10 @@ class Choosing(Base):
         # ID-02: the tester saw this Oradio blink and chose it. Without pinctrl there was nothing to
         # see, so the check is incomplete (and the handover does not happen).
         if chosen["knipperen"]:
-            self.record_outcome("01 Leds knipperen", PASSED, gekozen=self.run_data["zoeken"]["gekozen"],
+            self.record_outcome("Leds knipperen", PASSED, gekozen=self.run_data["zoeken"]["gekozen"],
                              led_pins=chosen["led_pins"], led_pins_bron=chosen["led_pins_bron"])
         else:
-            self.record_outcome("01 Leds knipperen", INCOMPLETE, reason="knipperen niet mogelijk (pinctrl werkt niet)",
+            self.record_outcome("Leds knipperen", INCOMPLETE, reason="knipperen niet mogelijk (pinctrl werkt niet)",
                              gekozen=self.run_data["zoeken"]["gekozen"])
 
     def blink_until_answer(self, o: Oradio, question: str, pins: list[int]) -> bool:

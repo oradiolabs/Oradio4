@@ -22,7 +22,7 @@ Created on December 9, 2026
     How it is tested is part of it:
 
       uitvoering   pytest test against the simulation   tests/simulated_oradio/test_volume.py::test_knob_broken
-                   Python code on a real Oradio          tests/real_oradio/volume.py::s07_volume
+                   Python code on a real Oradio          tests/real_oradio/volume.py::check_volume
                    (one, or a list; the framework checks CON-01, ID-02, CON-02 and RUN-01 point
                    to oradiotest/real_oradio/)
       stappen      steps on a real Oradio, carried out by oradiotest.testcases
@@ -75,7 +75,7 @@ def pytest_tests(check: dict) -> list[str]:
 
 
 def code_paths(check: dict) -> list[tuple[str, str]]:
-    """The code on a real Oradio: (file, method), for example ('tests/real_oradio/volume.py', 's07_volume')."""
+    """The code on a real Oradio: (file, method), for example ('tests/real_oradio/volume.py', 'check_volume')."""
     return [(u.partition("::")[0], u.partition("::")[2]) for u in executions(check) if _on_oradio(u)]
 
 

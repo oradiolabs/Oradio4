@@ -3,7 +3,7 @@ titel: Beide luidsprekers aangesloten, juiste kant
 herkomst: "eindcontrole Oradio3, stap 08"
 suites: [eindcontrole, functioneel]
 volgorde: 80
-uitslag: 08 Luidsprekers
-uitvoering: tests/real_oradio/speakers.py::s08_speakers
+uitslag: Luidsprekers
+uitvoering: tests/real_oradio/speakers.py::check_speakers
 verwacht: >-
   Links speelt links en rechts speelt rechts, hoorbaar en zonder vervorming.

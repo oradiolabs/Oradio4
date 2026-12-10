@@ -3,7 +3,7 @@ titel: Verse start met lege logs
 herkomst: "eindcontrole Oradio3, stap 02"
 suites: [eindcontrole, functioneel]
 volgorde: 20
-uitslag: 02 Verse start
-uitvoering: tests/real_oradio/fresh_start.py::s02_fresh_start
+uitslag: Verse start
+uitvoering: tests/real_oradio/fresh_start.py::check_fresh_start
 verwacht: >-
   Na het herstarten van Oradio en MPD klinkt het startgeluid en zijn de logs leeg.

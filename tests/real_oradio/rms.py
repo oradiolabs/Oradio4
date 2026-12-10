@@ -50,7 +50,7 @@ def received_at(status: dict | None) -> float | None:
 class Rms(RmsAccess):
     """Checks: RMS: SYS_INFO arrives."""
 
-    def s11_rms(self):
+    def check_rms(self):
         """RMS-01: the Oradio sent SYS_INFO and RMS received it, with the right software version."""
         # Device-side evidence: SYS_INFO sent and no failed POST this boot
         lines = self.log_lines_since(self.start_epoch)
@@ -69,13 +69,13 @@ class Rms(RmsAccess):
         evidence: dict[str, Any] = {"methode": "handmatig", "sys_info_verstuurd": sent, "mislukte_posts": failed[-3:],
                                     "rms_bevestigd": confirmed}
         if sent and not failed and confirmed:
-            self.record_outcome("11 RMS", PASSED, **evidence)
+            self.record_outcome("RMS", PASSED, **evidence)
         elif not confirmed:
-            self.record_outcome("11 RMS", REJECTED, reason="SYS_INFO niet zichtbaar in RMS", **evidence)
+            self.record_outcome("RMS", REJECTED, reason="SYS_INFO niet zichtbaar in RMS", **evidence)
         elif failed:
-            self.record_outcome("11 RMS", REJECTED, reason="mislukte POST in de log", **evidence)
+            self.record_outcome("RMS", REJECTED, reason="mislukte POST in de log", **evidence)
         else:
-            self.record_outcome("11 RMS", REJECTED, reason="geen SYS_INFO verstuurd volgens de log", **evidence)
+            self.record_outcome("RMS", REJECTED, reason="geen SYS_INFO verstuurd volgens de log", **evidence)
 
     def rms_since(self) -> int:
         """From when a SYS_INFO counts: the fresh start, else the start of this boot (epoch)."""
@@ -116,7 +116,7 @@ class Rms(RmsAccess):
 
     def rms_automatic(self, sent: bool, failed: list[str]):
         """With RMS access: RMS must have received a SYS_INFO from this serial after the fresh
-        start (server clock), with the software version read in part 01."""
+        start (server clock), with the software version the identity check read."""
         since = self.rms_since()
         evidence: dict[str, Any] = {"methode": "automatisch", "sys_info_verstuurd": sent, "mislukte_posts": failed[-3:]}
         print(f"RMS: wachten op SYS_INFO van {self.run_data.get('serienummer')}...")
@@ -124,7 +124,7 @@ class Rms(RmsAccess):
         status, problem = self.wait_for_sys_info(since)
         evidence["wachttijd_s"] = round(time.monotonic() - wait_start, 1)
         if problem and not status:
-            self.record_outcome("11 RMS", INCOMPLETE, reason=problem, **evidence)
+            self.record_outcome("RMS", INCOMPLETE, reason=problem, **evidence)
             return
         status = status or {}
         info = status.get("sysinfo") or {}
@@ -135,12 +135,12 @@ class Rms(RmsAccess):
                         rms_retention=status.get("retention") or "")
         received = received_at(status)
         if received is None or received < since - CLOCK_SKEW_S:
-            self.record_outcome("11 RMS", REJECTED,
+            self.record_outcome("RMS", REJECTED,
                              reason=f"geen SYS_INFO in RMS sinds de start (gewacht {self.cfg['rms']['timeout_s']} s)",
                              **evidence)
         elif info.get("sw_version") != self.run_data.get("softwareversie"):
-            self.record_outcome("11 RMS", REJECTED, reason="softwareversie in RMS wijkt af", **evidence)
+            self.record_outcome("RMS", REJECTED, reason="softwareversie in RMS wijkt af", **evidence)
         elif failed:
-            self.record_outcome("11 RMS", REJECTED, reason="SYS_INFO in RMS, maar mislukte POST in de log", **evidence)
+            self.record_outcome("RMS", REJECTED, reason="SYS_INFO in RMS, maar mislukte POST in de log", **evidence)
         else:
-            self.record_outcome("11 RMS", PASSED, **evidence)
+            self.record_outcome("RMS", PASSED, **evidence)

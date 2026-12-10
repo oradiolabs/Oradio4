@@ -239,25 +239,25 @@ class ReadProgress:
 class Stick(Base):
     """Checks: The stick."""
 
-    def s04_usb_content(self):
+    def check_usb_content(self):
         """STK-01 and STK-02 (presets, invalid files): one script on the stick."""
         self.usb_content()
 
-    def s04_usb_hardware(self):
-        """STK-03 (the stick itself); sets usb_device for s04_usb_read_test."""
+    def check_usb_hardware(self):
+        """STK-03 (the stick itself); sets usb_device for check_usb_read_test."""
         self.usb_device = self.usb_hardware()
 
-    def s04_usb_read_test(self):
-        """STK-04, after s04_usb_hardware (needs the device) and before s04_usb_communication (which then also
+    def check_usb_read_test(self):
+        """STK-04, after check_usb_hardware (needs the device) and before check_usb_communication (which then also
         sees USB resets caused by reading)."""
         if self.usb_device:
             self.usb_read_test(self.usb_device)
         elif self.cfg["usb"]["read_test"]:
-            self.record_outcome("04 USB leestest", INCOMPLETE, reason="niet uitgevoerd: geen stick gevonden (zie STK-03)")
+            self.record_outcome("USB leestest", INCOMPLETE, reason="niet uitgevoerd: geen stick gevonden (zie STK-03)")
         else:
-            self.record_outcome("04 USB leestest", SKIPPED, reason="usb.read_test staat uit in de config")
+            self.record_outcome("USB leestest", SKIPPED, reason="usb.read_test staat uit in de config")
 
-    def s04_usb_communication(self):
+    def check_usb_communication(self):
         """STK-05: kernel messages about the stick since the fresh start."""
         self.usb_communication()
 
@@ -275,8 +275,8 @@ class Stick(Base):
         except (ValueError, IndexError):
             reason = (f"geen antwoord binnen {self.cfg['usb']['timeout_s']} s" if code == 124
                       else "controle niet uitgevoerd")
-            self.record_outcome("04 USB presets", INCOMPLETE, reason=reason, uitvoer=out[-300:])
-            self.record_outcome("04 USB ongeldige bestanden", INCOMPLETE, reason="controle niet uitgevoerd")
+            self.record_outcome("USB presets", INCOMPLETE, reason=reason, uitvoer=out[-300:])
+            self.record_outcome("USB ongeldige bestanden", INCOMPLETE, reason="controle niet uitgevoerd")
             return
         # 1. Presets
         p = o.get("presets", {})
@@ -284,21 +284,21 @@ class Stick(Base):
         if o.get("presets_fout"):
             errors.insert(0, f"presets.json niet leesbaar: {o['presets_fout']}")
         if errors:
-            self.record_outcome("04 USB presets", REJECTED, reason="; ".join(errors), presets=p)
+            self.record_outcome("USB presets", REJECTED, reason="; ".join(errors), presets=p)
         else:
-            self.record_outcome("04 USB presets", PASSED, presets=p)
+            self.record_outcome("USB presets", PASSED, presets=p)
         # 2. Invalid files
         evidence = {"aantal": o.get("ongeldig_aantal"), "voorbeelden": o.get("ongeldig", [])[:20],
                     "extra_mpdignore": o.get("extra_mpdignore", [])}
         if not o.get("mpdignore"):
-            self.record_outcome("04 USB ongeldige bestanden", REJECTED,
+            self.record_outcome("USB ongeldige bestanden", REJECTED,
                              reason=f"Muziek/.mpdignore niet leesbaar: {o.get('mpdignore_fout')}", **evidence)
         elif o.get("ongeldig_aantal"):
-            self.record_outcome("04 USB ongeldige bestanden", REJECTED,
+            self.record_outcome("USB ongeldige bestanden", REJECTED,
                              reason=f"{o['ongeldig_aantal']} ongeldig(e) bestand(en), bv. {', '.join(o['ongeldig'][:5])}",
                              **evidence)
         else:
-            self.record_outcome("04 USB ongeldige bestanden", PASSED, **evidence)
+            self.record_outcome("USB ongeldige bestanden", PASSED, **evidence)
 
     def usb_hardware(self) -> str | None:
         """The device mounted on /media/oradio: a USB device, with the filesystem and USB speed the
@@ -332,7 +332,7 @@ true
         self.run_data["usb_hardware"] = info
         device = info.get("DEVICE", "")
         if not device:
-            self.record_outcome("04 USB hardware", INCOMPLETE, reason="USB-stick niet als apparaat te vinden",
+            self.record_outcome("USB hardware", INCOMPLETE, reason="USB-stick niet als apparaat te vinden",
                              uitvoer=out[-300:], **info)
             return None
         problems = []
@@ -345,9 +345,9 @@ true
         if not info.get("SERIAL"):
             problems.append("stick heeft geen serienummer")
         if problems:
-            self.record_outcome("04 USB hardware", REJECTED, reason="; ".join(problems), **info)
+            self.record_outcome("USB hardware", REJECTED, reason="; ".join(problems), **info)
         else:
-            self.record_outcome("04 USB hardware", PASSED, **info)
+            self.record_outcome("USB hardware", PASSED, **info)
         return device
 
     def usb_read_test(self, device: str):
@@ -358,7 +358,7 @@ true
         u = self.cfg["usb"]
         if not u["read_test"]:
             # Off in the config; in which suites it runs is in tests/catalogue/STK-04.yaml
-            self.record_outcome("04 USB leestest", SKIPPED, reason="usb.read_test staat uit in de config")
+            self.record_outcome("USB leestest", SKIPPED, reason="usb.read_test staat uit in de config")
             return
         blocks, block_mb = u["read_blocks"], u["read_block_mb"]
         # Per block: twice the time it takes at the minimum speed, at least 15 s
@@ -383,23 +383,23 @@ true
                     "gelezen_MB": round(total_bytes / 1e6), "testduur_s": duration}
         self.run_data["usb_leestest"] = evidence
         status, reason = read_test_verdict(out, code, evidence, u)
-        self.record_outcome("04 USB leestest", status, reason=reason, **evidence)
+        self.record_outcome("USB leestest", status, reason=reason, **evidence)
 
     def usb_communication(self):
         """Kernel messages since the fresh start (or boot) that point to a problem with the stick or
         the USB connection, such as a reset or disconnect. Only messages below priority err: those
-        of err and higher (I/O and FAT errors) belong to the log checks of parts 05 and 12, so a
+        of err and higher (I/O and FAT errors) belong to the log checks (LOG-01, LOG-02), so a
         line is judged by one step only."""
         since = f"--since @{self.start_epoch}" if self.start_epoch else "-b"
         code, out = self.r(f"sudo -n journalctl -k -p warning..debug {since} -o cat --no-pager", 10)
         if code != 0:
-            self.record_outcome("04 USB communicatie", INCOMPLETE, reason="kernelmeldingen niet leesbaar",
+            self.record_outcome("USB communicatie", INCOMPLETE, reason="kernelmeldingen niet leesbaar",
                              uitvoer=out[-300:])
             return
         patterns = self.cfg["usb"]["kernel_patterns"]
         found = list(dict.fromkeys(l for l in out.splitlines() if matches(l, patterns)))
         if found:
-            self.record_outcome("04 USB communicatie", REJECTED, reason=f"{len(found)} verdachte kernelmelding(en)",
+            self.record_outcome("USB communicatie", REJECTED, reason=f"{len(found)} verdachte kernelmelding(en)",
                              meldingen=found[:20])
         else:
-            self.record_outcome("04 USB communicatie", PASSED, vanaf="verse start" if self.start_epoch else "boot")
+            self.record_outcome("USB communicatie", PASSED, vanaf="verse start" if self.start_epoch else "boot")

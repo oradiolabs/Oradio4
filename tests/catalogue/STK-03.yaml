@@ -3,7 +3,7 @@ titel: Stick is een USB 2-stick met vfat en een serienummer
 herkomst: "eindcontrole Oradio3, stap 04"
 suites: [eindcontrole, functioneel]
 volgorde: 40
-uitslag: 04 USB hardware
-uitvoering: tests/real_oradio/stick.py::s04_usb_hardware
+uitslag: USB hardware
+uitvoering: tests/real_oradio/stick.py::check_usb_hardware
 verwacht: >-
   Bestandssysteem vfat, 480 Mbps, aangesloten via USB, met een serienummer.

@@ -64,7 +64,7 @@ print(json.dumps(o))
 
 # The outcome names of the connection checks (the uitslag of CON-01 and CON-02 in the catalogue):
 # found and logged in before the test, and still reachable before every piece of code during it
-OUTCOME_CONNECTION = "01 Verbinding"
+OUTCOME_CONNECTION = "Verbinding"
 OUTCOME_STILL_REACHABLE = "Verbinding tijdens test"
 
 # The volume control of the Oradio, read with amixer (the mixer value and its maximum)
@@ -115,7 +115,7 @@ class Base:  # pylint: disable=too-many-instance-attributes
     The attributes are declared in __init__, so every check knows what it may use."""
     def __init__(self, args, cfg, suite="eindcontrole"):
         self.args, self.cfg, self.suite = args, cfg, suite
-        # Read by s01_connection_identity for the checks after it; None = not read
+        # Read by check_connection_identity for the checks after it; None = not read
         self.python_on_device: str | None = None
         self.active_wifi: str | None = None
         self.software_commit = ""  # commit of the software on the Oradio (from its version file)
@@ -123,7 +123,7 @@ class Base:  # pylint: disable=too-many-instance-attributes
         self.main: dict | None = None  # values from ~/Oradio4/Main on the Oradio (oradiotest.device)
         self.main_error = "niet gelezen"
         self.step_results: list[dict] = []  # checks with steps (oradiotest.testcases)
-        self.usb_device: str | None = None     # from s04_usb_hardware, for s04_usb_read_test
+        self.usb_device: str | None = None     # from check_usb_hardware, for check_usb_read_test
         self.ui = ConsoleInteraction(user_input=read_line)
         self.tester_notes: list[dict] = []     # from judge(), for the next record_outcome
         self.start = time.monotonic()
@@ -140,7 +140,7 @@ class Base:  # pylint: disable=too-many-instance-attributes
         self.start_epoch = 0  # remote epoch of the fresh start (0 = start of the current boot)
         self.rms_url = ""  # OradioRMS API base URL; empty = check RMS by hand
         self.rms_key = ""  # X-Api-Key for RMS
-        self.handover_done = False  # part 13 (handover) was reached
+        self.handover_done = False  # the handover was reached
         self.final_status = INCOMPLETE  # of the whole run, set when the report is written
         self.interrupted = False  # stopped with Ctrl-C or q
         self.created_files: list[Path] = []  # removed when the tester stops and cleans up (the log archive)

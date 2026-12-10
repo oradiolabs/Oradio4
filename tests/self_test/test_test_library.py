@@ -179,26 +179,13 @@ def test_catalogue_and_code():
         if len(checks) != 1:
             errors.append(f"tests/real_oradio/{name}.py: {len(checks)} klassen die van Base erven, verwacht 1")
 
-    # 7. The order is set by volgorde alone. A method name sNN_ marks a starting point from the
-    #    catalogue: NN is the number at the start of its uitslag, and it never goes down in the
-    #    order of volgorde. Helpers have no sNN_ prefix.
-    entry = re.compile(r"s(\d\d)_")
+    # 7. The order is set by volgorde alone. A starting point from the catalogue (code on a real
+    #    Oradio in tests/real_oradio/) is named check_<subject>; helper methods are not.
     by_id = catalogue.per_id(catalogue.load())
-    starts = {m for c in by_id.values() for m in catalogue.code_on_oradio(c)}
-    errors += [f"methode {n} begint met sNN_, maar geen uitvoering wijst ernaar; sNN_ is voor startpunten"
-               for n in sorted(owners) if entry.match(n) and n not in starts]
-    numbers: list[tuple[int, str]] = []
-    for c in sorted(by_id.values(), key=lambda c: (catalogue.order(c), c["id"])):
-        for method in catalogue.code_on_oradio(c):
-            found = entry.match(method)
-            if not found:
-                continue
-            if c.get("uitslag") and not c["uitslag"].startswith(found.group(1) + " "):
-                errors.append(f"{c['id']}.yaml: uitslag '{c['uitslag']}' hoort te beginnen met {found.group(1)},"
-                              f" het nummer van {method}")
-            numbers.append((int(found.group(1)), c["id"]))
-    errors += [f"{later} (nummer {b:02d}) komt in volgorde na {earlier} (nummer {a:02d}); nummer en volgorde"
-               " horen samen op te lopen"
-               for (a, earlier), (b, later) in zip(numbers, numbers[1:], strict=False) if b < a]
+    starts = {m for c in by_id.values() for file, m in catalogue.code_paths(c) if file.startswith("tests/real_oradio/")}
+    errors += [f"{m} in de catalogus hoort te beginnen met check_, zoals elk startpunt in tests/real_oradio/"
+               for m in sorted(starts) if not m.startswith("check_")]
+    errors += [f"methode {n} begint met check_, maar geen uitvoering wijst ernaar; check_ is voor startpunten"
+               for n in sorted(owners) if n.startswith("check_") and n not in starts]
 
     assert not errors, "\n".join(errors)

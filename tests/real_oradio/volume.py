@@ -134,14 +134,14 @@ class Volume(Base):
         return {"mixer_min": low, "mixer_max": high, "adc_min": volume["ADC_MIN"], "adc_max": volume["ADC_MAX"],
                 "min_range_mixer": int(v["min_range_adc"] * per_adc)}
 
-    def s07_volume(self):
+    def check_volume(self):
         """Does the volume follow the knob? The tester turns the knob down and up once; the
         script follows the knob (ADC) and the set volume (mixer) live and stops by itself as
         soon as the volume has followed the knob in both directions, within a maximum waiting time."""
         try:
             limits = self.volume_limits()
         except ValueError as e:
-            self.record_outcome("07 Volume", INCOMPLETE, reason=str(e))
+            self.record_outcome("Volume", INCOMPLETE, reason=str(e))
             return
         v = {**self.cfg["volume"], **limits}
         self.ask("Druk op Play en wacht tot je muziek hoort. Druk dan op Enter")
@@ -159,12 +159,12 @@ class Volume(Base):
         evidence = {"metingen": len(watch.points), "zachter_gezien": watch.down, "harder_gezien": watch.up,
                     "gehoord": heard, "grenzen_uit_main": limits, **measured}
         if measured["metingen_geldig"] < 5:
-            self.record_outcome("07 Volume", INCOMPLETE, reason="te weinig metingen",
+            self.record_outcome("Volume", INCOMPLETE, reason="te weinig metingen",
                              uitvoer="".join(watch.raw)[-300:], **evidence)
         elif not errors and followed and heard:
-            self.record_outcome("07 Volume", PASSED, **evidence)
+            self.record_outcome("Volume", PASSED, **evidence)
         else:
-            self.record_outcome("07 Volume", REJECTED,
+            self.record_outcome("Volume", REJECTED,
                              reason="; ".join(errors) or "hoorbaar volume volgde de knop niet, of vervormd", **evidence)
 
     def watch_knob(self, v: dict) -> tuple[KnobWatch, bool]:

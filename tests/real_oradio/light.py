@@ -78,11 +78,11 @@ def _backlight_verdict(r: LightReadings, g: dict) -> tuple[str, str] | None:
 class Light(Base):
     """Checks: Light sensor and backlight, with the limits from Main/backlight_service.py."""
 
-    def s09_light_sensor(self):
+    def check_light_sensor(self):
         """The light sensor sees dark when covered, and the backlight dims (limits from
         Main/backlight_service.py on the Oradio)."""
         if not self.main:
-            self.record_outcome("09 Lichtsensor", INCOMPLETE, reason=f"waarden uit Main/ niet te lezen ({self.main_error})")
+            self.record_outcome("Lichtsensor", INCOMPLETE, reason=f"waarden uit Main/ niet te lezen ({self.main_error})")
             return
 
         def measure(n=3):
@@ -107,4 +107,4 @@ class Light(Base):
         status, reason = light_verdict(LightReadings(uncovered, covered, dac_uncovered, dac_covered, seen), limits)
         evidence = {"licht_open": uncovered, "licht_afgedekt": covered, "dac_open": dac_uncovered, "dac_afgedekt": dac_covered,
                     "achtergrondlicht_gezien": seen, "grenzen_uit_main": limits}
-        self.record_outcome("09 Lichtsensor", status, **({"reden": reason} if reason else {}), **evidence)
+        self.record_outcome("Lichtsensor", status, **({"reden": reason} if reason else {}), **evidence)

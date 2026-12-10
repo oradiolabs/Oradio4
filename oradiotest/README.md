@@ -53,10 +53,10 @@ id: VOL-01
 titel: Volumeknop regelt het volume
 suites: [regressie, eindcontrole, functioneel]
 volgorde: 70
-uitslag: 07 Volume
+uitslag: Volume
 uitvoering:
   - tests/simulated_oradio/test_volume.py::test_knob_sets_volume   # regression test: this test against the simulation
-  - tests/real_oradio/volume.py::s07_volume                    # on the Oradio: this code
+  - tests/real_oradio/volume.py::check_volume                    # on the Oradio: this code
 verwacht: >-
   Draaien aan de knop verandert het mastervolume binnen het bereik, beide kanten op.
 ```
@@ -102,9 +102,8 @@ The rules, guarded by regression test TST-03:
   method in a class.
 - Every outcome the code in those two folders records belongs to a check (its `uitslag`), and the
   other way round.
-- The order on the Oradio is `volgorde`, nothing else. A method name `sNN_` marks a starting point
-  from the catalogue: `NN` is the number at the start of its `uitslag` (the number of the part in the
-  report), and it goes up with `volgorde`. Helper methods have no `sNN_` prefix.
+- The order on the Oradio is `volgorde`, nothing else. A starting point from the catalogue in
+  `tests/real_oradio/` is named `check_<subject>` (`check_volume`); helper methods are not.
 
 Unit tests in `tests/unit/` are outside these rules; they go into the report per file as
 UNIT-<module>.
@@ -146,9 +145,9 @@ call a method of another check file.
 from oradiotest.real_oradio.base import Base
 
 class Volume(Base):
-    def s07_volume(self):
+    def check_volume(self):
         ...
-        self.record_outcome("07 Volume", PASSED if good else REJECTED, reason=reason)
+        self.record_outcome("Volume", PASSED if good else REJECTED, reason=reason)
 ```
 
 `reason` and `remark` go into the report as `reden` and `opmerking`; every other keyword of
@@ -160,9 +159,9 @@ fails when two classes have a method with the same name. Give every check that h
 Checks share a method in two cases only:
 
 - they come from one measurement: STK-01 and STK-02 from one script on the stick
-  (`s04_usb_content`), ID-01 and ID-03 from one probe of the Oradio (`s01_connection_identity`);
+  (`check_usb_content`), ID-01 and ID-03 from one probe of the Oradio (`check_connection_identity`);
 - the handover (HND-01 to HND-05): one sequence that runs only after a test that passed
-  completely and ends by removing the test wifi. `s13_handover` calls its parts in that order,
+  completely and ends by removing the test wifi. `check_handover` calls its parts in that order,
   and each part records its own check.
 
 ## A new check: YAML steps or code?

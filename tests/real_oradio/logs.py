@@ -30,12 +30,12 @@ from oradiotest.real_oradio.base import Base
 class Logs(Base):
     """Checks: Logs at startup and after the test, system after the test."""
 
-    def s05_logs_at_start(self):
+    def check_logs_at_start(self):
         """LOG-01: system/kernel (journald, priority err+) and Oradio ERROR/CRITICAL from oradio.log."""
         lines = self.log_lines_since(self.start_epoch)
         _, sysout = self.r("sudo -n journalctl -b -p err -o cat --no-pager | grep -v '^$' | tail -200", 8)
         ora = [r for r in lines if re.search(r" - (ERROR|CRITICAL) - ", r)]
-        self.classify_logs("05 Logs bij opstart", sysout.splitlines(), ora)
+        self.classify_logs("Logs bij opstart", sysout.splitlines(), ora)
 
     def classify_logs(self, name: str, system: list[str], oradio: list[str]):
         """Oradio ERROR/CRITICAL = rejection, unless explicitly allowed.
@@ -60,31 +60,31 @@ class Logs(Base):
     # LOG-02, LOG-03 and SYS-01 run after every other check (volgorde 950), also the checks with
     # steps, so they judge what happened during those as well.
 
-    def s12_logs_during_test(self):
+    def check_logs_during_test(self):
         """LOG-02. The checks with steps can restart the Oradio; without -b, journalctl then also
         reads the boots before it, as far as the journal keeps them (only with persistent storage)."""
         since = f"--since @{self.mark}" if self.mark else "-b"   # mark: start of the buttons test
         _, out = self.r(f"sudo -n journalctl -p err {since} -o cat --no-pager", 8)
         ora = [r for r in self.log_lines_since(self.mark) if re.search(r" - (ERROR|CRITICAL) - ", r)]
-        self.classify_logs("12 Logs tijdens test", [l for l in out.splitlines() if l.strip()], ora)
+        self.classify_logs("Logs tijdens test", [l for l in out.splitlines() if l.strip()], ora)
 
-    def s12_no_crash(self):
+    def check_no_crash(self):
         """LOG-03: no traceback or crash log."""
         # Python tracebacks (stdout/stderr of the service) and crash reports should stay empty.
         # On a crash oradio-poststop.sh renames traceback.log to traceback1.log.
         _, out = self.r('cd ~/Oradio4/logging && for f in traceback.log traceback1.log traceback2.log crash.log; do '
                         '[ -s "$f" ] && { echo "== $f"; tail -n 5 "$f"; }; done; true', 8)
         if out.strip() and self.start_epoch:
-            self.record_outcome("12 Geen crash of traceback", REJECTED, reason="traceback- of crashlog niet leeg",
+            self.record_outcome("Geen crash of traceback", REJECTED, reason="traceback- of crashlog niet leeg",
                              inhoud=out.splitlines()[-20:])
         elif out.strip():
-            self.record_outcome("12 Geen crash of traceback", INCOMPLETE,
+            self.record_outcome("Geen crash of traceback", INCOMPLETE,
                              reason="traceback- of crashlog niet leeg (geen verse start, kan oud zijn)",
                              inhoud=out.splitlines()[-20:])
         else:
-            self.record_outcome("12 Geen crash of traceback", PASSED)
+            self.record_outcome("Geen crash of traceback", PASSED)
 
-    def s12_system_after_test(self):
+    def check_system_after_test(self):
         """SYS-01, after the load of volume and speaker tests: no undervoltage or throttling, temperature
         below the limit, and still no failed services. Throttling and failed services cover the
         current boot only: after a check that restarted the Oradio, that is the last start."""
@@ -98,13 +98,13 @@ class Logs(Base):
         limit = self.cfg["max_temperature_c"]
         evidence = {"get_throttled": thr.strip(), "temperatuur_c": celsius, "mislukte_diensten": failed}
         if throttled is not None and throttled & 0xF000F:
-            self.record_outcome("12 Systeem na test", REJECTED, reason="onderspanning of throttling (nu of eerder)",
+            self.record_outcome("Systeem na test", REJECTED, reason="onderspanning of throttling (nu of eerder)",
                              **evidence)
         elif celsius is not None and celsius >= limit:
-            self.record_outcome("12 Systeem na test", REJECTED, reason=f"temperatuur {celsius} °C (grens {limit})", **evidence)
+            self.record_outcome("Systeem na test", REJECTED, reason=f"temperatuur {celsius} °C (grens {limit})", **evidence)
         elif failed:
-            self.record_outcome("12 Systeem na test", REJECTED, reason=f"mislukte diensten: {', '.join(failed)}", **evidence)
+            self.record_outcome("Systeem na test", REJECTED, reason=f"mislukte diensten: {', '.join(failed)}", **evidence)
         elif throttled is None or celsius is None:
-            self.record_outcome("12 Systeem na test", INCOMPLETE, reason="throttling of temperatuur niet leesbaar", **evidence)
+            self.record_outcome("Systeem na test", INCOMPLETE, reason="throttling of temperatuur niet leesbaar", **evidence)
         else:
-            self.record_outcome("12 Systeem na test", PASSED, **evidence)
+            self.record_outcome("Systeem na test", PASSED, **evidence)

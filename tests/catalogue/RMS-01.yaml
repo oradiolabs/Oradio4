@@ -3,7 +3,7 @@ titel: SYS_INFO komt aan in RMS
 herkomst: "eindcontrole Oradio3, stap 11"
 suites: [eindcontrole, functioneel]
 volgorde: 110
-uitslag: 11 RMS
-uitvoering: tests/real_oradio/rms.py::s11_rms
+uitslag: RMS
+uitvoering: tests/real_oradio/rms.py::check_rms
 verwacht: >-
   RMS ontvangt een SYS_INFO van deze Oradio met de juiste softwareversie.

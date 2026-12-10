@@ -44,8 +44,8 @@ DEFAULT_CONFIG = {
     # written; the average must be at least min_read_mb_s. read_test false = skip it (it takes
     # about 40 s). kernel_patterns: kernel messages since the fresh start, below priority err, that
     # point to a stick or USB problem (a reset, a disconnect, a FAT warning); each one found makes
-    # "04 USB communicatie" incomplete. Messages of priority err and higher (I/O and FAT errors) are
-    # judged by the log checks of parts 05 and 12 only (log_lines), so one line never gets two verdicts.
+    # "USB communicatie" incomplete. Messages of priority err and higher (I/O and FAT errors) are
+    # judged by the log checks (LOG-01, LOG-02) only (log_lines), so one line never gets two verdicts.
     "usb": {
         "timeout_s": 10,
         "filesystem": "vfat",

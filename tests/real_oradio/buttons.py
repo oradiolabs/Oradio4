@@ -38,7 +38,7 @@ LOG_MESSAGES = tuple(m for _, button, state in BUTTONS for m in (f"Short press:{
 class Buttons(Base):
     """Checks: Buttons."""
 
-    def s06_buttons(self):
+    def check_buttons(self):
         """All five buttons in one go: press Play, 1, 2, 3, Stop briefly one after another.
         The log must show the button press and the matching state for each button; then one question
         for the LEDs and the sound."""
@@ -58,11 +58,11 @@ class Buttons(Base):
         led = self.judge("Brandde bij elke knop de juiste LED, en hoorde je bij Play, 1, 2 en 3 muziek?")
         evidence: dict[str, Any] = {"knoppen": per_button, "mpc_na_stop": mpc.splitlines()[:2], "leds_bevestigd": led}
         if missing:
-            self.record_outcome("06 Knoppen", REJECTED,
+            self.record_outcome("Knoppen", REJECTED,
                              reason=f"geen knopdruk of toestand in de log voor: {', '.join(missing)}", **evidence)
         elif not silent:
-            self.record_outcome("06 Knoppen", REJECTED, reason="muziek speelt nog na Stop", **evidence)
+            self.record_outcome("Knoppen", REJECTED, reason="muziek speelt nog na Stop", **evidence)
         elif not led:
-            self.record_outcome("06 Knoppen", REJECTED, reason="LED of geluid niet in orde", **evidence)
+            self.record_outcome("Knoppen", REJECTED, reason="LED of geluid niet in orde", **evidence)
         else:
-            self.record_outcome("06 Knoppen", PASSED, **evidence)
+            self.record_outcome("Knoppen", PASSED, **evidence)

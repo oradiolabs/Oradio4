@@ -106,7 +106,7 @@ READ_TESTS = [
 def test_usb_read_test(name, output, code, expected):  # pylint: disable=unused-argument
     check = make_check(output, code)
     check.usb_read_test("/dev/sda")
-    step = check.outcomes["04 USB leestest"]
+    step = check.outcomes["USB leestest"]
     assert step["status"] == expected, step.get("reden")
     if expected == ro.PASSED:
         # The final line per block counts, not the intermediate line of status=progress
@@ -119,7 +119,7 @@ def test_usb_read_test(name, output, code, expected):  # pylint: disable=unused-
 def test_usb_read_test_off():
     check = make_check(usb={"read_test": False})
     check.usb_read_test("/dev/sda")
-    assert check.outcomes["04 USB leestest"]["status"] == ro.SKIPPED
+    assert check.outcomes["USB leestest"]["status"] == ro.SKIPPED
     assert not check.o.scripts
 
 
@@ -146,7 +146,7 @@ def lsblk(**overrides) -> str:
 def test_usb_hardware(output, expected, in_reason):
     check = make_check(output)
     device = check.usb_hardware()
-    step = check.outcomes["04 USB hardware"]
+    step = check.outcomes["USB hardware"]
     assert step["status"] == expected
     assert in_reason in step.get("reden", "")
     # Only a device that was found goes on to the read test
@@ -168,7 +168,7 @@ def test_usb_communication(output, expected):
     check = make_check(output)
     check.start_epoch = 1764800000
     check.usb_communication()
-    assert check.outcomes["04 USB communicatie"]["status"] == expected
+    assert check.outcomes["USB communicatie"]["status"] == expected
     # Only level warning and lower: the log check judges err and higher (one verdict per line)
     assert "-p warning..debug" in check.o.scripts[0]
     assert "--since @1764800000" in check.o.scripts[0]
@@ -178,27 +178,27 @@ def test_usb_communication(output, expected):
 def test_log_judgement(monkeypatch):
     # A FAT error (level err) in the system log rejects, also in other case
     check = make_check()
-    check.classify_logs("05 Logs bij opstart", ["fat-fs (sda1): error, invalid access to FAT"], [])
-    assert check.outcomes["05 Logs bij opstart"]["status"] == ro.REJECTED
+    check.classify_logs("Logs bij opstart", ["fat-fs (sda1): error, invalid access to FAT"], [])
+    assert check.outcomes["Logs bij opstart"]["status"] == ro.REJECTED
 
     # Every Oradio ERROR rejects, unless allowed
     check = make_check()
-    check.classify_logs("12 Logs tijdens test", [], ["ERROR - mpd_control: verbinding verbroken"])
-    assert check.outcomes["12 Logs tijdens test"]["status"] == ro.REJECTED
+    check.classify_logs("Logs tijdens test", [], ["ERROR - mpd_control: verbinding verbroken"])
+    assert check.outcomes["Logs tijdens test"]["status"] == ro.REJECTED
 
     # Known noise of Raspberry Pi OS (from the config) is ignored: passed without a question
     config = json.loads((REPO / "oradiotest" / "acceptance_config.json").read_text(encoding="utf-8"))
     noise = config["log_lines"]["system_allowed"]
     check = make_check(log_lines={"system_allowed": noise})
     monkeypatch.setattr(check, "judge", lambda ask: pytest.fail(f"onverwachte vraag: {ask}"))
-    check.classify_logs("05 Logs bij opstart", [f"brcmfmac: {noise[-1]} 13"], [])
-    assert check.outcomes["05 Logs bij opstart"]["status"] == ro.PASSED
+    check.classify_logs("Logs bij opstart", [f"brcmfmac: {noise[-1]} 13"], [])
+    assert check.outcomes["Logs bij opstart"]["status"] == ro.PASSED
 
     # An unknown message goes to the tester; their 'no' rejects
     check = make_check()
     monkeypatch.setattr(check, "judge", lambda ask: False)
-    check.classify_logs("05 Logs bij opstart", ["iets onbekends"], [])
-    assert check.outcomes["05 Logs bij opstart"]["status"] == ro.REJECTED
+    check.classify_logs("Logs bij opstart", ["iets onbekends"], [])
+    assert check.outcomes["Logs bij opstart"]["status"] == ro.REJECTED
 
 
 # ---------- Volume knob (VOL-01) ----------
@@ -333,8 +333,8 @@ def test_software_version(monkeypatch, suite, gitinfo, checkout, expected):
     check.run_data["softwareversie"] = f"2026-12-06 ({gitinfo})"
     check.software_gitinfo = gitinfo
     check.software_commit = "540c006"
-    check.s01_software_version()
-    step = check.outcomes["01 Softwareversie"]
+    check.check_software_version()
+    step = check.outcomes["Softwareversie"]
     assert step["status"] == expected, step.get("reden")
     assert step["commit"] == "540c006"
     if suite == "functioneel":
@@ -347,8 +347,8 @@ def test_software_version_unreadable():
     check = make_check()
     check.suite = "functioneel"
     check.run_data["softwareversie"] = "ongeldig"
-    check.s01_software_version()
-    assert check.outcomes["01 Softwareversie"]["status"] == ro.INCOMPLETE
+    check.check_software_version()
+    assert check.outcomes["Softwareversie"]["status"] == ro.INCOMPLETE
 
 
 @pytest.mark.check("TST-15")
@@ -383,8 +383,8 @@ def test_python_version(on_oradio, expected):
     minor = ro.module("identity").minor_version(same)
     check = make_check()
     check.python_on_device = None if on_oradio is None else on_oradio.format(same=same, minor=minor)
-    check.s01_python()
-    step = check.outcomes["01 Python"]
+    check.check_python()
+    step = check.outcomes["Python"]
     assert step["status"] == expected, step.get("reden")
 
 
@@ -399,7 +399,7 @@ def test_python_version(on_oradio, expected):
 def test_test_wifi(ssid, remove, active, expected):
     check = make_check(test_wifi_ssid=ssid, remove_test_wifi=remove)
     check.test_wifi_check(active)
-    assert check.outcomes["01 Testwifi"]["status"] == expected
+    assert check.outcomes["Testwifi"]["status"] == expected
 
 
 # ---------- Values from Main/ (VOL-01, LGT-01, ID-02) ----------
@@ -449,12 +449,12 @@ def test_light_sensor(open_, closed, dac_open, dac_closed, seen, expected, in_re
 @pytest.mark.parametrize("suite", ["functioneel", "eindcontrole"])
 def test_logs_after_all_checks(suite):
     names = [w if kind == "code" else w["id"] for _, kind, w in ro.plan(suite)]
-    at_end = {"s12_logs_during_test", "s12_no_crash", "s12_system_after_test"}   # LOG-02, LOG-03, SYS-01
+    at_end = {"check_logs_during_test", "check_no_crash", "check_system_after_test"}   # LOG-02, LOG-03, SYS-01
     logs = min(names.index(m) for m in at_end)
     after = [n for n in names[logs + 1:] if n not in after_passed_test() and n not in at_end]
     assert not after, f"na de logs en het systeem na de test: {after}"
     if suite == "eindcontrole":
-        assert names[-1] == "s13_handover", "de oplevering hoort als allerlaatste"
+        assert names[-1] == "check_handover", "de oplevering hoort als allerlaatste"
 
 
 @pytest.mark.check("TST-27")
@@ -465,7 +465,7 @@ def test_logs_after_all_checks(suite):
 def test_report_complete(situation, expected):
     check = make_check()
     check.args = SimpleNamespace(only=None)
-    check.record_outcome("01 Oradio4", ro.REJECTED, reason="test")
+    check.record_outcome("Oradio4", ro.REJECTED, reason="test")
     if situation == "gestopt":
         check.run_data["afgebroken"] = "door testpersoon (Ctrl-C of q)"
     else:
@@ -489,17 +489,17 @@ def test_speakers_follow_up(monkeypatch):
     heard = iter(["r", "r"])
     monkeypatch.setattr(check, "play_until_answer", lambda *a: next(heard))
     monkeypatch.setattr(check, "ask", lambda text: "")
-    check.s08_speakers()
-    step = check.outcomes["08 Luidsprekers"]
+    check.check_speakers()
+    step = check.outcomes["Luidsprekers"]
     assert step["status"] == ro.REJECTED and step["opmerking"] == "Links bleef stil" and step["issue"] == "#61"
     # Phase: n gives the same follow-up
     monkeypatch.setattr(check, "play_wav", lambda data, timeout: (0, ""))
     monkeypatch.setattr(check, "ask", lambda text: "n")
     monkeypatch.setattr(ro.module("speakers").time, "sleep", lambda s: None)
-    check.s08_phase()
-    step = check.outcomes["08 Fase luidsprekers"]
+    check.check_phase()
+    step = check.outcomes["Fase luidsprekers"]
     assert step["status"] == ro.REJECTED and step["opmerking"] == "Klonk gelijk" and step["issue"] == "#62"
     # Off in the config: skipped, without a question
     check = make_check(phase_test=False)
-    check.s08_phase()
-    assert check.outcomes["08 Fase luidsprekers"]["status"] == ro.SKIPPED
+    check.check_phase()
+    assert check.outcomes["Fase luidsprekers"]["status"] == ro.SKIPPED
