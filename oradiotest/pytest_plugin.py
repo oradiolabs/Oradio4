@@ -155,8 +155,8 @@ def _check_of(item) -> tuple[str, str]:
 
 
 def _short_stem(stem: str) -> str:
-    """test_rms_service -> rms_service, state_machine_race_test -> state_machine_race."""
-    return stem.removeprefix("test_").removesuffix("_test")
+    """test_rms_service -> rms_service."""
+    return stem.removeprefix("test_")
 
 
 def _tail(text: str, maximum: int = 1200) -> str:

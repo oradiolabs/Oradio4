@@ -37,7 +37,7 @@ from oradiotest.report import Report, git_info
 
 if TYPE_CHECKING:
     from oradiotest.real_oradio import OradioRun
-from oradiotest.real_oradio.config import DEFAULT_CONFIG, INCOMPLETE, PASSED, REJECTED, REPO, SKIPPED
+from oradiotest.real_oradio.config import DEFAULT_CONFIG, INCOMPLETE, PASSED, REJECTED, REPO, SKIPPED, merge_config
 from oradiotest.real_oradio.music_overview import prepare_music_overview
 from oradiotest.real_oradio.plan import (
     after_passed_test,
@@ -103,24 +103,12 @@ class TestcaseOradio:
 
 def start(args, suite: str) -> int:
     """Start the acceptance test or the functional test on a real Oradio4."""
-    cfg = json.loads(json.dumps(DEFAULT_CONFIG))
     path = Path(args.config) if getattr(args, "config", None) else REPO / "oradiotest" / "acceptance_config.json"
-    if path.exists():
-        user = json.loads(path.read_text(encoding="utf-8"))
-        unknown = []
-        for k, v in user.items():
-            if k.startswith("_"):
-                continue  # comment
-            if k not in cfg:
-                unknown.append(k)
-            elif isinstance(v, dict) and isinstance(cfg[k], dict) and k != "channel_to_speaker":
-                unknown += [f"{k}.{sub}" for sub in v if sub not in cfg[k]]
-                cfg[k].update(v)
-            else:
-                cfg[k] = v
+    user = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    cfg, unknown = merge_config(DEFAULT_CONFIG, user)
+    if unknown:
         # A misspelled setting would otherwise be ignored silently and the default used instead.
-        if unknown:
-            print(f"Let op: onbekende instelling(en) in {path}, deze worden genegeerd: {', '.join(unknown)}")
+        print(f"Let op: onbekende instelling(en) in {path}, deze worden genegeerd: {', '.join(unknown)}")
     if not shutil.which("ssh"):
         print("ssh ontbreekt op deze computer; installeer eerst een SSH-client (bijvoorbeeld:"
               " sudo apt install openssh-client).")
@@ -277,40 +265,51 @@ class Run(Choosing):
         if self.interrupted and self.cleanup_after_interrupt():
             return
         if self.suite == "eindcontrole" and not self.handover_done:
-            # Customer wifi, Oradio Identifier, environment and retention belong to the handover of a passed device
-            why = "de test is gestopt" if self.interrupted or "afgebroken" in self.report else "niet alle testen zijn geslaagd"
-            print(f"\nOplevering overgeslagen (klantwifi, RMS-instellingen, muziekoverzicht, testwifi):"
-                  f" {why}.")
-            for key in ("klantwifi", "rms_id", "rms_omgeving", "rms_bewaartermijn", "muziekoverzicht"):
-                self.report[key] = "overgeslagen: test niet volledig geslaagd"
-            tw = self.report.setdefault("testwifi", {"test_wifi_ssid": self.cfg["test_wifi_ssid"],
-                                                     "verwijderen_ingesteld": self.cfg["remove_test_wifi"]})
-            if not self.cfg["remove_test_wifi"]:
-                tw["resultaat"] = "niet verwijderd: remove_test_wifi staat uit"
-            elif tw.get("resultaat", "niet verwijderd") == "niet verwijderd":
-                tw["resultaat"] = "niet verwijderd: test niet volledig geslaagd"
-        tester = ""
-        if not self.interrupted:
-            try:
-                role = "productiemedewerker" if self.suite == "eindcontrole" else "tester"
-                tester = self.ask(f"Naam van de {role} (leeg = overslaan):")
-            except (KeyboardInterrupt, EOFError):
-                print()
+            self.record_skipped_handover()
+        tester = "" if self.interrupted else self.ask_tester_name()
         self.report["duur_s"] = duration
-
         report = self.make_report(tester or "niet ingesteld")
-        # The logs from before the test are only kept to investigate a test that did not pass
-        archive = self.report.get("logs_voor_test")
-        if report.final_status == PASSED and archive:
-            try:
-                Path(archive).unlink()
-                report.extra["logs_voor_test"] = f"verwijderd: test geslaagd ({Path(archive).name})"
-            except OSError as e:
-                report.extra["logs_voor_test"] = f"{archive} (verwijderen mislukt: {e})"
+        self.drop_logs_archive_if_passed(report)
         path = report.write(Path(self.cfg["report_folder"]))
         print("\n" + path.with_suffix(".txt").read_text(encoding="utf-8"))
         print(f"Rapport: {path.with_suffix('')}.json / .txt / .xlsx")
         self.final_status = report.final_status
+
+    def record_skipped_handover(self) -> None:
+        """Acceptance test without a handover: say why, and record in the report that customer wifi,
+        Oradio Identifier, environment, retention and music overview were not set, and what
+        happened to the test wifi. They belong to the handover of a device that passed."""
+        why = "de test is gestopt" if self.interrupted or "afgebroken" in self.report else "niet alle testen zijn geslaagd"
+        print(f"\nOplevering overgeslagen (klantwifi, RMS-instellingen, muziekoverzicht, testwifi): {why}.")
+        for key in ("klantwifi", "rms_id", "rms_omgeving", "rms_bewaartermijn", "muziekoverzicht"):
+            self.report[key] = "overgeslagen: test niet volledig geslaagd"
+        tw = self.report.setdefault("testwifi", {"test_wifi_ssid": self.cfg["test_wifi_ssid"],
+                                                 "verwijderen_ingesteld": self.cfg["remove_test_wifi"]})
+        if not self.cfg["remove_test_wifi"]:
+            tw["resultaat"] = "niet verwijderd: remove_test_wifi staat uit"
+        elif tw.get("resultaat", "niet verwijderd") == "niet verwijderd":
+            tw["resultaat"] = "niet verwijderd: test niet volledig geslaagd"
+
+    def ask_tester_name(self) -> str:
+        """The name of the tester for the report; empty when skipped or stopped with Ctrl-C."""
+        role = "productiemedewerker" if self.suite == "eindcontrole" else "tester"
+        try:
+            return self.ask(f"Naam van de {role} (leeg = overslaan):")
+        except (KeyboardInterrupt, EOFError):
+            print()
+            return ""
+
+    def drop_logs_archive_if_passed(self, report: Report) -> None:
+        """The logs from before the test are kept only to investigate a test that did not pass:
+        after a passed test the archive is removed, and the report says so."""
+        archive = self.report.get("logs_voor_test")
+        if report.final_status != PASSED or not archive:
+            return
+        try:
+            Path(archive).unlink()
+            report.extra["logs_voor_test"] = f"verwijderd: test geslaagd ({Path(archive).name})"
+        except OSError as e:
+            report.extra["logs_voor_test"] = f"{archive} (verwijderen mislukt: {e})"
 
     def without_result(self, report: Report) -> None:
         """Every check of this run without a result gets one, with the reason: a check never

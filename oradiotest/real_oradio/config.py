@@ -20,6 +20,7 @@ Created on December 9, 2026
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 # The statuses are defined once, in oradiotest/report.py; here for the checks on a real Oradio.
@@ -106,3 +107,24 @@ DEFAULT_CONFIG = {
     },
     "report_folder": "reports",
 }
+
+
+def merge_config(defaults: dict, user: dict, prefix: str = "") -> tuple[dict, list[str]]:
+    """A copy of defaults with the settings of user over it, and the names of the settings in user
+    that defaults does not have (those are not taken over). A block (dict) is merged setting by
+    setting, at any depth, so a config holds only what differs from the default. Keys starting
+    with _ are comments."""
+    merged = json.loads(json.dumps(defaults))
+    unknown: list[str] = []
+    for key, value in user.items():
+        if key.startswith("_"):
+            continue
+        name = prefix + key
+        if key not in merged:
+            unknown.append(name)
+        elif isinstance(value, dict) and isinstance(merged[key], dict):
+            merged[key], more = merge_config(merged[key], value, name + ".")
+            unknown += more
+        else:
+            merged[key] = value
+    return merged, unknown

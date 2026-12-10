@@ -33,6 +33,7 @@ import pytest
 from oradiotest import device
 from oradiotest.interaction import ConsoleInteraction
 from oradiotest import real_oradio as ro
+from oradiotest.real_oradio.config import merge_config
 from oradiotest.real_oradio.plan import after_passed_test
 
 REPO = Path(__file__).resolve().parents[2]
@@ -59,12 +60,8 @@ class FakeOradio:
 
 
 def make_check(output: str = "", code: int = 0, **cfg_override) -> ro.OradioRun:
-    cfg = json.loads(json.dumps(ro.DEFAULT_CONFIG))
-    for key, value in cfg_override.items():
-        if isinstance(value, dict):
-            cfg[key].update(value)
-        else:
-            cfg[key] = value
+    cfg, unknown = merge_config(ro.DEFAULT_CONFIG, cfg_override)
+    assert not unknown, f"onbekende instelling in de test: {unknown}"
     check = ro.OradioRun(SimpleNamespace(), cfg)
     check.o = FakeOradio(output, code)
     return check
@@ -288,12 +285,19 @@ def test_config():
     template = json.loads((folder / "acceptance_config.json.template").read_text(encoding="utf-8"))
     assert template == ro.DEFAULT_CONFIG, "Template wijkt af van DEFAULT_CONFIG in oradiotest/real_oradio/config.py"
     config = json.loads((folder / "acceptance_config.json").read_text(encoding="utf-8"))
-    for key, value in config.items():
-        if key.startswith("_"):
-            continue
-        assert key in ro.DEFAULT_CONFIG, f"Onbekende instelling {key}"
-        if isinstance(value, dict):
-            assert set(value) <= set(ro.DEFAULT_CONFIG[key]), f"Onbekende instelling in {key}"
+    assert not merge_config(ro.DEFAULT_CONFIG, config)[1], "Onbekende instelling in acceptance_config.json"
+
+
+@pytest.mark.check("TST-12")
+def test_config_merge():
+    """A block is merged setting by setting; an unknown setting is named and not taken over."""
+    cfg, unknown = merge_config(ro.DEFAULT_CONFIG, {"_uitleg": "", "usb": {"read_test": False, "typo": 1},
+                                                    "channel_to_speaker": {"1": "r"}, "onbekend": 2})
+    assert unknown == ["usb.typo", "onbekend"]
+    assert cfg["usb"]["read_test"] is False and cfg["usb"]["read_blocks"] == ro.DEFAULT_CONFIG["usb"]["read_blocks"]
+    assert "typo" not in cfg["usb"] and "onbekend" not in cfg
+    assert cfg["channel_to_speaker"] == {"1": "r", "2": "r"}
+    assert ro.DEFAULT_CONFIG["usb"]["read_test"] is True, "de standaardwaarden blijven ongewijzigd"
 
 
 # ---------- Software version and commit (SW-01) ----------
