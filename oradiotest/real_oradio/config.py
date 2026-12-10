@@ -22,13 +22,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
 
 # Every setting with its default. test_config.json holds only what differs from these
 # (test wifi, allowed system messages); test_config.json.template lists
 # all of them with these same values, to copy a setting from when it needs another value.
-DEFAULT_CONFIG = {
+DEFAULT_CONFIG: dict[str, Any] = {
     "host": "oradio.local",         # address of the Oradio under test
     "ssh_user": "pi",
     "test_wifi_ssid": "",           # name of the NM profile of the test network

@@ -26,6 +26,7 @@ import json
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
@@ -33,6 +34,7 @@ from oradiotest import device
 from oradiotest import real_oradio as ro
 from oradiotest.interaction import ConsoleInteraction
 from oradiotest.real_oradio.config import merge_config
+from oradiotest.real_oradio.connection import Oradio
 from oradiotest.real_oradio.plan import after_passed_test
 
 REPO = Path(__file__).resolve().parents[2]
@@ -62,8 +64,13 @@ def make_check(output: str = "", code: int = 0, **cfg_override) -> ro.Run:
     cfg, unknown = merge_config(ro.DEFAULT_CONFIG, cfg_override)
     assert not unknown, f"onbekende instelling in de test: {unknown}"
     check = ro.Run(SimpleNamespace(), cfg)
-    check.o = FakeOradio(output, code)
+    check.o = cast(Oradio, FakeOradio(output, code))
     return check
+
+
+def fake(check: ro.Run) -> FakeOradio:
+    """The FakeOradio that make_check put in place of the SSH connection."""
+    return cast(FakeOradio, check.o)
 
 
 def dd_block(i: int, seconds: float, intermediate: bool = True, rc: int = 0, read_ok: int = BLOCK) -> str:
@@ -119,7 +126,7 @@ def test_usb_read_test_off():
     check = make_check(usb={"read_test": False})
     check.check_objects["stick"].usb_read_test("/dev/sda")
     assert check.outcomes["USB leestest"]["status"] == ro.SKIPPED
-    assert not check.o.scripts
+    assert not fake(check).scripts
 
 
 # ---------- USB hardware (STK-03) ----------
@@ -144,12 +151,12 @@ def lsblk(**overrides) -> str:
 ], ids=["goed", "exfat", "usb1-snelheid", "geen-serienummer", "geen-usb", "geen-apparaat"])
 def test_usb_hardware(output, expected, in_reason):
     check = make_check(output)
-    device = check.check_objects["stick"].usb_hardware()
+    usb_device = check.check_objects["stick"].usb_hardware()
     step = check.outcomes["USB hardware"]
     assert step["status"] == expected
     assert in_reason in step.get("reden", "")
     # Only a device that was found goes on to the read test
-    assert device == ("/dev/sda" if "DEVICE" in output else None)
+    assert usb_device == ("/dev/sda" if "DEVICE" in output else None)
 
 
 # ---------- Judging logs: USB communication (STK-05) and logs (LOG-01/02) ----------
@@ -169,8 +176,8 @@ def test_usb_communication(output, expected):
     check.check_objects["stick"].usb_communication()
     assert check.outcomes["USB communicatie"]["status"] == expected
     # Only level warning and lower: the log check judges err and higher (one verdict per line)
-    assert "-p warning..debug" in check.o.scripts[0]
-    assert "--since @1764800000" in check.o.scripts[0]
+    assert "-p warning..debug" in fake(check).scripts[0]
+    assert "--since @1764800000" in fake(check).scripts[0]
 
 
 @pytest.mark.check("TST-08")

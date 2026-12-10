@@ -95,7 +95,7 @@ def _markers() -> list[dict]:
                 continue
             for d in function.decorator_list:
                 # only pytest.mark.check(...), not for example report.check(...)
-                if (isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr == "check"
+                if (isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr == "check"  # pylint: disable=too-many-boolean-expressions
                         and isinstance(d.func.value, ast.Attribute) and d.func.value.attr == "mark"
                         and d.args and isinstance(d.args[0], ast.Constant)):
                     found.append({"test": f"{path.parent.relative_to(REPO).as_posix()}/{path.name}::{function.name}",
@@ -104,7 +104,7 @@ def _markers() -> list[dict]:
 
 
 @pytest.mark.check("TST-03")
-def test_catalogue_and_code():
+def test_catalogue_and_code():  # pylint: disable=too-many-locals,too-many-branches,too-many-statements
     from oradiotest import real_oradio as ro  # pylint: disable=import-outside-toplevel
     checks = catalogue.per_id(catalogue.load())
     markers = _markers()

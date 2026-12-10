@@ -53,6 +53,7 @@ STARTED_UP = log_contract.STARTUP_COMPLETE.text
 def _harness():
     path = REPO / "tests" / "unit" / "test_state_machine_race.py"
     spec = importlib.util.spec_from_file_location("oradiotest_harnas_toestandsmachine", path)
+    assert spec is not None and spec.loader is not None, path
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -184,7 +185,7 @@ def _templates_and_tokens() -> tuple[list[tuple[list[str], str, str]], set[str]]
             if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in messages:
                 tokens.add(node.value)
             elif isinstance(node, (ast.Name, ast.ClassDef, ast.FunctionDef)):
-                tokens.add(getattr(node, "id", None) or node.name)
+                tokens.add(node.id if isinstance(node, ast.Name) else node.name)
             if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                     and node.func.attr in _LEVELS and node.args):
                 continue
@@ -229,7 +230,7 @@ def _written_by_main(fragment: str, templates, tokens) -> bool:
     fixed = re.compile(".*".join(re.escape(p) for p in fragment.split(_WILDCARD)))
     if _WILDCARD not in fragment and _known(fragment, tokens) and any(len(p) > 1 for p in templates):
         return True
-    for parts in templates:
+    for parts in templates:  # pylint: disable=too-many-nested-blocks
         # Within one fixed part of the template
         if len(fragment.replace(_WILDCARD, "").strip()) >= 3 and any(fixed.search(p) for p in parts):
             return True

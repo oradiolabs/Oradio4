@@ -24,6 +24,7 @@ import importlib.util
 import sys
 from collections.abc import Callable
 from functools import cache
+from typing import Any
 
 from oradiotest.real_oradio.check import Check
 from oradiotest.real_oradio.config import REPO
@@ -65,12 +66,14 @@ def check_class(m) -> type:
     return classes[0]
 
 
-def check_classes() -> dict[str, type]:
+# Any in the two functions below: every class is a subclass of Check that is found at runtime, and
+# its own methods (check_usb_read_test, volume_follows, ...) are not known to mypy.
+def check_classes() -> dict[str, Any]:
     """Per check file (name without .py) its check class."""
     return {name: check_class(m) for name, m in modules().items()}
 
 
-def check_objects(ctx: RunContext) -> dict[str, Check]:
+def check_objects(ctx: RunContext) -> dict[str, Any]:
     """Per check file its check object, with ctx as the context of the run."""
     return {name: klass(ctx) for name, klass in check_classes().items()}
 

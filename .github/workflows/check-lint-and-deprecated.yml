@@ -144,14 +144,23 @@ jobs:
           echo >> "$RESULT_FILE"
 
           # -----------------------------------------------------------------
-          # Pylint and mypy – the test library (oradiotest/) and the checks on a real Oradio
-          # (tests/real_oradio/). Every check class inherits from Check, so pylint and mypy know
-          # what a check may use. The tests of the tests (tests/self_test/, tests/simulated_oradio/)
-          # are covered by ruff above.
+          # Pylint and mypy – the test library (oradiotest/), the checks on a real Oradio
+          # (tests/real_oradio/) and the tests of the tests (tests/self_test/,
+          # tests/simulated_oradio/). Every check class inherits from Check, so pylint and mypy
+          # know what a check may use.
+          # For the tests of the tests, pylint leaves out what pytest asks for: test functions
+          # whose name says what they test (C0116), fixtures passed in under their own name
+          # (W0621) and parametrized tests with many arguments (R0913, R0917). The repository
+          # root is on PYTHONPATH there, so they import oradiotest as pytest does.
           # -----------------------------------------------------------------
           echo "### 🧹 Pylint analysis results (test library)" >> "$RESULT_FILE"
           pylint_tests=$(pylint oradiotest tests/real_oradio \
             --rcfile=.github/workflows/.pylintrc \
+            --output-format=text 2>&1)
+          pylint_tests="$pylint_tests"$'\n'$(PYTHONPATH="$GITHUB_WORKSPACE:$PYTHONPATH" \
+            pylint tests/self_test tests/simulated_oradio \
+            --rcfile=.github/workflows/.pylintrc \
+            --disable=C0116,W0621,R0913,R0917 \
             --output-format=text 2>&1)
           echo "$pylint_tests" >> "$RESULT_FILE"
           count_pylint_tests=$(printf '%s\n' "$pylint_tests" | grep -Ec '^[^:]+:[0-9]+:[0-9]+: [A-Z][0-9]{4}:' || true)
@@ -161,9 +170,9 @@ jobs:
           echo >> "$RESULT_FILE"
 
           echo "### 🧹 Mypy type-check results (test library)" >> "$RESULT_FILE"
-          # --check-untyped-defs: the check methods (def s07_volume(self):) have no annotations;
-          # without it mypy skips their bodies.
-          mypy_tests=$(mypy oradiotest tests/real_oradio \
+          # --check-untyped-defs: the check methods (def check_volume(self):) and the tests have
+          # no annotations; without it mypy skips their bodies.
+          mypy_tests=$(mypy oradiotest tests/real_oradio tests/self_test tests/simulated_oradio \
             --ignore-missing-imports --check-untyped-defs \
             --enable-error-code=deprecated --report-deprecated-as-note \
             --no-error-summary 2>&1)

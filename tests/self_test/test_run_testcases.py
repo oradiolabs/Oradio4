@@ -26,6 +26,10 @@ from oradiotest import catalogue, testcases
 from oradiotest.interaction import ConsoleInteraction, StopRequested
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 
+# [r] = testcases.execute(...) checks that there is exactly one result; pylint sees only the
+# empty list that execute() starts from and reports an unbalanced unpacking.
+# pylint: disable=unbalanced-tuple-unpacking
+
 
 class FakeTester(ConsoleInteraction):
     """The same interaction as in the terminal, with answers from a list; all text is kept."""
@@ -41,9 +45,13 @@ class FakeTester(ConsoleInteraction):
 
 
 class FakeOradio:
+    """The Oradio for testcases.execute(): a fixed log and action result, and what was asked."""
+
     def __init__(self, log: list[str] | None = None, code: int = 0, output: str = ""):
         self.log, self.code, self.output = log or [], code, output
         self.actions: list[str] = []
+        self.since: str | float | None = None   # from wait_for_log
+        self.restart_waited: tuple | None = None   # (before, within) from wait_for_restart
 
     def now(self) -> int:
         return 1000
@@ -130,7 +138,7 @@ def test_checks_on_the_oradio():
     oradio = FakeOradio(["Transition to StateIdle blocked (USB absent)"])
     oradio.restart = False   # the Oradio does not come back: rejected, and the log is not read
     [r] = testcases.execute([case(restart)], FakeTester(), oradio)
-    assert r["status"] == REJECTED and "niet binnen" in r["opmerking"] and not hasattr(oradio, "since")
+    assert r["status"] == REJECTED and "niet binnen" in r["opmerking"] and oradio.since is None
     # Without an Oradio (simulation) such a step is impossible: incomplete, not passed
     [r] = testcases.execute([case(log_step)], FakeTester())
     assert r["status"] == INCOMPLETE

@@ -56,6 +56,7 @@ SOURCES = ("Main/gpio_service.py", "Main/volume_control.py", "Main/backlight_ser
 def _fake_commands() -> tuple[str, ...]:
     spec = importlib.util.spec_from_file_location(
         "oradiotest_fake", REPO / "oradiotest" / "simulated_oradio" / "bin" / "_fake.py")
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.COMMANDS
@@ -119,6 +120,7 @@ class FakeTester:
 
     def __init__(self):
         self.questions: list[str] = []
+        self.ran: list[str] = []   # the code of the plan that really ran (filled by _run)
 
     def __call__(self, prompt: str, secret: bool = False) -> str:
         self.questions.append(prompt)
@@ -130,7 +132,7 @@ class FakeTester:
         return ""   # Enter
 
 
-def _run(tmp_path, monkeypatch, suite: str) -> tuple[dict, FakeTester]:
+def _run(tmp_path, monkeypatch, suite: str) -> tuple[dict, FakeTester]:  # pylint: disable=too-many-locals
     bin_ = _fake_oradio(tmp_path / "oradio")
     monkeypatch.setenv("FAKE_ORADIO", str(tmp_path / "oradio"))
     monkeypatch.setenv("FAKE_PYTHON", sys.executable)
