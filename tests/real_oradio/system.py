@@ -61,8 +61,8 @@ class System(Base):
         evidence = {"logregels": pwr[-2:], "pd_contract": f"{volt}V @ {amp}A", "get_throttled": thr.strip(),
                     "pd_fout": i2c.get("pd_status0_fout"), "uptime_s": self.report.get("uptime_s")}
         # The PD register is the primary source: it gives the current contract. The start-up line
-        # is extra evidence, but logrotate (250 kB, every hour, 1 copy) throws it away if the
-        # Oradio has been on for longer. A missing log line is then not an error.
+        # is extra evidence, but log rotation may have removed it when the Oradio has been on for
+        # longer. A missing log line is then not an error.
         if throttled is not None and throttled & 0x50005:
             self.record_step("03 Voeding", REJECTED, reason="onderspanning/throttling sinds boot", **evidence)
         elif log_error or (volt is not None and volt != want):
@@ -71,7 +71,7 @@ class System(Base):
             remark = "" if log_ok else "opstartregel niet meer in log (geroteerd); register is leidend"
             self.record_step("03 Voeding", PASSED, remark=remark, **evidence)
         else:
-            self.record_step("03 Voeding", INCOMPLETE, reason="PD-register niet leesbaar en geen 12V-logregel", **evidence)
+            self.record_step("03 Voeding", INCOMPLETE, reason=f"PD-register niet leesbaar en geen {want}V-logregel", **evidence)
         self.report["i2c_start"] = i2c
 
     def s03_services(self):

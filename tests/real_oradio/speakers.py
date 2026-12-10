@@ -84,7 +84,7 @@ class Speakers(Base):
             print("Druk op Stop (muziek uit) en ga VOOR de Oradio staan.")
             self.ask("Druk op Enter om te beginnen. Luister vlakbij elke luidspreker")
             answers = []
-            mapping = self.cfg.get("channel_to_speaker", {"1": "l", "2": "r"})
+            mapping = self.cfg["channel_to_speaker"]
             for channel, text in ((1, "'Front Left'"), (2, "'Front Right'")):
                 command = f"speaker-test -D default -c 2 -s {channel} -t wav -l 1"
                 expected = mapping[str(channel)]
@@ -116,11 +116,11 @@ class Speakers(Base):
         With correctly wired speakers 'in phase' sounds fuller and stronger. If one speaker
         has reversed polarity, it is the other way round. The tone is generated on the test computer and
         played directly via SSH with aplay: no file ends up on the Oradio."""
-        if not self.cfg.get("phase_test", True):
+        if not self.cfg["phase_test"]:
             self.record_step("08 Fase luidsprekers", SKIPPED, reason="phase_test staat uit in de config")
             return
-        f = self.cfg.get("phase_test_frequency_hz", 200)
-        duration = self.cfg.get("phase_test_duration_s", 3)
+        f = self.cfg["phase_test_frequency_hz"]
+        duration = self.cfg["phase_test_duration_s"]
         results = {}
         while True:
             for name, polarity in (("in fase", 1), ("tegenfase", -1)):

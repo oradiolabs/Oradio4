@@ -43,9 +43,9 @@ class Logs(Base):
         lr = self.cfg["log_lines"]
         system = list(dict.fromkeys(system))  # remove duplicate lines, keep the order
         oradio = list(dict.fromkeys(oradio))
-        rejected = [r for r in oradio if not matches(r, lr.get("oradio_allowed", []))]
-        rejected += [r for r in system if matches(r, lr.get("system_reject", []))]
-        rest = [r for r in system if r not in rejected and not matches(r, lr.get("system_allowed", []))]
+        rejected = [r for r in oradio if not matches(r, lr["oradio_allowed"])]
+        rejected += [r for r in system if matches(r, lr["system_reject"])]
+        rest = [r for r in system if r not in rejected and not matches(r, lr["system_allowed"])]
         if rejected:
             self.record_step(name, REJECTED, reason=f"{len(rejected)} afkeurmelding(en)", afkeur=rejected[:20], te_beoordelen=rest[:20])
         elif rest:
@@ -57,15 +57,19 @@ class Logs(Base):
         else:
             self.record_step(name, PASSED)
 
-    def s12_logs_end(self):
-        """LOG-02, LOG-03, SYS-01: after every other check, also the checks with steps. Those can
-        restart the Oradio; without -b, journalctl then also reads the boots before it, as far as
-        the journal keeps them (only with persistent storage)."""
-        self.system_after_test()
+    # LOG-02, LOG-03 and SYS-01 run after every other check (volgorde 950), also the checks with
+    # steps, so they judge what happened during those as well.
+
+    def s12_logs_during_test(self):
+        """LOG-02. The checks with steps can restart the Oradio; without -b, journalctl then also
+        reads the boots before it, as far as the journal keeps them (only with persistent storage)."""
         since = f"--since @{self.mark}" if self.mark else "-b"   # mark: start of the buttons test
         _, out = self.r(f"sudo -n journalctl -p err {since} -o cat --no-pager", 8)
         ora = [r for r in self.log_lines_since(self.mark) if re.search(r" - (ERROR|CRITICAL) - ", r)]
         self.classify_logs("12 Logs tijdens test", [l for l in out.splitlines() if l.strip()], ora)
+
+    def s12_no_crash(self):
+        """LOG-03: no traceback or crash log."""
         # Python tracebacks (stdout/stderr of the service) and crash reports should stay empty.
         # On a crash oradio-poststop.sh renames traceback.log to traceback1.log.
         _, out = self.r('cd ~/Oradio4/logging && for f in traceback.log traceback1.log traceback2.log crash.log; do '
@@ -80,8 +84,8 @@ class Logs(Base):
         else:
             self.record_step("12 Geen crash of traceback", PASSED)
 
-    def system_after_test(self):
-        """After the load of volume and speaker tests: no undervoltage or throttling, temperature
+    def s12_system_after_test(self):
+        """SYS-01, after the load of volume and speaker tests: no undervoltage or throttling, temperature
         below the limit, and still no failed services. Throttling and failed services cover the
         current boot only: after a check that restarted the Oradio, that is the last start."""
         _, thr = self.r("vcgencmd get_throttled", 5)

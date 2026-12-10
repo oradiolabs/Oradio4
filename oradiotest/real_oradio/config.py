@@ -59,7 +59,6 @@ DEFAULT_CONFIG = {
         "kernel_patterns": ["reset high-speed USB", "reset full-speed USB", "USB disconnect", "FAT-fs"],
     },
     # Volume test: the knob is turned down and up once; the volume must follow it.
-    # Range in the code: mixer 104 (knob low) to 207 (knob high); ADC 0 to 1023.
     # timeout_s: maximum time to wait for the knob to be turned down and up (normally a few seconds).
     # Test criteria only: how long and how far the tester turns the knob. The volume range itself
     # (VOL_MIN, VOL_MAX, ADC_MIN, ADC_MAX) comes from Main/volume_control.py on the Oradio, and the

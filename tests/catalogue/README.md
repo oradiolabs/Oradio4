@@ -114,7 +114,7 @@ Or `uitvoering` for the regression test with `stappen` for a real Oradio (like W
 | `titel` | yes | Short; this is how the check appears in the report and the Excel export |
 | `herkomst` | no | Where the check comes from: the test script or test plan it was taken from, or "nieuw voor de Oradio4". Not in comments: the history of a check belongs here |
 | `suites` | yes | `regressie`, `functioneel`, `eindcontrole` (one or more) |
-| `uitvoering` | with regressie, or with code on the Oradio | A test `tests/simulated_oradio/…py::function`, a method `tests/real_oradio/…py::method`, or a list |
+| `uitvoering` | with regressie, or with code on the Oradio | A test `tests/simulated_oradio/…py::function`, a method `tests/real_oradio/…py::method`, or a list. The framework itself records CON-01, ID-02, CON-02 and RUN-01; those point to `oradiotest/real_oradio/` |
 | `stappen` | or `uitvoering` with code on the Oradio, with functioneel/eindcontrole | See below |
 | `volgorde` | with code on the Oradio | Order on the Oradio; default 200 |
 | `stap` | with code on the Oradio | The name in `record_step(...)` |
@@ -123,8 +123,10 @@ Or `uitvoering` for the regression test with `stappen` for a real Oradio (like W
 | `na_geslaagde_test` | no | `true`: the code runs only after a test that passed completely (the handover, HND-01 to 05); every check of that code has it |
 
 Fields of a step: `doe` and `verwacht` (required), `vraag`, `log`, `binnen`, `herstart`, `actie`,
-`uitvoer`, and `auto` (what a simulation of the steps would check; ignored on a real Oradio). A step with `log` or `actie` and without
-`vraag` is judged by the test itself; with `vraag` as well, both must be right.
+and `uitvoer`. `log` is one message or a list; they must appear in oradio.log within `binnen`
+seconds (default 20). `actie` must end with code 0, and its output must contain `uitvoer` when
+given. A step with `log` or `actie` and without `vraag` is judged by the test itself; without
+either, or with `vraag` as well, the test asks the tester ("Klopt dit?" or the step's own `vraag`).
 
 When the power goes off and on again in a step, add `herstart: true`. The test then asks for no
 Enter, but sees by itself when the Oradio has started again (a new boot ID, at most 180 s). `log`

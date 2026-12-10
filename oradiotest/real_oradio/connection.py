@@ -216,9 +216,8 @@ echo "PINCTRL=$(command -v pinctrl >/dev/null && sudo -n pinctrl get >/dev/null 
 # Blink all LEDs until the stop file appears, at most 60 s, then put every pin back as it was.
 # pinctrl writes the GPIO registers directly, as install_resources/oradio-crash.sh does for the
 # STOP LED; Oradio code is not touched, and the LEDs are as before once the question has been answered.
-# Every blink has a stop file of its own (blink_script): with one fixed name, a quick answer could
-# touch it before the script had started; the script's own "rm" at the start then removed it and
-# the LEDs blinked on for 60 s, into the fresh start.
+# Every blink has a stop file of its own (blink_script), so an answer given before the script has
+# started still stops that blink, and no stop file of an earlier blink can stop it.
 BLINK_STOP = "/tmp/oradio_ec_blink_stop"
 
 BLINK_SH = r'''

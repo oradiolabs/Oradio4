@@ -121,7 +121,7 @@ class Base:  # pylint: disable=too-many-instance-attributes
         self.main: dict | None = None  # values from ~/Oradio4/Main on the Oradio (oradiotest.device)
         self.main_error = "niet gelezen"
         self.yaml_results: list[dict] = []  # checks with steps (oradiotest.testcases)
-        self.usb_device: str | None = None     # from s04_usb, for s04_usb_read_test
+        self.usb_device: str | None = None     # from s04_usb_hardware, for s04_usb_read_test
         self.ui = ConsoleInteraction(user_input=read_line)
         self.tester_notes: list[dict] = []     # from judge(), for the next record_step
         self.start = time.monotonic()
@@ -202,9 +202,8 @@ class Base:  # pylint: disable=too-many-instance-attributes
 
     def log_lines_since(self, epoch) -> list[str]:
         """Log lines since a time (epoch), or with "boot" since the Oradio software last started."""
-        # Oradio logs to ~/Oradio4/logging/oradio.log (with ANSI colours), not to journald:
-        # in log_service.py syslog is only an emergency channel. logrotate runs every hour at
-        # >250 kB (rotate 1, copytruncate), so oradio.log.1 is read as well.
+        # The Oradio log is ~/Oradio4/logging/oradio.log (with ANSI colours), not journald. It can
+        # rotate during the test, so the previous file oradio.log.1 is read as well.
         _, out = self.r(f"python3 -c {shlex.quote(LOG_PY)} {epoch}", 8)
         return out.splitlines()
 

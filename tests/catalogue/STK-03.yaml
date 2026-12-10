@@ -4,6 +4,6 @@ herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 04"
 suites: [eindcontrole, functioneel]
 volgorde: 40
 stap: 04 USB hardware
-uitvoering: tests/real_oradio/stick.py::s04_usb
+uitvoering: tests/real_oradio/stick.py::s04_usb_hardware
 verwacht: >-
   Bestandssysteem vfat, 480 Mbps, aangesloten via USB, met een serienummer.

@@ -129,7 +129,7 @@ class Volume(Base):
     @staticmethod
     def limits_from_main(volume: dict, mixer_max: int, v: dict) -> dict:
         """Mixer range for VOL_MIN..VOL_MAX, and the volume change that turning the knob
-        min_range_adc should give along the line from Main/ (the old fixed 30)."""
+        min_range_adc should give along the line from Main/."""
         low, high = device.mixer_range(volume, mixer_max)
         per_adc = (high - low) / (volume["ADC_MAX"] - volume["ADC_MIN"])
         return {"mixer_min": low, "mixer_max": high, "adc_min": volume["ADC_MIN"], "adc_max": volume["ADC_MAX"],
@@ -151,7 +151,7 @@ class Volume(Base):
         if followed:
             print("  volume volgt de knop, je kunt stoppen met draaien")
         else:
-            print(f"  geen goede volumeverandering gezien binnen {int(float(v.get('timeout_s', 20)))} s")
+            print(f"  geen goede volumeverandering gezien binnen {int(float(v['timeout_s']))} s")
         _, errors, measured = self.volume_follows(watch.points, v)
         missing = watch.missing_directions()
         if missing:
@@ -171,7 +171,7 @@ class Volume(Base):
     def watch_knob(self, v: dict) -> tuple[KnobWatch, bool]:
         """Run VOLUME_PY on the Oradio and follow its lines live, until the volume followed the knob
         in both directions or the time is up: (what was measured, followed)."""
-        limit = float(v.get("timeout_s", 20))
+        limit = float(v["timeout_s"])
         command = self.o.ssh_command() + ["bash -c " + shlex.quote(
             f"$HOME/.venv/bin/python3 -c {shlex.quote(VOLUME_PY)} {self.cfg['i2c_bus']} {limit}")]
         # pylint: disable-next=consider-using-with  # read live while the tester turns the knob
@@ -204,7 +204,7 @@ class Volume(Base):
                     "mixer_bereik": [min(mix), max(mix)] if mix else None,
                     "correlatie": round(corr, 2) if corr is not None else None}
         errors = []
-        if not adc or max(adc) - min(adc) < v.get("min_range_adc", 300):
+        if not adc or max(adc) - min(adc) < v["min_range_adc"]:
             errors.append("knop te weinig gedraaid of ADC reageert niet")
         if not mix or max(mix) - min(mix) < v["min_range_mixer"]:
             errors.append("volume veranderde te weinig")
@@ -212,6 +212,6 @@ class Volume(Base):
         if outside:
             errors.append(f"volume buiten het bereik uit Main/ ({v['mixer_min']}–{v['mixer_max']}): "
                           f"{min(outside)}–{max(outside)}")
-        if corr is None or corr < v.get("min_correlation", 0.8):
+        if corr is None or corr < v["min_correlation"]:
             errors.append("volume volgt de knop niet")
         return not errors, errors, measured

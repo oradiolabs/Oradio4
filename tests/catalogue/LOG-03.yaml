@@ -4,6 +4,6 @@ herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 12"
 suites: [eindcontrole, functioneel]
 volgorde: 950
 stap: 12 Geen crash of traceback
-uitvoering: tests/real_oradio/logs.py::s12_logs_end
+uitvoering: tests/real_oradio/logs.py::s12_no_crash
 verwacht: >-
   Geen crash, traceback of core dump tijdens de test.

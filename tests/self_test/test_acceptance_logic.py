@@ -445,9 +445,10 @@ def test_light_sensor(open_, closed, dac_open, dac_closed, seen, expected, in_re
 @pytest.mark.parametrize("suite", ["functioneel", "eindcontrole"])
 def test_logs_after_all_checks(suite):
     names = [w if kind == "code" else w["id"] for _, kind, w in ec.plan(suite)]
-    logs = names.index("s12_logs_end")
-    after = [n for n in names[logs + 1:] if n not in after_passed_test()]
-    assert not after, f"na s12_logs_end, dus buiten de logs na de test: {after}"
+    at_end = {"s12_logs_during_test", "s12_no_crash", "s12_system_after_test"}   # LOG-02, LOG-03, SYS-01
+    logs = min(names.index(m) for m in at_end)
+    after = [n for n in names[logs + 1:] if n not in after_passed_test() and n not in at_end]
+    assert not after, f"na de logs en het systeem na de test: {after}"
     if suite == "eindcontrole":
         assert names[-1] == "s13_handover", "de oplevering hoort als allerlaatste"
 

@@ -27,16 +27,8 @@ Created on December 9, 2026
                    to oradiotest/real_oradio/)
       stappen      steps on a real Oradio, carried out by oradiotest.testcases
 
-    Fields:
-      id, titel, suites      required; the file is named <id>.yaml
-      suites                 one or more of: regressie, functioneel, eindcontrole
-      volgorde               order on the Oradio (0 = while choosing the Oradio; default 200)
-      stap                   name under which the code on the Oradio records the outcome (record_step)
-      verwacht               what must happen (required when there are no steps)
-      voorwaarde, testdata   with steps only
-      herkomst               where the check comes from (a test script or test plan), optional
-      na_geslaagde_test      true: the code runs only after a test that passed completely (the
-                             handover); every check of that code has it
+    The fields of a check and of a step are described in tests/catalogue/README.md; FIELDS and
+    STEP_FIELDS below are the ones accepted.
 
     Rules (guarded by regression test TST-03):
       - regressie in suites  <=> a pytest test in uitvoering, with @pytest.mark.check("<id>")
@@ -59,7 +51,7 @@ SELF_TEST = "TST-"          # checks of the test library itself: no YAML
 DEFAULT_ORDER = 200      # checks with steps and no volgorde: after the acceptance test steps
 FIELDS = {"id", "titel", "herkomst", "suites", "volgorde", "stap", "uitvoering", "verwacht", "voorwaarde", "testdata", "stappen",
           "na_geslaagde_test"}
-STEP_FIELDS = {"doe", "verwacht", "vraag", "log", "binnen", "herstart", "actie", "uitvoer", "auto"}
+STEP_FIELDS = {"doe", "verwacht", "vraag", "log", "binnen", "herstart", "actie", "uitvoer"}
 
 
 class InvalidCheck(ValueError):

@@ -42,7 +42,7 @@ class FreshStart(Base):
         boot.log, install.log and usb_sync.log are kept: the service does not rewrite those on a
         restart, and install/usb_sync are the history of the device.
         Everything first goes as an archive to the test computer; if that fails, nothing is erased."""
-        if not self.cfg.get("fresh_start", True):
+        if not self.cfg["fresh_start"]:
             self.record_step("02 Verse start", SKIPPED,
                              reason="fresh_start staat uit in de config; de checks lezen de logs sinds de boot")
             return

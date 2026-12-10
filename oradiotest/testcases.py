@@ -16,20 +16,11 @@ Created on December 9, 2026
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
 @summary:       Carry out the steps of a check on a real Oradio (field 'stappen' in tests/catalogue/<id>.yaml;
-    see oradiotest/catalogue.py for the fields of a check and how they are validated).
+    validated by oradiotest/catalogue.py).
 
-    Fields of a step (in Dutch, as the whole catalogue):
-      doe, verwacht   required; what the tester does and what must happen then
-      vraag           own question instead of "Klopt dit?"
-      log             log message(s) from oradio.log that must appear within 'binnen' seconds
-      binnen          seconds for 'log' (default 20)
-      herstart        true: the tester disconnects the power and connects it again. The test itself
-                      waits until the Oradio has started again (a new boot ID, at most 180 s); no
-                      Enter is asked. 'log' then looks only at the log of that new boot, also when
-                      the clock of the Oradio still lags after the power cut
-      actie           shell command the test runs on the Oradio; must end with code 0
-      uitvoer         text that must be in the output of 'actie'
-      auto            for the simulation only; ignored on a real Oradio
+    The fields of a step (doe, verwacht, vraag, log, binnen, herstart, actie, uitvoer) are
+    described in tests/catalogue/README.md. With herstart, the test waits for a new boot ID (at
+    most RESTART_WITHIN_S) and reads only the log of that boot.
 
     A step with 'log' or 'actie' and without 'vraag' is judged by the test itself; the tester only
     does what 'doe' says. With 'vraag' as well, both must be right. In all texts, {serienummer} and
@@ -97,6 +88,8 @@ def _automatic_part(step: dict, interaction, oradio, values: dict, evidence: dic
         since = "boot"   # the log of this boot, not from a point in time
     elif "log" in step:
         since = oradio.now()
+        if getattr(oradio, "clock_fallback", False):
+            evidence["klok"] = "tijd van de testcomputer: de Oradio gaf zijn klok niet"
     if "actie" in step:
         code, out = oradio.action(_fill_in(step["actie"], values))
         evidence["actie"] = {"code": code, "uitvoer": out[-500:]}
@@ -135,7 +128,8 @@ def execute(cases: list[dict], interaction, oradio=None, values: dict | None = N
             raise_on_stop: bool = False) -> list[dict]:
     """
     Go through the test cases step by step. 'oradio' is needed for steps with log or actie
-    (methods now(), action(script) and wait_for_log(messages, since, within); for 'herstart'
+    (methods now(), action(script) and wait_for_log(messages, since, within), and optionally the
+    attribute clock_fallback: True when now() could not read the clock of the Oradio; for 'herstart'
     also boot_id() and wait_for_restart(before, within). since is a point in time, or "boot" for
     the log of the current boot). Per test case (report keys):
     {id, titel, status, stappen, opmerking, issue}. q stops the run; the rest becomes incomplete.

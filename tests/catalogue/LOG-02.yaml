@@ -4,6 +4,6 @@ herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 12"
 suites: [eindcontrole, functioneel]
 volgorde: 950
 stap: 12 Logs tijdens test
-uitvoering: tests/real_oradio/logs.py::s12_logs_end
+uitvoering: tests/real_oradio/logs.py::s12_logs_during_test
 verwacht: >-
   Geen afkeurmeldingen in de logs tijdens de test.

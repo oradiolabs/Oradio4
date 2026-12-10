@@ -14,7 +14,3 @@ stappen:
     herstart: true
     binnen: 60
     vraag: Hoorde je dat de stick ontbreekt, en knippert de Stop-led?
-    auto:
-      toestand: StateUSBAbsent
-      geluid: usb_removed
-      led: {stop: knipperen}

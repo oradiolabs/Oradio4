@@ -26,6 +26,7 @@ import os
 import re
 import shutil
 import time
+import traceback
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -61,12 +62,16 @@ class TestcaseOradio:
 
     def __init__(self, check: Acceptance):
         self.check = check
+        self.clock_fallback = False  # the last now() used the clock of this computer
 
     def now(self) -> int:
-        """The clock of the Oradio, or of this computer when the Oradio does not answer."""
+        """The clock of the Oradio, or of this computer when the Oradio does not answer; then
+        clock_fallback is True, and the step records it (oradiotest.testcases)."""
+        self.clock_fallback = False
         try:
             return self.check.remote_now()
         except (ValueError, IndexError):  # no answer from the Oradio: then from this computer
+            self.clock_fallback = True
             return int(time.time()) - 5
 
     def action(self, script: str) -> tuple[int, str]:
@@ -237,9 +242,11 @@ class Run(Choosing):
         except (Aborted, KeyboardInterrupt, EOFError):
             raise
         except Exception as e:  # pylint: disable=broad-exception-caught  # an error in one test must not stop the rest
+            trace = traceback.format_exc()[-2000:]
             for c in checks_of(name, self.suite):
                 if c.get("stap") and c["stap"] not in self.steps:
-                    self.record_step(c["stap"], INCOMPLETE, reason=f"fout in het script: {type(e).__name__}: {e}")
+                    self.record_step(c["stap"], INCOMPLETE, reason=f"fout in het script: {type(e).__name__}: {e}",
+                                     traceback=trace)
 
     def cleanup_after_interrupt(self) -> bool:
         """After Ctrl-C or q: ask whether the data collected so far should go. Yes: remove the log archive

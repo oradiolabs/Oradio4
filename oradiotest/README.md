@@ -73,16 +73,9 @@ stappen:                       # on the Oradio: these steps (oradiotest/testcase
     vraag: Hoorde je dat de stick ontbreekt, en knippert de Stop-led?
 ```
 
-| Field | Meaning |
-|---|---|
-| `id`, `titel`, `suites` | Required. The file is named `<id>.yaml`; suites: `regressie`, `functioneel`, `eindcontrole` |
-| `uitvoering` | A pytest test (`tests/simulated_oradio/…py::function`), code on a real Oradio (`tests/real_oradio/…py::method`), or a list of those. The framework itself records CON-01, ID-02, CON-02 and RUN-01; those point to `oradiotest/real_oradio/` |
-| `stappen` | Steps on a real Oradio, for what can be done without code of its own (see below) |
-| `volgorde` | Order on the Oradio; required with code on the Oradio, default 200. Checks that share code (STK-01, STK-02 and STK-03 in `s04_usb`) run that code once |
-| `stap` | The name under which the code records the outcome (`record_step`) |
-| `verwacht` | What must happen; required when there are no steps |
-| `voorwaarde`, `testdata` | With steps: what must be ready |
-| `na_geslaagde_test` | `true`: the code runs only after a test that passed completely (the handover) |
+All fields of a check and of a step, with templates and the ranges of `volgorde`, are in
+[`tests/catalogue/README.md`](../tests/catalogue/README.md): that file is the reference for the
+catalogue, and `oradiotest/catalogue.py` enforces it.
 
 The rules, guarded by regression test TST-03:
 
@@ -148,6 +141,13 @@ class Volume(Base):
 Method names must be unique across all files, because together they make one class; TST-03
 fails when two classes have a method with the same name. Give every check that has its own
 `stap` a method of its own, so a bug in one check's code does not make another incomplete.
+Checks share a method in two cases only:
+
+- they come from one measurement: STK-01 and STK-02 from one script on the stick
+  (`s04_usb_content`), ID-01 and ID-03 from one probe of the Oradio (`s01_connection_identity`);
+- the handover (HND-01 to HND-05): one sequence that runs only after a test that passed
+  completely and ends by removing the test wifi. `s13_handover` calls its parts in that order,
+  and each part records its own check.
 
 ## A new check: YAML steps or code?
 
@@ -185,18 +185,8 @@ def test_knob_sets_volume(i2c, probe, commands):
 
 ### Steps
 
-- Every step has `doe` (do) and `verwacht` (expected).
-- The test can check by itself:
-  - `log`: log message(s) that must appear in oradio.log within `binnen` seconds (default 20),
-    for example `"→ StateUSBAbsent"`;
-  - `actie`: a shell command on the Oradio that must end with code 0, optionally with
-    `uitvoer`: text that must be in the output.
-- A step with `log` or `actie` and without `vraag` is judged by the test itself. Without a check,
-  or with `vraag` as well, the test asks the tester: "Klopt dit?" or the step's own `vraag`.
-- In the texts, `{serienummer}`, `{softwareversie}` and `{testwifi}` are filled in.
-- Unknown fields are refused (so a typo shows at once).
-
-Note: in YAML, a `#` after a space starts a comment. Put a text with `#` in quotes.
+The fields of a step (`doe`, `verwacht`, `log`, `actie`, `herstart`, ...) and how the test
+judges a step are in [`tests/catalogue/README.md`](../tests/catalogue/README.md).
 
 ## Questions and answers
 

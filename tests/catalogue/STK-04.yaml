@@ -1,10 +1,11 @@
 id: STK-04
-titel: Leestest over de hele stick, gemiddeld minstens 20 MB/s
+titel: Leestest over de hele stick haalt de minimale leessnelheid
 herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 04"
 suites: [eindcontrole]
 volgorde: 41
 stap: 04 USB leestest
 uitvoering: tests/real_oradio/stick.py::s04_usb_read_test
 verwacht: >-
-  Vijf blokken van 256 MB verspreid over de stick zonder leesfout, gemiddeld minstens 20 MB/s.
+  usb.read_blocks blokken van usb.read_block_mb MB, verspreid over de stick, zonder leesfout en
+  gemiddeld minstens usb.min_read_mb_s MB/s (instellingen in de config).
   Alleen in de eindcontrole: hij test vooral de stick.

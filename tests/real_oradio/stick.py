@@ -239,13 +239,16 @@ class ReadProgress:
 class Stick(Base):
     """Checks: De stick (STK-01 t/m STK-05)."""
 
-    def s04_usb(self):
-        """STK-01/02 (presets, invalid files) and STK-03 (the stick itself)."""
+    def s04_usb_content(self):
+        """STK-01 and STK-02 (presets, invalid files): one script on the stick."""
         self.usb_content()
+
+    def s04_usb_hardware(self):
+        """STK-03 (the stick itself); sets usb_device for s04_usb_read_test."""
         self.usb_device = self.usb_hardware()
 
     def s04_usb_read_test(self):
-        """STK-04, after s04_usb (needs the device) and before s04_usb_communication (which then also
+        """STK-04, after s04_usb_hardware (needs the device) and before s04_usb_communication (which then also
         sees USB resets caused by reading)."""
         if self.usb_device:
             self.usb_read_test(self.usb_device)
