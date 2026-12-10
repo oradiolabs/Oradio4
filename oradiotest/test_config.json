@@ -1,5 +1,5 @@
 {
-  "_explanation": "Only what differs from the default. All settings with their default value are in acceptance_config.json.template (and DEFAULT_CONFIG in oradiotest/real_oradio/config.py); copy a setting from there to change it. Of a block such as log_lines, include only the parts you change. --host and --user on the command line take precedence.",
+  "_explanation": "Only what differs from the default. All settings with their default value are in test_config.json.template (and DEFAULT_CONFIG in oradiotest/real_oradio/config.py); copy a setting from there to change it. Of a block such as log_lines, include only the parts you change. --host and --user on the command line take precedence.",
   "test_wifi_ssid": "Oradio",
   "log_lines": {
     "system_allowed": [

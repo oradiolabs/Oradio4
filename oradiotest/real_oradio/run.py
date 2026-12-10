@@ -104,7 +104,7 @@ class TestcaseOradio:
 
 def start(args, suite: str) -> int:
     """Start the acceptance test or the functional test on a real Oradio4."""
-    path = Path(args.config) if getattr(args, "config", None) else REPO / "oradiotest" / "acceptance_config.json"
+    path = Path(args.config) if getattr(args, "config", None) else REPO / "oradiotest" / "test_config.json"
     user = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     cfg, unknown = merge_config(DEFAULT_CONFIG, user)
     if unknown:

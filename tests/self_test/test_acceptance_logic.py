@@ -187,7 +187,7 @@ def test_log_judgement(monkeypatch):
     assert check.outcomes["Logs tijdens test"]["status"] == ro.REJECTED
 
     # Known noise of Raspberry Pi OS (from the config) is ignored: passed without a question
-    config = json.loads((REPO / "oradiotest" / "acceptance_config.json").read_text(encoding="utf-8"))
+    config = json.loads((REPO / "oradiotest" / "test_config.json").read_text(encoding="utf-8"))
     noise = config["log_lines"]["system_allowed"]
     check = make_check(log_lines={"system_allowed": noise})
     monkeypatch.setattr(check, "judge", lambda ask: pytest.fail(f"onverwachte vraag: {ask}"))
@@ -282,10 +282,10 @@ def test_blink_right_pins():
 @pytest.mark.check("TST-12")
 def test_config():
     folder = REPO / "oradiotest"
-    template = json.loads((folder / "acceptance_config.json.template").read_text(encoding="utf-8"))
+    template = json.loads((folder / "test_config.json.template").read_text(encoding="utf-8"))
     assert template == ro.DEFAULT_CONFIG, "Template wijkt af van DEFAULT_CONFIG in oradiotest/real_oradio/config.py"
-    config = json.loads((folder / "acceptance_config.json").read_text(encoding="utf-8"))
-    assert not merge_config(ro.DEFAULT_CONFIG, config)[1], "Onbekende instelling in acceptance_config.json"
+    config = json.loads((folder / "test_config.json").read_text(encoding="utf-8"))
+    assert not merge_config(ro.DEFAULT_CONFIG, config)[1], "Onbekende instelling in test_config.json"
 
 
 @pytest.mark.check("TST-12")

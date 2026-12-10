@@ -28,8 +28,8 @@ python -m oradiotest compare reports/*.json --format xlsx --out comparison.xlsx
 | `oradiotest/catalogue.py` | Reads and validates the catalogue |
 | `oradiotest/real_oradio/` | The framework for the acceptance test and the functional test on a real Oradio4 over SSH: connection and choosing the Oradio (`connection.py`, `choose.py`), recording outcomes, questions and logs (`base.py`), the plan from the catalogue (`plan.py`), the run and the report (`run.py`), default settings (`config.py`). The checks themselves are in `tests/real_oradio/` |
 | `oradiotest/testcases.py` | Carries out the `stappen` (steps) of a check on a real Oradio |
-| `oradiotest/acceptance_config.json` | Only the settings that differ from the default: test wifi, known system messages |
-| `oradiotest/acceptance_config.json.template` | All settings with their default value, to copy one from |
+| `oradiotest/test_config.json` | Settings of the functional test and the acceptance test (not the regression test), only those that differ from the default: test wifi, known system messages |
+| `oradiotest/test_config.json.template` | All settings with their default value, to copy one from |
 | `oradiotest/device.py` | What is derived from the Oradio4 code, read on the Oradio itself: the led pins, the volume range (VOL-01) and the limits of the light sensor and the backlight (LGT-01) |
 | `oradiotest/patterns.py` | How a text is found in a log line: anywhere, capitals and lower case alike; one rule for the steps, the code on the Oradio and the config |
 | `oradiotest/interaction.py` | Interaction: questions in the terminal, the same for all checks |
@@ -318,7 +318,7 @@ SSH from `~/Oradio4`), so the test uses the version that is really on it: the le
 in the report with the check (`grenzen_uit_main`). When they cannot be read, the check is
 incomplete. TST-21 guards that the names keep existing in `Main/`.
 
-Settings: `acceptance_config.json` holds only what differs from the default.
+Settings: `test_config.json` holds only what differs from the default.
 
 Approved versions: a release tag (`vX.Y.Z`) is the approval of a version; there is no separate
 list. The acceptance test runs from the tag of the release: check out that tag without local
@@ -328,7 +328,7 @@ commits after the tag) and the tests come from the same tag. The Oradio not on a
 rejected; tests from another tag or with local changes make SW-01 incomplete. The functional test
 requires no approval: it also verifies a fresh build of main. It records the version and the
 commit of the software on the Oradio, with a remark when the tests come from another commit. When
-another setting must change, copy it from `acceptance_config.json.template` (of a block such as
+another setting must change, copy it from `test_config.json.template` (of a block such as
 `log_lines`, only the parts you change). Regression test TST-12 guards that the template stays
 equal to the default values in `oradiotest/real_oradio/config.py`.
 

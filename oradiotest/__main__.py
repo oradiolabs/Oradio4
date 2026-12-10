@@ -161,7 +161,7 @@ def main() -> int:
     run.add_argument("--host", help="Address of the Oradio (default from the config: oradio.local)")
     run.add_argument("--user", help="SSH user (default from the config: pi)")
     run.add_argument("--config", help="Config for eindcontrole and functioneel"
-                                      " (default oradiotest/acceptance_config.json)")
+                                      " (default oradiotest/test_config.json)")
     run.add_argument("--reports", default="reports", help="Folder for the reports")
     run.add_argument("--only", nargs="*", help="functioneel: of the checks with steps, only these IDs")
     run.add_argument("--verbose", action="store_true", help="regressie: show every test")
