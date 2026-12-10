@@ -1,10 +1,12 @@
 id: SW-01
 titel: "Softwareversie en commit bekend (eindcontrole: release-tag)"
 herkomst: "eindcontrole Oradio3, stap 01"
-suites: [eindcontrole, functioneel]
-volgorde: 12
-uitslag: Softwareversie
-uitvoering: tests/real_oradio/identity.py::check_software_version
 verwacht: >-
   Versie en commit zijn leesbaar. In de eindcontrole draait de Oradio precies een release-tag
   (vX.Y.Z) en komen de tests uit een checkout van dezelfde tag, zonder lokale wijzigingen.
+
+suites: [eindcontrole, functioneel]
+volgorde: 12
+
+uitvoering: tests/real_oradio/identity.py::check_software_version
+uitslag: Softwareversie

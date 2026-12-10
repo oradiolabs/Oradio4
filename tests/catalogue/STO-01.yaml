@@ -1,9 +1,11 @@
 id: STO-01
 titel: Opslag schrijfbaar en genoeg vrije ruimte
 herkomst: "eindcontrole Oradio3, stap 03"
-suites: [eindcontrole, functioneel]
-volgorde: 32
-uitslag: Opslag
-uitvoering: tests/real_oradio/system.py::check_storage
 verwacht: >-
   Het root-bestandssysteem is schrijfbaar en heeft genoeg vrije ruimte.
+
+suites: [eindcontrole, functioneel]
+volgorde: 32
+
+uitvoering: tests/real_oradio/system.py::check_storage
+uitslag: Opslag

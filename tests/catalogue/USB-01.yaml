@@ -1,7 +1,13 @@
 id: USB-01
 titel: Oradio speelt verder na uit- en aanzetten
 herkomst: "VS Oradio.xlsm (TC USB Disk); de power ON/OFF-knop van de Oradio3 is Play/Stop bij de Oradio4"
+verwacht: >-
+  Na Stop en Play, en na draaien aan de volumeknop in rust, speelt de Oradio dezelfde speellijst van
+  de stick verder; na Stop en Play speelt ook de webradio verder.
+
 suites: [functioneel]
+volgorde: 200
+
 voorwaarde: >-
   De originele Oradio-stick zit erin en de Oradio speelt muziek van de stick (Preset 1 of 2).
   Voor stap 3 staat op Preset 3 een werkende webradio en heeft de testwifi internet.

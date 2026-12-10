@@ -1,10 +1,12 @@
 id: STK-05
 titel: Geen USB-resets, ontkoppelingen of FAT-waarschuwingen
 herkomst: "eindcontrole Oradio3, stap 04"
-suites: [eindcontrole, functioneel]
-volgorde: 42
-uitslag: USB communicatie
-uitvoering: tests/real_oradio/stick.py::check_usb_communication
 verwacht: >-
   Geen kernelmeldingen onder niveau err over USB-resets, ontkoppelingen of FAT sinds de verse
   start.
+
+suites: [eindcontrole, functioneel]
+volgorde: 42
+
+uitvoering: tests/real_oradio/stick.py::check_usb_communication
+uitslag: USB communicatie

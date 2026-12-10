@@ -1,9 +1,11 @@
 id: LOG-03
 titel: Geen crash of traceback
 herkomst: "eindcontrole Oradio3, stap 12"
-suites: [eindcontrole, functioneel]
-volgorde: 950
-uitslag: Geen crash of traceback
-uitvoering: tests/real_oradio/logs.py::check_no_crash
 verwacht: >-
   Geen crash, traceback of core dump tijdens de test.
+
+suites: [eindcontrole, functioneel]
+volgorde: 950
+
+uitvoering: tests/real_oradio/logs.py::check_no_crash
+uitslag: Geen crash of traceback

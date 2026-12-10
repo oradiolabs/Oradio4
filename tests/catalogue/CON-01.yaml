@@ -1,9 +1,11 @@
 id: CON-01
 titel: Verbinding met de Oradio
 herkomst: "eindcontrole Oradio3, stap 01"
-suites: [eindcontrole, functioneel]
-volgorde: 0
-uitslag: Verbinding
-uitvoering: oradiotest/real_oradio/choose.py::choose_oradio
 verwacht: >-
   De test vindt de Oradio op het netwerk en kan inloggen via SSH.
+
+suites: [eindcontrole, functioneel]
+volgorde: 0
+
+uitvoering: oradiotest/real_oradio/choose.py::choose_oradio
+uitslag: Verbinding

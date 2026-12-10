@@ -1,9 +1,11 @@
 id: SYS-01
 titel: Geen onderspanning, temperatuur en diensten na de test
 herkomst: "eindcontrole Oradio3, stap 12"
-suites: [eindcontrole, functioneel]
-volgorde: 950
-uitslag: Systeem na test
-uitvoering: tests/real_oradio/logs.py::check_system_after_test
 verwacht: >-
   Na de test geen onderspanning, temperatuur binnen de grens en alle diensten actief.
+
+suites: [eindcontrole, functioneel]
+volgorde: 950
+
+uitvoering: tests/real_oradio/logs.py::check_system_after_test
+uitslag: Systeem na test

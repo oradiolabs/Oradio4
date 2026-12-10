@@ -37,6 +37,9 @@ def test_catalogue_valid():
     checks = catalogue.load()
     assert catalogue.for_suite(checks, "functioneel"), "Geen checks voor de functionele test"
     assert catalogue.for_suite(checks, "eindcontrole"), "Geen checks voor de eindcontrole"
+    # Every file has the same layout: the fields in a fixed order, in blocks
+    errors = [e for path in sorted(catalogue.FOLDER.glob("*.yaml")) for e in catalogue.layout_errors(path)]
+    assert not errors, "\n".join(errors)
 
 
 @pytest.mark.check("TST-20")

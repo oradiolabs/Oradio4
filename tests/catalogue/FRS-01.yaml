@@ -1,9 +1,11 @@
 id: FRS-01
 titel: Verse start met lege logs
 herkomst: "eindcontrole Oradio3, stap 02"
-suites: [eindcontrole, functioneel]
-volgorde: 20
-uitslag: Verse start
-uitvoering: tests/real_oradio/fresh_start.py::check_fresh_start
 verwacht: >-
   Na het herstarten van Oradio en MPD klinkt het startgeluid en zijn de logs leeg.
+
+suites: [eindcontrole, functioneel]
+volgorde: 20
+
+uitvoering: tests/real_oradio/fresh_start.py::check_fresh_start
+uitslag: Verse start

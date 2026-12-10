@@ -1,10 +1,12 @@
 id: WEB-01
 titel: Webinterface via OradioAP
 herkomst: "eindcontrole Oradio3, stap 10"
-suites: [eindcontrole, functioneel]
-volgorde: 100
-uitslag: Webinterface
-uitvoering: tests/real_oradio/web.py::check_web_interface
 verwacht: >-
   Lang op Play start OradioAP; de telefoon opent de Knoppen-pagina en speelt een gekozen
   speellijst; daarna is de Oradio terug op de testwifi.
+
+suites: [eindcontrole, functioneel]
+volgorde: 100
+
+uitvoering: tests/real_oradio/web.py::check_web_interface
+uitslag: Webinterface

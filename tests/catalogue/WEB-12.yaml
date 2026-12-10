@@ -3,7 +3,13 @@
 id: WEB-12
 titel: Navigatie in de webinterface op een telefoonscherm
 herkomst: "nieuw voor de Oradio4 (staat niet in de Excel-bestanden)"
+verwacht: >-
+  Op een telefoonscherm opent elke knop onderin (Netwerk, Speellijsten, Knoppen) het juiste scherm,
+  en past alles zonder zijwaarts te scrollen.
+
 suites: [regressie, functioneel]
+volgorde: 200
+
 uitvoering: tests/simulated_oradio/test_web.py::test_navigation_narrow_screen  # in de regressie; op een echte Oradio de stappen hieronder
 voorwaarde: Houd Play lang ingedrukt tot de Play-led knippert; verbind de telefoon met OradioAP. Test op ten minste een iPhone en een Android-telefoon
 stappen:

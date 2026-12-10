@@ -140,24 +140,28 @@ def test_checks_on_the_oradio():
 def test_load(tmp_path):
     def write(cid, text):
         (tmp_path / f"{cid}.yaml").write_text(f"id: {cid}\ntitel: t\n" + text, encoding="utf-8")
-    steps = "stappen:\n  - {doe: x, verwacht: y}\n"
+    steps = "verwacht: v\nstappen:\n  - {doe: x, verwacht: y}\n"
     write("A-01", "suites: [functioneel]\nvolgorde: 900\n" + steps)
-    write("B-01", "suites: [functioneel]\n" + steps)
+    write("B-01", "suites: [functioneel]\nvolgorde: 200\n" + steps)
     write("C-01", "suites: [eindcontrole]\nvolgorde: 10\nuitslag: 01 C\nuitvoering: tests/real_oradio/x.py::s01\nverwacht: z\n")
     assert [c["id"] for c in catalogue.load(tmp_path)] == ["C-01", "B-01", "A-01"]
     for cid, text, error in [
-        ("D-01", "suites: [functioneel]\nstappen:\n  - {doe: x, verwacht: y, lgo: z}\n", "onbekend veld lgo"),
+        ("D-01", "suites: [functioneel]\nvolgorde: 200\nverwacht: v\nstappen:\n  - {doe: x, verwacht: y, lgo: z}\n",
+         "onbekend veld lgo"),
+        ("D-01", "suites: [functioneel]\nvolgorde: 200\nstappen:\n  - {doe: x, verwacht: y}\n", "'verwacht' is verplicht"),
+        ("D-01", "suites: [functioneel]\nverwacht: v\nstappen:\n  - {doe: x, verwacht: y}\n", "vraagt een volgorde"),
         ("D-01", "suites: [regressie]\nverwacht: z\n", "regressie in suites"),
         ("D-01", "suites: [eindcontrole]\nuitvoering: tests/real_oradio/x.py::s01\nverwacht: z\n", "vraagt een volgorde"),
         ("D-01", "suites: [eindcontrole]\nvolgorde: 10\nuitvoering: eindcontrole.s01\nverwacht: z\n", "niet van de vorm"),
         ("D-01", "suites: [eindcontrole]\nvolgorde: 10\nuitvoering: elders/x.py::s01\nverwacht: z\n", "hoort in"),
-        ("D-01", "suites: [functioneel]\nstappen:\n  - {doe: x, verwacht: y, herstart: true, actie: z}\n", "'herstart' en 'actie'"),
+        ("D-01", "suites: [functioneel]\nvolgorde: 200\nverwacht: v\nstappen:\n  - {doe: x, verwacht: y, herstart: true, actie: z}\n",
+         "'herstart' en 'actie'"),
         ("TST-99", "suites: [regressie]\nuitvoering: tests/simulated_oradio/x.py::y\nverwacht: z\n", "geen YAML"),
     ]:
         write(cid, text)
         with pytest.raises(catalogue.InvalidCheck, match=error):
             catalogue.load(tmp_path)
         (tmp_path / f"{cid}.yaml").unlink()
-    (tmp_path / "E-01.yaml").write_text("id: E-02\ntitel: t\nsuites: [functioneel]\n" + steps, encoding="utf-8")
+    (tmp_path / "E-01.yaml").write_text("id: E-02\ntitel: t\nsuites: [functioneel]\nvolgorde: 200\n" + steps, encoding="utf-8")
     with pytest.raises(catalogue.InvalidCheck, match="hoort te heten als het bestand"):
         catalogue.load(tmp_path)

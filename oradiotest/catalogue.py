@@ -37,6 +37,7 @@ Created on December 9, 2026
         and live in tests/self_test/; tests against the simulation live in tests/simulated_oradio/
 """
 
+import re
 from pathlib import Path
 
 import yaml
@@ -49,9 +50,13 @@ SELF_TEST_TITLES = FOLDER.parent / "self_test" / "titles.yaml"  # TST ID -> titl
 SUITES = ("regressie", "functioneel", "eindcontrole")
 ON_ORADIO = ("functioneel", "eindcontrole")
 SELF_TEST = "TST-"          # checks of the test library itself: no YAML
-DEFAULT_ORDER = 200      # checks with steps and no volgorde: after the acceptance test steps
-FIELDS = {"id", "titel", "herkomst", "suites", "volgorde", "uitslag", "uitvoering", "verwacht", "voorwaarde", "testdata", "stappen",
-          "na_geslaagde_test"}
+DEFAULT_ORDER = 200      # volgorde of a check that does not run on a real Oradio (regression only)
+# The fields of a check, in the order every file has them: what (the agreement), where and when
+# (suites, order), how (code, or steps for a tester). A blank line separates the blocks.
+FIELD_BLOCKS = (("id", "titel", "herkomst", "verwacht"),
+                ("suites", "volgorde"),
+                ("uitvoering", "uitslag", "na_geslaagde_test", "voorwaarde", "testdata", "stappen"))
+FIELDS = {f for block in FIELD_BLOCKS for f in block}
 STEP_FIELDS = {"doe", "verwacht", "vraag", "log", "binnen", "herstart", "actie", "uitvoer"}
 
 
@@ -125,16 +130,16 @@ def _validate_executions(name: str, c: dict) -> None:
         raise InvalidCheck(f"{name}: regressie in suites hoort bij een pytest-test in uitvoering, en andersom")
     if set(c["suites"]) & set(ON_ORADIO) and not (c.get("stappen") or code_on_oradio(c)):
         raise InvalidCheck(f"{name}: functioneel/eindcontrole vraagt stappen of code op de Oradio in uitvoering")
-    if code_on_oradio(c) and "volgorde" not in c:
-        raise InvalidCheck(f"{name}: code op de Oradio vraagt een volgorde")
+    if set(c["suites"]) & set(ON_ORADIO) and "volgorde" not in c:
+        raise InvalidCheck(f"{name}: functioneel/eindcontrole vraagt een volgorde")
     if "na_geslaagde_test" in c and (c["na_geslaagde_test"] is not True or not code_on_oradio(c)):
         raise InvalidCheck(f"{name}: na_geslaagde_test is alleen 'true', bij code op de Oradio")
 
 
 def _validate_steps(name: str, c: dict) -> None:
-    """verwacht without steps, and the fields of every step."""
-    if not c.get("stappen") and not c.get("verwacht"):
-        raise InvalidCheck(f"{name}: zonder stappen is 'verwacht' verplicht")
+    """verwacht (always), and the fields of every step."""
+    if not c.get("verwacht"):
+        raise InvalidCheck(f"{name}: 'verwacht' is verplicht: wat er moet gebeuren, in een of twee zinnen")
     for nr, step in enumerate(c.get("stappen") or [], start=1):
         if not isinstance(step, dict) or "doe" not in step or "verwacht" not in step:
             raise InvalidCheck(f"{name}: stap {nr} mist 'doe' of 'verwacht'")
@@ -165,6 +170,26 @@ def load(folder: Path = FOLDER) -> list[dict]:
     if mixed:
         raise InvalidCheck(f"{', '.join(mixed)}: deelt code met een check met na_geslaagde_test, maar heeft die zelf niet")
     return sorted(checks, key=lambda c: (order(c), c["id"]))
+
+
+def layout_errors(path: Path) -> list[str]:
+    """How a catalogue file breaks the fixed layout: the fields in the order of FIELD_BLOCKS, a
+    blank line between two blocks and none within a block. Not checked by load(), so a run on a
+    real Oradio does not stop on layout; regression test TST-01 checks it."""
+    block_of = {f: nr for nr, block in enumerate(FIELD_BLOCKS) for f in block}
+    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    fields = [(m.group(1), i > 0 and not lines[i - 1].strip())
+              for i, line in enumerate(lines) if (m := re.match(r"^([a-z_]+):", line))]
+    errors = []
+    present = [f for f, _ in fields if f in block_of]
+    if present != sorted(present, key=lambda f: (block_of[f], FIELD_BLOCKS[block_of[f]].index(f))):
+        expected = ", ".join(sorted(present, key=lambda f: (block_of[f], FIELD_BLOCKS[block_of[f]].index(f))))
+        errors.append(f"{Path(path).name}: velden in de volgorde {expected}")
+    for (before, _), (field, blank) in zip(fields, fields[1:], strict=False):
+        if before in block_of and field in block_of and blank != (block_of[field] != block_of[before]):
+            errors.append(f"{Path(path).name}: " + (f"lege regel voor '{field}' ontbreekt (nieuw blok)" if not blank
+                                                    else f"geen lege regel voor '{field}' (zelfde blok als '{before}')"))
+    return errors
 
 
 def for_suite(checks: list[dict], suite: str) -> list[dict]:

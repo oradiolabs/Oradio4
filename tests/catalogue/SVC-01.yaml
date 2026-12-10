@@ -1,9 +1,11 @@
 id: SVC-01
 titel: Diensten actief, geen herstarts
 herkomst: "eindcontrole Oradio3, stap 03"
-suites: [eindcontrole, functioneel]
-volgorde: 31
-uitslag: Diensten
-uitvoering: tests/real_oradio/system.py::check_services
 verwacht: >-
   Alle Oradio-diensten draaien en zijn niet herstart.
+
+suites: [eindcontrole, functioneel]
+volgorde: 31
+
+uitvoering: tests/real_oradio/system.py::check_services
+uitslag: Diensten

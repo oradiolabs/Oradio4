@@ -1,12 +1,14 @@
 id: VOL-01
 titel: Volumeknop regelt het volume
 herkomst: "eindcontrole Oradio3, stap 07"
-suites: [regressie, eindcontrole, functioneel]
-volgorde: 70
-uitslag: Volume
-uitvoering:
-  - tests/simulated_oradio/test_volume.py::test_knob_sets_volume
-  - tests/real_oradio/volume.py::check_volume
 verwacht: >-
   Draaien aan de knop verandert het mastervolume beide kanten op, zonder vervorming, en blijft
   binnen VOL_MIN tot VOL_MAX uit Main/volume_control.py (op de Oradio gelezen).
+
+suites: [regressie, eindcontrole, functioneel]
+volgorde: 70
+
+uitvoering:
+  - tests/simulated_oradio/test_volume.py::test_knob_sets_volume
+  - tests/real_oradio/volume.py::check_volume
+uitslag: Volume

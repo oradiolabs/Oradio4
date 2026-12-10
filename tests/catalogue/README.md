@@ -30,9 +30,13 @@ checks what shows in the log; the tester judges what they hear and see.
 id: USB-09
 titel: Korte titel, zoals hij in het rapport komt
 herkomst: "VS Oradio.xlsm (TC USB Disk)"   # optional: test plan, script or issue it comes from
+verwacht: >-
+  Wat er moet gebeuren, in één of twee zinnen: de afspraak die de stappen samen controleren.
+
 suites: [functioneel]                # functioneel and/or eindcontrole
-volgorde: 200                        # optional; 200 = after the code of the acceptance test,
+volgorde: 200                        # 200 = after the code of the acceptance test,
                                      # 900+ = at the end (restarts the Oradio or swaps the stick)
+
 voorwaarde: Wat er klaar moet staan voordat de eerste stap begint
 testdata: usb/naam-van-testdata      # optional
 stappen:
@@ -71,13 +75,15 @@ class System(Check):
 ```yaml
 id: PWR-02
 titel: Korte titel, zoals hij in het rapport komt
-suites: [eindcontrole, functioneel]
-volgorde: 33                         # required with code on the Oradio
-uitslag: Naam van de uitslag         # exactly the name in record_outcome(...)
-uitvoering: tests/real_oradio/system.py::check_name   # checks with the same method share it
 verwacht: >-
   Wat er moet gebeuren, in één of twee zinnen. Noem waar de grens vandaan komt als die uit
   Main/ op de Oradio komt.
+
+suites: [eindcontrole, functioneel]
+volgorde: 33
+
+uitvoering: tests/real_oradio/system.py::check_name   # checks with the same method share it
+uitslag: Naam van de uitslag         # exactly the name in record_outcome(...)
 ```
 
 ## Template: test against the simulation
@@ -88,10 +94,12 @@ For behaviour that can be tested without hardware. The test is in `tests/simulat
 ```yaml
 id: BTN-03
 titel: Korte titel, zoals hij in het rapport komt
-suites: [regressie]
-uitvoering: tests/simulated_oradio/test_buttons_and_leds.py::test_name
 verwacht: >-
   Wat er moet gebeuren, in één of twee zinnen.
+
+suites: [regressie]
+
+uitvoering: tests/simulated_oradio/test_buttons_and_leds.py::test_name
 ```
 
 ## Combinations
@@ -106,6 +114,20 @@ uitvoering:
 
 Or `uitvoering` for the regression test with `stappen` for a real Oradio (like WEB-10 and WEB-12).
 
+## Layout
+
+Every file has the same layout: three blocks, separated by one blank line, with the fields in
+this order. A field that does not apply is left out; the order of the others stays the same.
+TST-01 checks the layout.
+
+| Block | Fields | Content |
+|---|---|---|
+| What | `id`, `titel`, `herkomst`, `verwacht` | The agreement: what the Oradio must do, and where it comes from |
+| Where | `suites`, `volgorde` | In which suites it is tested, and when on the Oradio |
+| How | `uitvoering`, `uitslag`, `na_geslaagde_test`, `voorwaarde`, `testdata`, `stappen` | The code, or the steps a tester goes through |
+
+A comment above `id` is for the file as a whole; a comment above or after a field belongs to it.
+
 ## Fields
 
 | Field | Required | Meaning |
@@ -113,14 +135,14 @@ Or `uitvoering` for the regression test with `stappen` for a real Oradio (like W
 | `id` | yes | Equal to the file name without `.yaml` |
 | `titel` | yes | Short; this is how the check appears in the report and the Excel export |
 | `herkomst` | no | Where the check comes from: the test script or test plan it was taken from, or "nieuw voor de Oradio4". Not in comments: the history of a check belongs here |
+| `verwacht` | yes | What must happen, in one or two sentences; with `stappen`, what the steps check together |
 | `suites` | yes | `regressie`, `functioneel`, `eindcontrole` (one or more) |
+| `volgorde` | with functioneel or eindcontrole | Order on the Oradio (see Order); a check only in regressie has none |
 | `uitvoering` | with regressie, or with code on the Oradio | A test `tests/simulated_oradio/…py::function`, a method `tests/real_oradio/…py::method`, or a list. The framework itself records CON-01, ID-02, CON-02 and RUN-01; those point to `oradiotest/real_oradio/` |
-| `stappen` | or `uitvoering` with code on the Oradio, with functioneel/eindcontrole | See below |
-| `volgorde` | with code on the Oradio | Order on the Oradio; default 200 |
 | `uitslag` | with code on the Oradio | The name under which the code records the outcome: `record_outcome(...)`. For example `Volume`. Not to be confused with `stappen`, the steps a tester goes through |
-| `verwacht` | without `stappen` | What must happen |
-| `voorwaarde`, `testdata` | no | With steps: what must be ready |
 | `na_geslaagde_test` | no | `true`: the code runs only after a test that passed completely (the handover, HND-01 to 05); every check of that code has it |
+| `voorwaarde`, `testdata` | no | With steps: what must be ready |
+| `stappen` | or `uitvoering` with code on the Oradio, with functioneel/eindcontrole | See below |
 
 Fields of a step: `doe` and `verwacht` (required), `vraag`, `log`, `binnen`, `herstart`, `actie`,
 and `uitvoer`. `log` is one message or a list, each a message of the log contract
@@ -167,7 +189,7 @@ are refused. In YAML, a `#` after a space starts a comment: put such a text in q
 |---|---|
 | 0 | While choosing the Oradio, and the run itself (CON, ID-02, RUN) |
 | 10–110 | The code of the acceptance test, in tens |
-| 200 | Checks with steps without an order of their own |
+| 200 | Checks with steps that need no particular moment |
 | 900–949 | Checks that restart the Oradio or swap the stick; the last one puts the original stick back |
 | 950 | Logs and system after the test (LOG-02, LOG-03, SYS-01): after all other checks, so they also judge what happened during the checks with steps |
 | 990 | The handover (HND-01 to 05, acceptance test only): last of all, after a test that passed completely |

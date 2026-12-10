@@ -52,21 +52,28 @@ do (the agreement), in which suites that is tested, and how. The catalogue is in
 ```yaml
 id: VOL-01
 titel: Volumeknop regelt het volume
+verwacht: >-
+  Draaien aan de knop verandert het mastervolume binnen het bereik, beide kanten op.
+
 suites: [regressie, eindcontrole, functioneel]
 volgorde: 70
-uitslag: Volume
+
 uitvoering:
   - tests/simulated_oradio/test_volume.py::test_knob_sets_volume   # regression test: this test against the simulation
   - tests/real_oradio/volume.py::check_volume                    # on the Oradio: this code
-verwacht: >-
-  Draaien aan de knop verandert het mastervolume binnen het bereik, beide kanten op.
+uitslag: Volume
 ```
 
 ```yaml
 id: USB-03
 titel: USB-stick zonder ORADIO-label
+verwacht: >-
+  Met een stick zonder ORADIO-label meldt de Oradio na het opstarten dat de USB-stick ontbreekt, en
+  knippert de Stop-led.
+
 suites: [functioneel]
 volgorde: 900
+
 voorwaarde: "Testschijf USB #2, schoongemaakt volgens PREP-03"
 stappen:                       # on the Oradio: these steps (oradiotest/testcases.py)
   - doe: Haal de voeding los, vervang de stick en sluit de voeding weer aan.
@@ -75,7 +82,9 @@ stappen:                       # on the Oradio: these steps (oradiotest/testcase
     vraag: Hoorde je dat de stick ontbreekt, en knippert de Stop-led?
 ```
 
-All fields of a check and of a step, with templates and the ranges of `volgorde`, are in
+Every file has the same three blocks in the same order: what (the agreement), where (suites and
+order), how (code or steps). All fields of a check and of a step, with templates and the ranges
+of `volgorde`, are in
 [`tests/catalogue/README.md`](../tests/catalogue/README.md): that file is the reference for the
 catalogue, and `oradiotest/catalogue.py` enforces it.
 

@@ -1,8 +1,13 @@
 id: USB-04
 titel: USB-stick met eigen muziek
 herkomst: "VS Oradio.xlsm (TC USB Disk)"
+verwacht: >-
+  Met een stick met eigen muziek start de Oradio normaal op, en speelt hij na Play muziek van die
+  stick.
+
 suites: [functioneel]
 volgorde: 902                  # achteraan: herstart de Oradio en wisselt de stick
+
 voorwaarde: "Een schone stick (PREP-03) met ORADIO-label en de mappen Muziek en Systeem, met eigen muziek"
 stappen:
   - doe: |

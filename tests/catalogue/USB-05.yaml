@@ -2,8 +2,14 @@
 id: USB-05
 titel: Opstarten zonder USB-stick
 herkomst: "VS Oradio.xlsm (TC USB Disk)"
+verwacht: >-
+  Zonder stick meldt de Oradio na het opstarten dat de USB-stick ontbreekt en knippert de Stop-led;
+  met de originele stick erin meldt hij dat de stick er is, zonder muziek te spelen, en stopt het
+  knipperen.
+
 suites: [functioneel]
 volgorde: 903                  # helemaal achteraan: eindigt met de originele stick
+
 voorwaarde: De originele Oradio-stick ligt klaar
 stappen:
   - doe: |

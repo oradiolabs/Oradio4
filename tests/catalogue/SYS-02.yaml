@@ -1,10 +1,12 @@
 id: SYS-02
 titel: Python-versie (major.minor) gelijk aan .python-version
 herkomst: "eindcontrole Oradio3, stap 01"
-suites: [eindcontrole, functioneel]
-volgorde: 11
-uitslag: Python
-uitvoering: tests/real_oradio/identity.py::check_python
 verwacht: >-
   De Oradio draait dezelfde Python-versie als de regressie (major.minor, bijvoorbeeld 3.13);
   de patch-versie mag verschillen.
+
+suites: [eindcontrole, functioneel]
+volgorde: 11
+
+uitvoering: tests/real_oradio/identity.py::check_python
+uitslag: Python

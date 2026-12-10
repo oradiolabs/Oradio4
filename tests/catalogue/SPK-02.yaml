@@ -1,9 +1,11 @@
 id: SPK-02
 titel: Luidsprekers in fase
 herkomst: "eindcontrole Oradio3, stap 08"
-suites: [eindcontrole, functioneel]
-volgorde: 81
-uitslag: Fase luidsprekers
-uitvoering: tests/real_oradio/speakers.py::check_phase
 verwacht: >-
   De toon in fase klinkt voller dan de toon in tegenfase.
+
+suites: [eindcontrole, functioneel]
+volgorde: 81
+
+uitvoering: tests/real_oradio/speakers.py::check_phase
+uitslag: Fase luidsprekers

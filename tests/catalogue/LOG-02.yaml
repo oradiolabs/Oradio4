@@ -1,9 +1,11 @@
 id: LOG-02
 titel: Geen foutmeldingen tijdens de test
 herkomst: "eindcontrole Oradio3, stap 12"
-suites: [eindcontrole, functioneel]
-volgorde: 950
-uitslag: Logs tijdens test
-uitvoering: tests/real_oradio/logs.py::check_logs_during_test
 verwacht: >-
   Geen afkeurmeldingen in de logs tijdens de test.
+
+suites: [eindcontrole, functioneel]
+volgorde: 950
+
+uitvoering: tests/real_oradio/logs.py::check_logs_during_test
+uitslag: Logs tijdens test

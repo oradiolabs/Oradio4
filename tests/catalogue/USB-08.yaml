@@ -1,7 +1,14 @@
 id: USB-08
 titel: Stick eruit tijdens webradio
 herkomst: "VS Oradio.xlsm (TC USB Disk)"
+verwacht: >-
+  Haal je de stick eruit tijdens webradio, dan stopt de webradio, meldt de Oradio dat de USB-stick
+  ontbreekt en knippert de Stop-led; steek je hem terug, dan meldt hij dat de stick er is, zonder
+  muziek te spelen.
+
 suites: [functioneel]
+volgorde: 200
+
 voorwaarde: Op Preset 3 staat een werkende webradio, de testwifi heeft internet, en de Oradio speelt Preset 3
 stappen:
   - doe: Haal de stick eruit terwijl de webradio speelt.

@@ -1,10 +1,12 @@
 id: HND-05
 titel: Muziekoverzicht op de stick
 herkomst: "eindcontrole Oradio3, stap 13"
-suites: [eindcontrole]
-volgorde: 990
-na_geslaagde_test: true          # de oplevering: alleen na een volledig geslaagde test
-uitslag: Muziekoverzicht
-uitvoering: tests/real_oradio/handover.py::check_handover
 verwacht: >-
   Een PDF met de muziek op de stick staat op de stick en in de rapportmap.
+
+suites: [eindcontrole]
+volgorde: 990
+
+uitvoering: tests/real_oradio/handover.py::check_handover
+uitslag: Muziekoverzicht
+na_geslaagde_test: true          # de oplevering: alleen na een volledig geslaagde test

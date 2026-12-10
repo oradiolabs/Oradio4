@@ -1,8 +1,15 @@
 # Captive portal: gedrag verschilt per telefoon en besturingssysteem, dus handwerk.
-# Het openen van de portal zelf toetst de eindcontrole al (WEB-01, stap 10).
+# Het openen van de portal zelf toetst de eindcontrole al (WEB-01).
 id: WEB-02
 titel: Oradio met wifi verbinden via het captive portal
+herkomst: "Herkomst onbekend"
+verwacht: >-
+  Via het captive portal van OradioAP verbindt de Oradio met het gekozen wifinetwerk; hij meldt dat
+  hij verbonden is, en de portal sluit.
+
 suites: [functioneel]
+volgorde: 200
+
 voorwaarde: Houd Play lang ingedrukt tot de Play-led knippert (OradioAP actief); de telefoon is met OradioAP verbonden en de portal is open
 stappen:
   - doe: Kies in de portal het testnetwerk ({testwifi}), vul het wachtwoord in en tik op 'Met netwerk verbinden'.
