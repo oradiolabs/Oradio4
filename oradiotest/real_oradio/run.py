@@ -187,7 +187,6 @@ class Run(Choosing):
             if what in after_passed_test():
                 if not self.all_passed():
                     continue  # finish() says that the handover was skipped
-                self.run_data["alle_stappen_uitgevoerd"] = True
                 print("\nAlle testen geslaagd. Oplevering:")
             # Before code (not before steps: a check with steps may switch to OradioAP on purpose)
             if i > 0:
@@ -196,6 +195,8 @@ class Run(Choosing):
         if OUTCOME_STILL_REACHABLE not in self.outcomes:
             # CON-02: reachable before every piece of code (a loss is recorded and aborts)
             self.record_outcome(OUTCOME_STILL_REACHABLE, PASSED)
+        # Only here, after the handover as well: a run that is aborted or stopped during or just
+        # before the handover is not complete (RUN-01), and its handover checks are incomplete
         self.run_data["alle_stappen_uitgevoerd"] = True
 
     def all_passed(self) -> bool:

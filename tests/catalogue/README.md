@@ -59,8 +59,8 @@ For what needs calculation, repetition or waiting for a state. The code is a met
 
 ```python
 # tests/real_oradio/system.py
+from oradiotest.report import PASSED, REJECTED
 from oradiotest.real_oradio.check import Check
-from oradiotest.real_oradio.config import PASSED, REJECTED
 
 
 class System(Check):

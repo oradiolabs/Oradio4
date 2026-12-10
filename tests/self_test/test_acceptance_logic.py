@@ -480,6 +480,23 @@ def test_report_complete(situation, expected):
         assert "geen uitslag vastgelegd" in checks["STK-01"]["opmerking"]
 
 
+@pytest.mark.check("TST-27")
+def test_report_aborted_before_handover(monkeypatch):
+    # Everything passed, then the Oradio is gone just before the handover: the run is not complete
+    check = make_check(code=255)
+    check.args = SimpleNamespace(only=None)
+    monkeypatch.setattr(check, "run_code", lambda name: None)
+    with pytest.raises(ro.Aborted) as aborted:
+        check.run_plan([(0, "code", "check_identity"), (990, "code", "check_handover")])
+    check.run_data["afgebroken"] = str(aborted.value)   # as run() does
+    checks = check.make_report("Testrobot").checks
+    assert checks["CON-02"]["status"] == ro.REJECTED
+    assert checks["RUN-01"]["status"] == ro.INCOMPLETE, checks["RUN-01"]
+    for cid in ("HND-01", "HND-05"):
+        assert checks[cid]["status"] == ro.INCOMPLETE, f"{cid}: {checks[cid]}"
+        assert "niet meer bereikbaar" in checks[cid]["opmerking"]
+
+
 @pytest.mark.check("TST-28")
 def test_speakers_follow_up(monkeypatch):
     answers = iter(["Links bleef stil", "#61", "Klonk gelijk", "#62"])
