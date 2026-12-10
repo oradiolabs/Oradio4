@@ -45,7 +45,6 @@ from oradiotest.patterns import matches, missing
 from oradiotest.real_oradio.connection import Oradio
 from oradiotest.real_oradio.plan import check_id
 from oradiotest.real_oradio.terminal import read_line
-from oradiotest.report import INCOMPLETE
 
 # Read-only I2C readout, run with the smbus2 from the Oradio venv.
 # 0x08 HUSB238 (PD contract), 0x29 TSL2591 (light), 0x60 MCP4725 (backlight DAC),
@@ -152,10 +151,9 @@ class RunContext:  # pylint: disable=too-many-instance-attributes
         self.created_files: list[Path] = []  # fresh start: the log archive -> removed when the tester cleans up
 
         # The run itself
-        self.step_results: list[dict] = []  # checks with steps (oradiotest.testcases)
         self.ui = ConsoleInteraction(user_input=read_line)
         self.tester_notes: list[dict] = []     # from judge(), for the next record_outcome
-        self.start = time.monotonic()
+        self.start = time.monotonic()  # start of the test: the time of each outcome counts from here
         self.stamp = datetime.now()  # start of the test; the same for every file of this run
         self.outcomes: dict[str, dict] = {}
         self.run_data = {
@@ -165,8 +163,6 @@ class RunContext:  # pylint: disable=too-many-instance-attributes
         }
         # The Oradio under test: set by choose_oradio(), before any check runs
         self.o: Oradio = None  # type: ignore[assignment]
-        self.final_status = INCOMPLETE  # of the whole run, set when the report is written
-        self.interrupted = False  # stopped with Ctrl-C or q
 
     def file_name(self, suffix: str) -> Path:
         """A file in the report folder. Every file of one run starts with the same name as the

@@ -19,6 +19,7 @@ Created on December 9, 2026
 """
 
 import ast
+import importlib
 import json
 import re
 from pathlib import Path
@@ -154,9 +155,14 @@ def test_catalogue_and_code():  # pylint: disable=too-many-locals,too-many-branc
             if not path.is_file():
                 errors.append(f"{c['id']}.yaml: {file} bestaat niet")
                 continue
-            methods = {f.name for k in ast.parse(path.read_text(encoding="utf-8")).body if isinstance(k, ast.ClassDef)
-                       for f in k.body if isinstance(f, ast.FunctionDef)}
-            owner = classes.get(path.stem) if file.startswith("tests/real_oradio/") else ro.Run
+            defined = {k.name: {f.name for f in k.body if isinstance(f, ast.FunctionDef)}
+                       for k in ast.parse(path.read_text(encoding="utf-8")).body if isinstance(k, ast.ClassDef)}
+            methods = set().union(*defined.values())
+            if file.startswith("tests/real_oradio/"):
+                owner = classes.get(path.stem)
+            else:   # the framework (oradiotest/real_oradio/): the class in that file that has the method
+                module = importlib.import_module(file.removesuffix(".py").replace("/", "."))
+                owner = next((getattr(module, k) for k, m in defined.items() if method in m), None)
             if method not in methods:
                 errors.append(f"{c['id']}.yaml: {file} heeft geen methode {method}")
             elif owner is None or not callable(getattr(owner, method, None)):

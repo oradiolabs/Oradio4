@@ -64,13 +64,13 @@ def make_check(output: str = "", code: int = 0, **cfg_override) -> ro.Run:
     cfg, unknown = merge_config(ro.DEFAULT_CONFIG, cfg_override)
     assert not unknown, f"onbekende instelling in de test: {unknown}"
     check = ro.Run(SimpleNamespace(), cfg)
-    check.o = cast(Oradio, FakeOradio(output, code))
+    check.ctx.o = cast(Oradio, FakeOradio(output, code))
     return check
 
 
 def fake(check: ro.Run) -> FakeOradio:
     """The FakeOradio that make_check put in place of the SSH connection."""
-    return cast(FakeOradio, check.o)
+    return cast(FakeOradio, check.ctx.o)
 
 
 def dd_block(i: int, seconds: float, intermediate: bool = True, rc: int = 0, read_ok: int = BLOCK) -> str:
@@ -112,7 +112,7 @@ READ_TESTS = [
 def test_usb_read_test(name, output, code, expected):  # pylint: disable=unused-argument
     check = make_check(output, code)
     check.check_objects["stick"].usb_read_test("/dev/sda")
-    step = check.outcomes["USB leestest"]
+    step = check.ctx.outcomes["USB leestest"]
     assert step["status"] == expected, step.get("reden")
     if expected == ro.PASSED:
         # The final line per block counts, not the intermediate line of status=progress
@@ -125,7 +125,7 @@ def test_usb_read_test(name, output, code, expected):  # pylint: disable=unused-
 def test_usb_read_test_off():
     check = make_check(usb={"read_test": False})
     check.check_objects["stick"].usb_read_test("/dev/sda")
-    assert check.outcomes["USB leestest"]["status"] == ro.SKIPPED
+    assert check.ctx.outcomes["USB leestest"]["status"] == ro.SKIPPED
     assert not fake(check).scripts
 
 
@@ -152,7 +152,7 @@ def lsblk(**overrides) -> str:
 def test_usb_hardware(output, expected, in_reason):
     check = make_check(output)
     usb_device = check.check_objects["stick"].usb_hardware()
-    step = check.outcomes["USB hardware"]
+    step = check.ctx.outcomes["USB hardware"]
     assert step["status"] == expected
     assert in_reason in step.get("reden", "")
     # Only a device that was found goes on to the read test
@@ -172,9 +172,9 @@ def test_usb_hardware(output, expected, in_reason):
 ], ids=["schoon", "reset", "ontkoppeld", "fat-waarschuwing", "hoofdletters"])
 def test_usb_communication(output, expected):
     check = make_check(output)
-    check.start_epoch = 1764800000
+    check.ctx.start_epoch = 1764800000
     check.check_objects["stick"].usb_communication()
-    assert check.outcomes["USB communicatie"]["status"] == expected
+    assert check.ctx.outcomes["USB communicatie"]["status"] == expected
     # Only level warning and lower: the log check judges err and higher (one verdict per line)
     assert "-p warning..debug" in fake(check).scripts[0]
     assert "--since @1764800000" in fake(check).scripts[0]
@@ -185,26 +185,26 @@ def test_log_judgement(monkeypatch):
     # A FAT error (level err) in the system log rejects, also in other case
     check = make_check()
     check.check_objects["logs"].classify_logs("Logs bij opstart", ["fat-fs (sda1): error, invalid access to FAT"], [])
-    assert check.outcomes["Logs bij opstart"]["status"] == ro.REJECTED
+    assert check.ctx.outcomes["Logs bij opstart"]["status"] == ro.REJECTED
 
     # Every Oradio ERROR rejects, unless allowed
     check = make_check()
     check.check_objects["logs"].classify_logs("Logs tijdens test", [], ["ERROR - mpd_control: verbinding verbroken"])
-    assert check.outcomes["Logs tijdens test"]["status"] == ro.REJECTED
+    assert check.ctx.outcomes["Logs tijdens test"]["status"] == ro.REJECTED
 
     # Known noise of Raspberry Pi OS (from the config) is ignored: passed without a question
     config = json.loads((REPO / "oradiotest" / "test_config.json").read_text(encoding="utf-8"))
     noise = config["log_lines"]["system_allowed"]
     check = make_check(log_lines={"system_allowed": noise})
-    monkeypatch.setattr(check, "judge", lambda ask: pytest.fail(f"onverwachte vraag: {ask}"))
+    monkeypatch.setattr(check.ctx, "judge", lambda ask: pytest.fail(f"onverwachte vraag: {ask}"))
     check.check_objects["logs"].classify_logs("Logs bij opstart", [f"brcmfmac: {noise[-1]} 13"], [])
-    assert check.outcomes["Logs bij opstart"]["status"] == ro.PASSED
+    assert check.ctx.outcomes["Logs bij opstart"]["status"] == ro.PASSED
 
     # An unknown message goes to the tester; their 'no' rejects
     check = make_check()
-    monkeypatch.setattr(check, "judge", lambda ask: False)
+    monkeypatch.setattr(check.ctx, "judge", lambda ask: False)
     check.check_objects["logs"].classify_logs("Logs bij opstart", ["iets onbekends"], [])
-    assert check.outcomes["Logs bij opstart"]["status"] == ro.REJECTED
+    assert check.ctx.outcomes["Logs bij opstart"]["status"] == ro.REJECTED
 
 
 @pytest.mark.check("TST-08")
@@ -215,10 +215,10 @@ def test_log_judgement(monkeypatch):
 def test_logs_during_test_from(start, since, remark):
     # LOG-02 reads from the start of the buttons test; without it the report says what was read
     check = make_check()
-    check.buttons_start_epoch = start
+    check.ctx.buttons_start_epoch = start
     check.check_objects["logs"].check_logs_during_test()
     assert f"journalctl -p err {since} " in fake(check).scripts[0]
-    outcome = check.outcomes["Logs tijdens test"]
+    outcome = check.ctx.outcomes["Logs tijdens test"]
     assert outcome["status"] == ro.PASSED
     assert (remark in outcome["opmerking"]) if remark else "opmerking" not in outcome
 
@@ -292,10 +292,10 @@ def test_record_choice():
     # ID-01 is recorded when choosing: only an Oradio4 can be chosen, so identity does not check it again
     [chosen], _, _ = ro.sort_probes([("oradio.local", "192.168.1.20", "via Windows", 0, probe())])
     check = make_check()
-    check.run_data["zoeken"] = {}
-    check.record_choice(chosen)
-    assert check.outcomes["Verbinding"]["status"] == ro.PASSED
-    assert check.outcomes["Oradio4"]["status"] == ro.PASSED and check.outcomes["Oradio4"]["hostnaam"] == "oradio"
+    check.ctx.run_data["zoeken"] = {}
+    check.choosing.record_choice(chosen)
+    assert check.ctx.outcomes["Verbinding"]["status"] == ro.PASSED
+    assert check.ctx.outcomes["Oradio4"]["status"] == ro.PASSED and check.ctx.outcomes["Oradio4"]["hostnaam"] == "oradio"
 
 
 @pytest.mark.check("TST-11")
@@ -362,12 +362,12 @@ def test_software_version(monkeypatch, suite, gitinfo, checkout, expected):
     monkeypatch.setattr(identity, "git_info", lambda repo: {"versie": "main", "commit": "1234abc"})
     monkeypatch.setattr(identity, "checkout_tag", lambda repo: checkout)
     check = make_check()
-    check.suite = suite
-    check.run_data["softwareversie"] = f"2026-12-06 ({gitinfo})"
+    check.ctx.suite = suite
+    check.ctx.run_data["softwareversie"] = f"2026-12-06 ({gitinfo})"
     check.check_objects["identity"].software_gitinfo = gitinfo
-    check.software_commit = "540c006"
+    check.ctx.software_commit = "540c006"
     check.check_objects["identity"].check_software_version()
-    step = check.outcomes["Softwareversie"]
+    step = check.ctx.outcomes["Softwareversie"]
     assert step["status"] == expected, step.get("reden")
     assert step["commit"] == "540c006"
     if suite == "functioneel":
@@ -378,10 +378,10 @@ def test_software_version(monkeypatch, suite, gitinfo, checkout, expected):
 @pytest.mark.check("TST-15")
 def test_software_version_unreadable():
     check = make_check()
-    check.suite = "functioneel"
-    check.run_data["softwareversie"] = "ongeldig"
+    check.ctx.suite = "functioneel"
+    check.ctx.run_data["softwareversie"] = "ongeldig"
     check.check_objects["identity"].check_software_version()
-    assert check.outcomes["Softwareversie"]["status"] == ro.INCOMPLETE
+    assert check.ctx.outcomes["Softwareversie"]["status"] == ro.INCOMPLETE
 
 
 @pytest.mark.check("TST-15")
@@ -415,9 +415,9 @@ def test_python_version(on_oradio, expected):
     same = (REPO / ".python-version").read_text(encoding="utf-8").strip()
     minor = ro.module("identity").minor_version(same)
     check = make_check()
-    check.python_on_device = None if on_oradio is None else on_oradio.format(same=same, minor=minor)
+    check.ctx.python_on_device = None if on_oradio is None else on_oradio.format(same=same, minor=minor)
     check.check_objects["identity"].check_python()
-    step = check.outcomes["Python"]
+    step = check.ctx.outcomes["Python"]
     assert step["status"] == expected, step.get("reden")
 
 
@@ -432,7 +432,7 @@ def test_python_version(on_oradio, expected):
 def test_test_wifi(ssid, remove, active, expected):
     check = make_check(test_wifi_ssid=ssid, remove_test_wifi=remove)
     check.check_objects["identity"].test_wifi_check(active)
-    assert check.outcomes["Testwifi"]["status"] == expected
+    assert check.ctx.outcomes["Testwifi"]["status"] == expected
 
 
 # ---------- Values from Main/ (VOL-01, LGT-01, ID-02) ----------
@@ -497,12 +497,12 @@ def test_logs_after_all_checks(suite):
 ])
 def test_report_complete(situation, expected):
     check = make_check()
-    check.args = SimpleNamespace(only=None)
-    check.record_outcome("Oradio4", ro.REJECTED, reason="test")
+    check.ctx.args = SimpleNamespace(only=None)
+    check.ctx.record_outcome("Oradio4", ro.REJECTED, reason="test")
     if situation == "gestopt":
-        check.run_data["afgebroken"] = "door testpersoon (Ctrl-C of q)"
+        check.ctx.run_data["afgebroken"] = "door testpersoon (Ctrl-C of q)"
     else:
-        check.run_data["alle_stappen_uitgevoerd"] = True   # the handover did not run
+        check.ctx.run_data["alle_stappen_uitgevoerd"] = True   # the handover did not run
     checks = check.make_report("Testrobot").checks
     assert {c["id"] for c in ro.expected_checks("eindcontrole")} <= set(checks)
     assert checks["ID-01"]["status"] == ro.REJECTED   # what was recorded stays
@@ -519,19 +519,19 @@ def test_identity_connection_lost():
     check = make_check("ssh: connect to host 192.168.1.20 port 22: Connection refused", code=255)
     with pytest.raises(ro.Aborted):
         check.check_objects["identity"].check_connection_identity()
-    assert check.outcomes["Verbinding tijdens test"]["status"] == ro.REJECTED
-    assert "Verbinding" not in check.outcomes and "Oradio4" not in check.outcomes
+    assert check.ctx.outcomes["Verbinding tijdens test"]["status"] == ro.REJECTED
+    assert "Verbinding" not in check.ctx.outcomes and "Oradio4" not in check.ctx.outcomes
 
 
 @pytest.mark.check("TST-27")
 def test_report_aborted_before_handover(monkeypatch):
     # Everything passed, then the Oradio is gone just before the handover: the run is not complete
     check = make_check(code=255)
-    check.args = SimpleNamespace(only=None)
+    check.ctx.args = SimpleNamespace(only=None)
     monkeypatch.setattr(check, "run_code", lambda name: None)
     with pytest.raises(ro.Aborted) as aborted:
         check.run_plan([(0, "code", "check_identity"), (990, "code", "check_handover")])
-    check.run_data["afgebroken"] = str(aborted.value)   # as run() does
+    check.ctx.run_data["afgebroken"] = str(aborted.value)   # as run() does
     checks = check.make_report("Testrobot").checks
     assert checks["CON-02"]["status"] == ro.REJECTED
     assert checks["RUN-01"]["status"] == ro.INCOMPLETE, checks["RUN-01"]
@@ -544,22 +544,22 @@ def test_report_aborted_before_handover(monkeypatch):
 def test_speakers_follow_up(monkeypatch):
     answers = iter(["Links bleef stil", "#61", "Klonk gelijk", "#62"])
     check = make_check()
-    check.ui = ConsoleInteraction(user_input=lambda _: next(answers), output=lambda *_: None)
+    check.ctx.ui = ConsoleInteraction(user_input=lambda _: next(answers), output=lambda *_: None)
     # Channel 1 belongs left, the tester hears it right; channel 2 right as expected
     heard = iter(["r", "r"])
     monkeypatch.setattr(check.check_objects["speakers"], "play_until_answer", lambda *a: next(heard))
-    monkeypatch.setattr(check, "ask", lambda text: "")
+    monkeypatch.setattr(check.ctx, "ask", lambda text: "")
     check.check_objects["speakers"].check_speakers()
-    step = check.outcomes["Luidsprekers"]
+    step = check.ctx.outcomes["Luidsprekers"]
     assert step["status"] == ro.REJECTED and step["opmerking"] == "Links bleef stil" and step["issue"] == "#61"
     # Phase: n gives the same follow-up
     monkeypatch.setattr(check.check_objects["speakers"], "play_wav", lambda data, timeout: (0, ""))
-    monkeypatch.setattr(check, "ask", lambda text: "n")
+    monkeypatch.setattr(check.ctx, "ask", lambda text: "n")
     monkeypatch.setattr(ro.module("speakers").time, "sleep", lambda s: None)
     check.check_objects["speakers"].check_phase()
-    step = check.outcomes["Fase luidsprekers"]
+    step = check.ctx.outcomes["Fase luidsprekers"]
     assert step["status"] == ro.REJECTED and step["opmerking"] == "Klonk gelijk" and step["issue"] == "#62"
     # Off in the config: skipped, without a question
     check = make_check(phase_test=False)
     check.check_objects["speakers"].check_phase()
-    assert check.outcomes["Fase luidsprekers"]["status"] == ro.SKIPPED
+    assert check.ctx.outcomes["Fase luidsprekers"]["status"] == ro.SKIPPED

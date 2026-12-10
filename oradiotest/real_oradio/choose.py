@@ -15,7 +15,7 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       Choosing the Oradio before the test (CON-01, ID-02).
+@summary:       Choosing the Oradio before the test (CON-01, ID-01, ID-02).
 """
 
 from __future__ import annotations
@@ -42,8 +42,13 @@ from oradiotest.real_oradio.context import OUTCOME_CONNECTION, RunContext
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 
 
-class Choosing(RunContext):
-    """Choosing the Oradio to test: searching, blinking its leds and asking the tester."""
+class Choosing:
+    """Choosing the Oradio to test: searching, blinking its leds and asking the tester. Records
+    on the context of the run what it found (CON-01, ID-01, ID-02, the search)."""
+
+    def __init__(self, ctx: RunContext):
+        self.ctx = ctx
+
     # ---------- choosing the Oradio ----------
     def choose_oradio(self, password) -> Oradio | None:
         """The Oradio to test. A host that is an IP address or a specific name is the only candidate.
@@ -51,12 +56,12 @@ class Choosing(RunContext):
         Oradio4s count. They blink one by one, also when there is only one, and the tester says
         j for the one to test. Returns None when nothing usable was found (the reason is
         recorded); raises NotChosen when the tester chose none."""
-        found = self.find_addresses(self.cfg["host"])
+        found = self.find_addresses(self.ctx.cfg["host"])
         if found is None:
             return None
         names, addresses, not_found = found
         candidates, others, failed = self.probe_addresses(addresses, password)
-        self.run_data["zoeken"] = {"namen": f"{names[0]} t/m {names[-1]}",
+        self.ctx.run_data["zoeken"] = {"namen": f"{names[0]} t/m {names[-1]}",
                                  "gevonden": [e for e, _ in candidates] + others + failed}
         for e in others + failed:
             print(f"  overgeslagen: {e['naam']} ({e['ip']}): {e['resultaat']}")
@@ -78,8 +83,8 @@ class Choosing(RunContext):
             # and the tester confirms it (ID-02) before anything is tested
             ip, method = resolve_address(host)
             if ip is None:
-                self.run_data["adres"] = {"host": host, "ip": None, "gevonden": method}
-                self.record_outcome(OUTCOME_CONNECTION, REJECTED, reason="Oradio niet bereikbaar",
+                self.ctx.run_data["adres"] = {"host": host, "ip": None, "gevonden": method}
+                self.ctx.record_outcome(OUTCOME_CONNECTION, REJECTED, reason="Oradio niet bereikbaar",
                                  remark=f"{method}\n{TIP_NOT_FOUND}")
                 return None
             if ip != host:
@@ -99,7 +104,7 @@ class Choosing(RunContext):
         """Log in on every address at the same time and sort the answers: ([(entry, Oradio), ...]
         of the Oradio4s, other devices, failed logins). Connections not needed are closed."""
         def probe(ip):
-            o = Oradio(ip, self.cfg["ssh_user"], password)
+            o = Oradio(ip, self.ctx.cfg["ssh_user"], password)
             code, out = o.run(PROBE_SH, 15)
             return ip, o, code, out
         with ThreadPoolExecutor(max_workers=max(1, len(addresses))) as pool:
@@ -116,7 +121,7 @@ class Choosing(RunContext):
     def record_nothing_usable(self, others: list[dict], failed: list[dict], not_found: dict[str, str]):
         """CON-01 rejected: a short reason on the status line; per address what happened, and what
         to do, below it."""
-        host = self.cfg["host"]
+        host = self.ctx.cfg["host"]
         if failed:
             why = "inloggen mislukt"
             lines = [f"{e['naam']} ({e['ip']}): {e['resultaat']}" for e in failed]
@@ -129,8 +134,8 @@ class Choosing(RunContext):
             why = "geen Oradio gevonden op het netwerk"
             lines = [f"{host}: {not_found.get(host, 'niet gevonden')}"]
             tip = TIP_NOT_FOUND
-        self.run_data["adres"] = {"host": host, "ip": None, "gevonden": why}
-        self.record_outcome(OUTCOME_CONNECTION, REJECTED, reason=why, remark="\n".join(lines + [tip]))
+        self.ctx.run_data["adres"] = {"host": host, "ip": None, "gevonden": why}
+        self.ctx.record_outcome(OUTCOME_CONNECTION, REJECTED, reason=why, remark="\n".join(lines + [tip]))
 
     def pick_candidate(self, candidates: list[tuple[dict, Oradio]]) -> tuple[dict, Oradio]:
         """Let the Oradio4s blink one by one until the tester says j; also a single Oradio4 blinks,
@@ -149,7 +154,7 @@ class Choosing(RunContext):
                     if self.blink_until_answer(candidate, "Wil je DEZE (knipperende) Oradio testen?", entry["led_pins"]):
                         chosen = entry, candidate
                         break
-                if chosen is None and not self.yes_no(f"Geen Oradio gekozen. {again}"):
+                if chosen is None and not self.ctx.yes_no(f"Geen Oradio gekozen. {again}"):
                     raise NotChosen
         finally:
             for _, candidate in candidates:
@@ -159,27 +164,27 @@ class Choosing(RunContext):
 
     def record_choice(self, chosen: dict):
         """CON-01, ID-01 and ID-02 for the chosen Oradio."""
-        self.run_data["zoeken"]["gekozen"] = f"{chosen['naam']} ({chosen['ip']}), serienummer {chosen['serienummer']}"
-        self.run_data["adres"] = {"host": chosen["naam"], "ip": chosen["ip"], "gevonden": chosen["gevonden"]}
+        self.ctx.run_data["zoeken"]["gekozen"] = f"{chosen['naam']} ({chosen['ip']}), serienummer {chosen['serienummer']}"
+        self.ctx.run_data["adres"] = {"host": chosen["naam"], "ip": chosen["ip"], "gevonden": chosen["gevonden"]}
         # CON-01: found on the network and logged in via SSH (the probe ran over SSH)
-        self.record_outcome(OUTCOME_CONNECTION, PASSED, adres=self.run_data["adres"])
+        self.ctx.record_outcome(OUTCOME_CONNECTION, PASSED, adres=self.ctx.run_data["adres"])
         # ID-01: the probe found ~/Oradio4 on it; another Oradio version is never a candidate
-        self.record_outcome("Oradio4", PASSED, hostnaam=chosen.get("hostnaam"))
+        self.ctx.record_outcome("Oradio4", PASSED, hostnaam=chosen.get("hostnaam"))
         # ID-02: the tester saw this Oradio blink and chose it. Without pinctrl there was nothing to
         # see, so the check is incomplete (and the handover does not happen).
         if chosen["knipperen"]:
-            self.record_outcome("Leds knipperen", PASSED, gekozen=self.run_data["zoeken"]["gekozen"],
+            self.ctx.record_outcome("Leds knipperen", PASSED, gekozen=self.ctx.run_data["zoeken"]["gekozen"],
                              led_pins=chosen["led_pins"], led_pins_bron=chosen["led_pins_bron"])
         else:
-            self.record_outcome("Leds knipperen", INCOMPLETE, reason="knipperen niet mogelijk (pinctrl werkt niet)",
-                             gekozen=self.run_data["zoeken"]["gekozen"])
+            self.ctx.record_outcome("Leds knipperen", INCOMPLETE, reason="knipperen niet mogelijk (pinctrl werkt niet)",
+                             gekozen=self.ctx.run_data["zoeken"]["gekozen"])
 
     def blink_until_answer(self, o: Oradio, question: str, pins: list[int]) -> bool:
         """Blink all LEDs of this Oradio while the tester answers j/n."""
         stop_file = f"{BLINK_STOP}_{uuid.uuid4().hex[:8]}"
         process = o.popen(blink_script(stop_file, pins))   # runs while the tester answers; stopped below
         try:
-            return self.yes_no(question)
+            return self.ctx.yes_no(question)
         finally:
             o.run(f"touch {shlex.quote(stop_file)}", 5)
             try:

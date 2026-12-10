@@ -36,7 +36,7 @@ from oradiotest.real_oradio.check_files import check_objects, entry_points
 from oradiotest.real_oradio.choose import Choosing
 from oradiotest.real_oradio.config import DEFAULT_CONFIG, REPO, merge_config
 from oradiotest.real_oradio.connection import Aborted, NotChosen
-from oradiotest.real_oradio.context import OUTCOME_STILL_REACHABLE
+from oradiotest.real_oradio.context import OUTCOME_STILL_REACHABLE, RunContext
 from oradiotest.real_oradio.music_overview import prepare_music_overview
 from oradiotest.real_oradio.plan import (
     after_passed_test,
@@ -57,8 +57,8 @@ class TestcaseOradio:
     """What a step of a check may do on the Oradio (oradiotest.testcases): run a command,
     and wait for messages in oradio.log."""
 
-    def __init__(self, run: Run):
-        self.run = run
+    def __init__(self, ctx: RunContext):
+        self.ctx = ctx
         self.clock_fallback = False  # the last now() used the clock of this computer
 
     def now(self) -> int:
@@ -66,18 +66,18 @@ class TestcaseOradio:
         clock_fallback is True, and the step records it (oradiotest.testcases)."""
         self.clock_fallback = False
         try:
-            return self.run.remote_now()
+            return self.ctx.remote_now()
         except (ValueError, IndexError):  # no answer from the Oradio: then from this computer
             self.clock_fallback = True
             return int(time.time()) - 5
 
     def action(self, script: str) -> tuple[int, str]:
         """Run the command (actie) of a step on the Oradio."""
-        return self.run.r(script, 60)
+        return self.ctx.r(script, 60)
 
     def boot_id(self) -> str:
         """The boot ID of the Oradio; empty when not readable."""
-        code, out = self.run.r(f"cat {BOOT_ID}", 5)
+        code, out = self.ctx.r(f"cat {BOOT_ID}", 5)
         return out.strip() if code == 0 else ""
 
     def wait_for_restart(self, before: str, within: float) -> bool:
@@ -86,7 +86,7 @@ class TestcaseOradio:
         end = time.monotonic() + within
         with Ticker("Wacht tot de Oradio opnieuw is opgestart", within):
             while time.monotonic() < end:
-                code, out = self.run.r(f"cat {BOOT_ID}", 4)
+                code, out = self.ctx.r(f"cat {BOOT_ID}", 4)
                 if code == 0 and out.strip() and out.strip() != before:
                     return True
                 time.sleep(2)
@@ -96,7 +96,7 @@ class TestcaseOradio:
         """Wait for these log messages, with a visible countdown."""
         # Wait visibly: after a restart that can take minutes
         with Ticker("Wacht op de Oradio-log: " + ", ".join(f"'{m}'" for m in messages), within):
-            return self.run.wait_for_log(messages, since, within)
+            return self.ctx.wait_for_log(messages, since, within)
 
 
 def start(args, suite: str) -> int:
@@ -137,20 +137,25 @@ def start(args, suite: str) -> int:
     return 0 if run.final_status == PASSED else 1
 
 
-class Run(Choosing):
-    """The run: choose the Oradio, the checks in the order of the plan, and the report. The run is
-    the context every check gets (RunContext); it makes one object per file in tests/real_oradio/."""
+class Run:
+    """The run: choose the Oradio, the checks in the order of the plan, and the report. Every
+    check gets the context of the run (self.ctx, a RunContext), not the run itself; the run makes
+    one object per file in tests/real_oradio/."""
 
     def __init__(self, args, cfg, suite="eindcontrole"):
-        super().__init__(args, cfg, suite)
-        self.check_objects = check_objects(self)  # subject (file name) -> its Check object
+        self.ctx = RunContext(args, cfg, suite)
+        self.choosing = Choosing(self.ctx)
+        self.check_objects = check_objects(self.ctx)  # subject (file name) -> its Check object
         self.entry_points = entry_points(self.check_objects)  # check_<subject> -> the method to run
+        self.step_results: list[dict] = []  # checks with steps (oradiotest.testcases)
+        self.final_status = INCOMPLETE  # of the whole run, set when the report is written
+        self.interrupted = False  # stopped with Ctrl-C or q
 
     # ---------- execution ----------
     def run(self, password):
         """The whole test: choose the Oradio, run the plan, write the report."""
         try:
-            chosen = self.choose_oradio(password)
+            chosen = self.choosing.choose_oradio(password)
         except NotChosen:
             print("Geen Oradio gekozen; er is niets getest en geen rapport gemaakt.")
             return
@@ -160,20 +165,20 @@ class Run(Choosing):
         if chosen is None:
             self.finish()
             return
-        self.o = chosen
-        self.start = time.monotonic()  # the test itself starts now
-        self.stamp = datetime.now()
+        self.ctx.o = chosen
+        self.ctx.start = time.monotonic()  # the test itself starts now
+        self.ctx.stamp = datetime.now()
         try:
-            self.run_plan(plan(self.suite, self.args.only))
+            self.run_plan(plan(self.ctx.suite, self.ctx.args.only))
         except Aborted as e:
-            self.run_data["afgebroken"] = str(e)
+            self.ctx.run_data["afgebroken"] = str(e)
             print(f"\nAFGEBROKEN: {e}")
         except (KeyboardInterrupt, EOFError):
             self.interrupted = True
-            self.run_data["afgebroken"] = "door testpersoon (Ctrl-C of q)"
+            self.ctx.run_data["afgebroken"] = "door testpersoon (Ctrl-C of q)"
             print("\nGESTOPT door testpersoon.")
         finally:
-            self.o.close()
+            self.ctx.o.close()
             self.finish()
 
     def run_plan(self, items: list) -> None:
@@ -191,35 +196,35 @@ class Run(Choosing):
             if i > 0:
                 self.ensure_reachable(items[i:])
             self.run_code(what)
-        if OUTCOME_STILL_REACHABLE not in self.outcomes:
+        if OUTCOME_STILL_REACHABLE not in self.ctx.outcomes:
             # CON-02: reachable before every piece of code (a loss is recorded and aborts)
-            self.record_outcome(OUTCOME_STILL_REACHABLE, PASSED)
+            self.ctx.record_outcome(OUTCOME_STILL_REACHABLE, PASSED)
         # Only here, after the handover as well: a run that is aborted or stopped during or just
         # before the handover is not complete (RUN-01), and its handover checks are incomplete
-        self.run_data["alle_stappen_uitgevoerd"] = True
+        self.ctx.run_data["alle_stappen_uitgevoerd"] = True
 
     def all_passed(self) -> bool:
         """Whether everything so far passed; a check switched off in the config (SKIPPED) does not
         block the handover."""
-        return (all(s["status"] in (PASSED, SKIPPED) for s in self.outcomes.values())
+        return (all(s["status"] in (PASSED, SKIPPED) for s in self.ctx.outcomes.values())
                 and all(r["status"] == PASSED for r in self.step_results))
 
     def ensure_reachable(self, remaining: list) -> None:
         """Raise Aborted (and record CON-02) when the Oradio no longer answers over SSH."""
-        if self.o.run("true", timeout=8)[0] == 0:
+        if self.ctx.o.run("true", timeout=8)[0] == 0:
             return
         skipped = ", ".join(w if s == "code" else w["id"] for _, s, w in remaining)
-        self.record_outcome(OUTCOME_STILL_REACHABLE, REJECTED, reason="Oradio niet meer bereikbaar via SSH",
+        self.ctx.record_outcome(OUTCOME_STILL_REACHABLE, REJECTED, reason="Oradio niet meer bereikbaar via SSH",
                          niet_uitgevoerd=skipped)
         raise Aborted(f"Oradio niet meer bereikbaar; niet uitgevoerd: {skipped}")
 
     def run_steps(self, case: dict) -> None:
         """A check with steps (oradiotest.testcases). q stops the run, as everywhere else."""
-        values = {"serienummer": self.run_data.get("serienummer", ""),
-                  "softwareversie": self.run_data.get("softwareversie", ""),
-                  "testwifi": self.cfg["test_wifi_ssid"]}
+        values = {"serienummer": self.ctx.run_data.get("serienummer", ""),
+                  "softwareversie": self.ctx.run_data.get("softwareversie", ""),
+                  "testwifi": self.ctx.cfg["test_wifi_ssid"]}
         try:
-            result = tc.execute([case], self.ui, oradio=TestcaseOradio(self), values=values,
+            result = tc.execute([case], self.ctx.ui, oradio=TestcaseOradio(self.ctx), values=values,
                                 raise_on_stop=True)[0]
         except StopRequested as stop:
             self.step_results.extend(stop.results)
@@ -235,9 +240,9 @@ class Run(Choosing):
             raise
         except Exception as e:  # pylint: disable=broad-exception-caught  # an error in one test must not stop the rest
             trace = traceback.format_exc()[-2000:]
-            for c in checks_of(name, self.suite):
-                if c.get("uitslag") and c["uitslag"] not in self.outcomes:
-                    self.record_outcome(c["uitslag"], INCOMPLETE, reason=f"fout in het script: {type(e).__name__}: {e}",
+            for c in checks_of(name, self.ctx.suite):
+                if c.get("uitslag") and c["uitslag"] not in self.ctx.outcomes:
+                    self.ctx.record_outcome(c["uitslag"], INCOMPLETE, reason=f"fout in het script: {type(e).__name__}: {e}",
                                      traceback=trace)
 
     def cleanup_after_interrupt(self) -> bool:
@@ -246,13 +251,13 @@ class Run(Choosing):
         stick. A second Ctrl-C (or q) counts as no. What already happened on the Oradio itself (fresh
         start, settings) is not undone."""
         try:
-            remove = self.yes_no("Verzamelde testgegevens opruimen (logarchief, geen rapport)?")
+            remove = self.ctx.yes_no("Verzamelde testgegevens opruimen (logarchief, geen rapport)?")
         except (KeyboardInterrupt, EOFError):
             print()
             remove = False
         if not remove:
             return False
-        for f in self.created_files:
+        for f in self.ctx.created_files:
             try:
                 f.unlink()
                 print(f"Verwijderd: {f}")
@@ -265,16 +270,16 @@ class Run(Choosing):
 
     def finish(self):
         """End of the run: the report, the log archive and the music overview."""
-        duration = round(time.monotonic() - self.start, 1)
+        duration = round(time.monotonic() - self.ctx.start, 1)
         if self.interrupted and self.cleanup_after_interrupt():
             return
-        if self.suite == "eindcontrole" and not self.handover_started:
+        if self.ctx.suite == "eindcontrole" and not self.ctx.handover_started:
             self.record_skipped_handover()
         tester = "" if self.interrupted else self.ask_tester_name()
-        self.run_data["duur_s"] = duration
+        self.ctx.run_data["duur_s"] = duration
         report = self.make_report(tester or "niet ingesteld")
         self.drop_logs_archive_if_passed(report)
-        path = report.write(Path(self.cfg["report_folder"]))
+        path = report.write(Path(self.ctx.cfg["report_folder"]))
         print("\n" + path.with_suffix(".txt").read_text(encoding="utf-8"))
         print(f"Rapport: {path.with_suffix('')}.json / .txt / .xlsx")
         self.final_status = report.final_status
@@ -283,22 +288,22 @@ class Run(Choosing):
         """Acceptance test without a handover: say why, and record in the report that customer wifi,
         Oradio Identifier, environment, retention and music overview were not set, and what
         happened to the test wifi. They belong to the handover of a device that passed."""
-        why = "de test is gestopt" if self.interrupted or "afgebroken" in self.run_data else "niet alle testen zijn geslaagd"
+        why = "de test is gestopt" if self.interrupted or "afgebroken" in self.ctx.run_data else "niet alle testen zijn geslaagd"
         print(f"\nOplevering overgeslagen (klantwifi, RMS-instellingen, muziekoverzicht, testwifi): {why}.")
         for key in ("klantwifi", "rms_id", "rms_omgeving", "rms_bewaartermijn", "muziekoverzicht"):
-            self.run_data[key] = "overgeslagen: test niet volledig geslaagd"
-        tw = self.run_data.setdefault("testwifi", {"test_wifi_ssid": self.cfg["test_wifi_ssid"],
-                                                 "verwijderen_ingesteld": self.cfg["remove_test_wifi"]})
-        if not self.cfg["remove_test_wifi"]:
+            self.ctx.run_data[key] = "overgeslagen: test niet volledig geslaagd"
+        tw = self.ctx.run_data.setdefault("testwifi", {"test_wifi_ssid": self.ctx.cfg["test_wifi_ssid"],
+                                                 "verwijderen_ingesteld": self.ctx.cfg["remove_test_wifi"]})
+        if not self.ctx.cfg["remove_test_wifi"]:
             tw["resultaat"] = "niet verwijderd: remove_test_wifi staat uit"
         elif tw.get("resultaat", "niet verwijderd") == "niet verwijderd":
             tw["resultaat"] = "niet verwijderd: test niet volledig geslaagd"
 
     def ask_tester_name(self) -> str:
         """The name of the tester for the report; empty when skipped or stopped with Ctrl-C."""
-        role = "productiemedewerker" if self.suite == "eindcontrole" else "tester"
+        role = "productiemedewerker" if self.ctx.suite == "eindcontrole" else "tester"
         try:
-            return self.ask(f"Naam van de {role} (leeg = overslaan):")
+            return self.ctx.ask(f"Naam van de {role} (leeg = overslaan):")
         except (KeyboardInterrupt, EOFError):
             print()
             return ""
@@ -306,7 +311,7 @@ class Run(Choosing):
     def drop_logs_archive_if_passed(self, report: Report) -> None:
         """The logs from before the test are kept only to investigate a test that did not pass:
         after a passed test the archive is removed, and the report says so."""
-        archive = self.run_data.get("logs_voor_test")
+        archive = self.ctx.run_data.get("logs_voor_test")
         if report.final_status != PASSED or not archive:
             return
         try:
@@ -319,13 +324,13 @@ class Run(Choosing):
         """Every check of this run without a result gets one, with the reason: a check never
         disappears from the report without a word. Checks that are switched off record SKIPPED
         themselves; what is still missing here was not run, or the code recorded nothing."""
-        handover = {c["id"] for m in after_passed_test() for c in checks_of(m, self.suite)}
-        for c in expected_checks(self.suite, getattr(self.args, "only", None)):
+        handover = {c["id"] for m in after_passed_test() for c in checks_of(m, self.ctx.suite)}
+        for c in expected_checks(self.ctx.suite, getattr(self.ctx.args, "only", None)):
             if c["id"] in report.checks:
                 continue
-            if not self.run_data.get("alle_stappen_uitgevoerd"):
-                status, reason = INCOMPLETE, "niet uitgevoerd: " + self.run_data.get("afgebroken", "de run is niet afgemaakt")
-            elif c["id"] in handover and not self.handover_started:
+            if not self.ctx.run_data.get("alle_stappen_uitgevoerd"):
+                status, reason = INCOMPLETE, "niet uitgevoerd: " + self.ctx.run_data.get("afgebroken", "de run is niet afgemaakt")
+            elif c["id"] in handover and not self.ctx.handover_started:
                 status, reason = SKIPPED, "oplevering alleen na een volledig geslaagde test"
             else:
                 status, reason = INCOMPLETE, "geen uitslag vastgelegd: fout in de testcode"
@@ -333,19 +338,19 @@ class Run(Choosing):
 
     def make_report(self, tester: str) -> Report:
         """The common oradiotest report: every outcome as a check with a fixed ID; whatever else is
-        in self.run_data (address, RMS settings, customer wifi, ...) goes into 'extra'."""
-        r = self.run_data
+        in self.ctx.run_data (address, RMS settings, customer wifi, ...) goes into 'extra'."""
+        r = self.ctx.run_data
         report = Report(
-            suite=self.suite,
-            software={"versie": r.get("softwareversie", "onbekend"), "commit": self.software_commit,
+            suite=self.ctx.suite,
+            software={"versie": r.get("softwareversie", "onbekend"), "commit": self.ctx.software_commit,
                       "tests": git_info(REPO)},
             device={"serienummer": r.get("serienummer", "onbekend"), "hardware": "Oradio4",
-                    "host": self.cfg["host"], "ip": (r.get("adres") or {}).get("ip"),
-                    "python": self.python_on_device, "ssh_hostkey": r.get("ssh_hostkey"),
+                    "host": self.ctx.cfg["host"], "ip": (r.get("adres") or {}).get("ip"),
+                    "python": self.ctx.python_on_device, "ssh_hostkey": r.get("ssh_hostkey"),
                     "boot_id": r.get("boot_id")},
             interaction="mens via terminal", tested_by=tester,
-            start=self.stamp.astimezone())  # same name as file_name(): one prefix per run
-        for name, outcome in self.outcomes.items():
+            start=self.ctx.stamp.astimezone())  # same name as file_name(): one prefix per run
+        for name, outcome in self.ctx.outcomes.items():
             cid, title = check_id(name)
             evidence = {k: v for k, v in outcome.items() if k not in ("status", "reden", "opmerking", "issue", "t_s")}
             remark = "\n".join(x for x in (outcome.get("reden"), outcome.get("opmerking")) if x)
@@ -371,7 +376,7 @@ class Run(Choosing):
             address_text = f"{address.get('host')}: {address.get('gevonden')}"
         header = {"Adres": address_text,
                   "Duur": f"{r.get('duur_s')} s"}
-        if self.suite == "eindcontrole":
+        if self.ctx.suite == "eindcontrole":
             header.update({"Oradio-ID": r.get("rms_id"), "RMS-Omgeving": r.get("rms_omgeving"),
                            "Bewaren": r.get("rms_bewaartermijn"), "Klantwifi": r.get("klantwifi"),
                            "Muziekoverz.": r.get("muziekoverzicht"),
