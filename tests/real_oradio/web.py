@@ -15,7 +15,7 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       Web interface through OradioAP (WEB-01).
+@summary:       Web interface through OradioAP.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ LOG_MESSAGES = ("WebService active is acknowledged", "Serving Oradio4 page",
 
 
 class Web(Base):
-    """Checks: Web interface through OradioAP (WEB-01)."""
+    """Checks: Web interface through OradioAP."""
 
     def s10_web_interface(self):
         """Long Play -> OradioAP + portal. SSH drops out; the tester uses a phone."""

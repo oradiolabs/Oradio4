@@ -15,7 +15,7 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       Fresh start (FRS-01).
+@summary:       Fresh start.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ LOG_MESSAGES = (WEB_STARTED,)
 
 
 class FreshStart(Base):
-    """Checks: Fresh start (FRS-01)."""
+    """Checks: Fresh start."""
 
     def s02_fresh_start(self):
         """Restart the Oradio service with empty logs, so the test begins from a clean start-up.

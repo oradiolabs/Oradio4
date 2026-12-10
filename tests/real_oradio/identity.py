@@ -15,7 +15,7 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       Identity and software (ID-01, ID-03, SW-01, NET-01, SYS-02).
+@summary:       Identity and software.
 """
 
 from __future__ import annotations
@@ -83,7 +83,7 @@ def checkout_tag(repo: Path) -> tuple[str, bool]:
 
 
 class Identity(RmsAccess):
-    """Checks: Identity and software (ID-01, ID-03, SW-01, NET-01, SYS-02)."""
+    """Checks: Identity and software."""
 
     # ---------- steps ----------
     def s01_connection_identity(self):

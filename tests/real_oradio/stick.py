@@ -15,7 +15,7 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       The stick (STK-01 to STK-05).
+@summary:       The stick.
 """
 
 from __future__ import annotations
@@ -237,7 +237,7 @@ class ReadProgress:
 
 
 class Stick(Base):
-    """Checks: The stick (STK-01 to STK-05)."""
+    """Checks: The stick."""
 
     def s04_usb_content(self):
         """STK-01 and STK-02 (presets, invalid files): one script on the stick."""

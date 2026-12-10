@@ -15,7 +15,7 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       Power, services and storage (PWR-01, SVC-01, STO-01).
+@summary:       Power, services and storage.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ PD_AMP = [0.5, 0.7, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5, 
 
 
 class System(Base):
-    """Checks: Power, services and storage (PWR-01, SVC-01, STO-01)."""
+    """Checks: Power, services and storage."""
 
     # Each check of steps 03 to 05 has its own method, so that an error in one does not make the
     # others incomplete, and the catalogue decides per check in which suite and order it runs (the

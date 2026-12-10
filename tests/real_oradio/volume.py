@@ -15,7 +15,7 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       Volume knob (VOL-01), with the range from Main/volume_control.py on the Oradio.
+@summary:       Volume knob, with the range from Main/volume_control.py on the Oradio.
 """
 
 from __future__ import annotations
@@ -112,7 +112,7 @@ class KnobWatch:
 
 
 class Volume(Base):
-    """Checks: Volume knob (VOL-01), with the range from Main/volume_control.py on the Oradio."""
+    """Checks: Volume knob, with the range from Main/volume_control.py on the Oradio."""
 
     def volume_limits(self) -> dict:
         """The volume range from Main/volume_control.py, with the mixer maximum that amixer reports.

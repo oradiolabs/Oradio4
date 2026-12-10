@@ -15,7 +15,7 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       RMS (RMS-01): SYS_INFO arrives; also the RMS preparation the handover uses.
+@summary:       RMS: SYS_INFO arrives; also the RMS preparation the handover uses.
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ def received_at(status: dict | None) -> float | None:
 
 
 class Rms(RmsAccess):
-    """Checks: RMS (RMS-01): SYS_INFO arrives."""
+    """Checks: RMS: SYS_INFO arrives."""
 
     def s11_rms(self):
         """RMS-01: the Oradio sent SYS_INFO and RMS received it, with the right software version."""

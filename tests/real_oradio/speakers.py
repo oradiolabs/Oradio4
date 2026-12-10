@@ -15,7 +15,7 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       Speakers and phase (SPK-01, SPK-02).
+@summary:       Speakers and phase.
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ def phase_wav(frequency: float, duration: float, polarity: int, rate: int = 4800
 
 
 class Speakers(Base):
-    """Checks: Speakers and phase (SPK-01, SPK-02)."""
+    """Checks: Speakers and phase."""
 
     def play_until_answer(self, command: str, question: str, choices: tuple[str, ...]) -> str:
         """Play a sound on the Oradio over and over until the tester answers.

@@ -15,7 +15,7 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       Light sensor and backlight (LGT-01), with the limits from Main/backlight_service.py.
+@summary:       Light sensor and backlight, with the limits from Main/backlight_service.py.
 """
 
 from __future__ import annotations
@@ -76,7 +76,7 @@ def _backlight_verdict(r: LightReadings, g: dict) -> tuple[str, str] | None:
 
 
 class Light(Base):
-    """Checks: Light sensor and backlight (LGT-01), with the limits from Main/backlight_service.py."""
+    """Checks: Light sensor and backlight, with the limits from Main/backlight_service.py."""
 
     def s09_light_sensor(self):
         """The light sensor sees dark when covered, and the backlight dims (limits from

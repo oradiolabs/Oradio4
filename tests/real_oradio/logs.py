@@ -15,7 +15,7 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       Logs at startup and after the test, system after the test (LOG-01, LOG-02, LOG-03, SYS-01).
+@summary:       Logs at startup and after the test, system after the test.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from oradiotest.real_oradio.base import Base
 
 
 class Logs(Base):
-    """Checks: Logs at startup and after the test, system after the test (LOG-01, LOG-02, LOG-03, SYS-01)."""
+    """Checks: Logs at startup and after the test, system after the test."""
 
     def s05_logs_at_start(self):
         """LOG-01: system/kernel (journald, priority err+) and Oradio ERROR/CRITICAL from oradio.log."""

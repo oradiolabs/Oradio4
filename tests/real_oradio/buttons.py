@@ -15,7 +15,7 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       Buttons (BTN-01).
+@summary:       Buttons.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ LOG_MESSAGES = tuple(m for _, button, state in BUTTONS for m in (f"Short press:{
 
 
 class Buttons(Base):
-    """Checks: Buttons (BTN-01)."""
+    """Checks: Buttons."""
 
     def s06_buttons(self):
         """All five buttons in one go: press Play, 1, 2, 3, Stop briefly one after another.
