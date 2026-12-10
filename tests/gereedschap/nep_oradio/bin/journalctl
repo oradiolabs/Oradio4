@@ -1,3 +1,0 @@
-#!/bin/bash
-echo "journalctl $*" >> "$NEP_ORADIO/log"
-exit 0

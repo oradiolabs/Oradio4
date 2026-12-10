@@ -1,8 +1,0 @@
-id: SYS-02
-titel: Python-versie gelijk aan .python-version
-suites: [eindcontrole, functioneel]
-volgorde: 10
-stap: 01 Python
-uitvoering: tests/op_oradio/identiteit.py::s01_connection_identity
-verwacht: >-
-  De Oradio draait dezelfde Python-versie als de regressie.

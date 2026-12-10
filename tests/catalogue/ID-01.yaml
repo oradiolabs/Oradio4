@@ -1,0 +1,9 @@
+id: ID-01
+titel: Apparaat is een Oradio4
+herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 01"
+suites: [eindcontrole, functioneel]
+volgorde: 10
+stap: 01 Oradio4
+uitvoering: tests/real_oradio/identity.py::s01_connection_identity
+verwacht: >-
+  Op het apparaat staat ~/Oradio4.

@@ -1,0 +1,20 @@
+#!/bin/bash
+#
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# Created on December 9, 2026
+# @author:        Henk Stevens & Olaf Mastenbroek & Onno Janssen
+# @copyright:     Stichting Oradio
+# @license:       GNU General Public License (GPL)
+# @organization:  Stichting Oradio
+# @version:       1
+# @email:         info@stichtingoradio.nl
+# @status:        Development
+# @purpose:       Fake python3 on the fake Oradio of TST-23 (tests/self_test/test_full_run.py)
+if [ "$1" = "--version" ]; then echo "Python $FAKE_PY_VERSION"; exit 0; fi
+exec "$FAKE_PYTHON" "$@"

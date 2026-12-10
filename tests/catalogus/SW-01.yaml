@@ -1,8 +1,0 @@
-id: SW-01
-titel: "Softwareversie en commit bekend (eindcontrole: goedgekeurd)"
-suites: [eindcontrole, functioneel]
-volgorde: 10
-stap: 01 Softwareversie
-uitvoering: tests/op_oradio/identiteit.py::s01_connection_identity
-verwacht: >-
-  Versie en commit zijn leesbaar; in de eindcontrole staat de versie op approved_versions.

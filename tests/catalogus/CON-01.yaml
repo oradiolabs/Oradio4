@@ -1,8 +1,0 @@
-id: CON-01
-titel: Verbinding met de Oradio
-suites: [eindcontrole, functioneel]
-volgorde: 0
-stap: 01 Verbinding
-uitvoering: oradiotest/op_oradio/kiezen.py::choose_oradio
-verwacht: >-
-  De test vindt de Oradio op het netwerk en kan inloggen via SSH.

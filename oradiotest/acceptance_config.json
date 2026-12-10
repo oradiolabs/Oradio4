@@ -1,0 +1,15 @@
+{
+  "_explanation": "Only what differs from the default. All settings with their default value are in acceptance_config.json.template (and DEFAULT_CONFIG in oradiotest/real_oradio/config.py); copy a setting from there to change it. Of a block such as log_lines, include only the parts you change. --host and --user on the command line take precedence.",
+  "test_wifi_ssid": "Oradio",
+  "log_lines": {
+    "system_allowed": [
+      "reserved mem: Skipping dt linux,cma-default",
+      "fchmod() of /sys/kernel/debug failed",
+      "90-alsa-restore.rules",
+      "nl80211: kernel reports: Registration to specific type not supported",
+      "bgscan simple: Failed to enable signal strength monitoring",
+      "brcmf_vif_set_mgmt_ie: vndr ie set error : -52",
+      "brcmf_p2p_send_action_frame: Unknown Frame"
+    ]
+  }
+}

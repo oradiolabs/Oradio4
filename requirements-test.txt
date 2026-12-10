@@ -1,5 +1,5 @@
-# Voor oradiotest: regressie (simulatie), functionele test en eindcontrole.
-# De Oradio-pakketten zelf staan in .github/workflows/oradio_modules.txt.
+# For oradiotest: regression test (simulation), functional test and acceptance test.
+# The Oradio packages themselves are in .github/workflows/oradio_modules.txt.
 pytest
 pytest-cov
 pytest-playwright

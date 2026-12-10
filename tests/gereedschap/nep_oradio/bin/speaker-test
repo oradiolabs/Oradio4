@@ -1,3 +1,0 @@
-#!/bin/bash
-echo "speaker-test $*" >> "$NEP_ORADIO/log"
-exit 0

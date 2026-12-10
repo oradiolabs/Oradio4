@@ -19,12 +19,13 @@ jobs:
         uses: actions/checkout@v7
 
       # -----------------------------------------------------------------------
-      # 2. Pin Python version for reproducible results
+      # 2. Pin Python version for reproducible results: the version of the Oradio
+      #    (.python-version), the same as the regression workflow
       # -----------------------------------------------------------------------
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
-          python-version: "3.13"
+          python-version-file: .python-version
 
       # -----------------------------------------------------------------------
       # 3. Cache pip downloads (keyed on the requirements file)
@@ -33,7 +34,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/pip
-          key: pip-${{ runner.os }}-${{ hashFiles('.github/workflows/oradio_modules.txt') }}
+          key: pip-${{ runner.os }}-${{ hashFiles('.github/workflows/oradio_modules.txt', 'requirements-test.txt') }}
           restore-keys: |
             pip-${{ runner.os }}-
 
@@ -56,6 +57,8 @@ jobs:
           source ~/.venv/bin/activate
           pip install --upgrade pip
           pip install -r .github/workflows/oradio_modules.txt
+          # The test library imports pytest, pyyaml and openpyxl: pylint and mypy need them
+          pip install -r requirements-test.txt
           # Linting / analysis tools
           pip install pylint ruff mypy
 
@@ -103,6 +106,23 @@ jobs:
           echo >> "$RESULT_FILE"
 
           # -----------------------------------------------------------------
+          # Ruff – the test library (oradiotest/ and the checks in tests/).
+          # F: pyflakes (unused imports and variables, f-strings without placeholders, undefined
+          # names), E9: syntax errors, B: bugbear (likely bugs), PLE: pylint errors, UP: deprecations.
+          # Pylint and mypy cover the library and the checks on a real Oradio further down.
+          # -----------------------------------------------------------------
+          echo "### 🧹 Ruff analysis results (test library)" >> "$RESULT_FILE"
+          ruff_tests=$(ruff check oradiotest tests/real_oradio tests/self_test tests/simulated_oradio \
+            --select F,E9,B,PLE,UP --target-version py311 \
+            --output-format=concise 2>&1)
+          echo "$ruff_tests" >> "$RESULT_FILE"
+          count_ruff_tests=$(printf '%s\n' "$ruff_tests" | grep -Ec '^[^:]+:[0-9]+:[0-9]+: [A-Z]+[0-9]+' || true)
+          if [ "$count_ruff_tests" -eq 0 ]; then
+            echo "Ruff found no issues in the test library." >> "$RESULT_FILE"
+          fi
+          echo >> "$RESULT_FILE"
+
+          # -----------------------------------------------------------------
           # Mypy – static type checking (deprecated typed APIs surfaced here)
           # -----------------------------------------------------------------
           echo "### 🧹 Mypy type-check results" >> "$RESULT_FILE"
@@ -113,6 +133,35 @@ jobs:
           count_mypy=$(grep -c ': error:' "$RESULT_FILE" || true)
           if [ "$count_mypy" -eq 0 ]; then
             echo "Mypy found no errors." >> "$RESULT_FILE"
+          fi
+          echo >> "$RESULT_FILE"
+
+          # -----------------------------------------------------------------
+          # Pylint and mypy – the test library (oradiotest/) and the checks on a real Oradio
+          # (tests/real_oradio/). Every check class inherits from Base, so pylint and mypy know
+          # what a check may use. The tests of the tests (tests/self_test/, tests/simulated_oradio/)
+          # are covered by ruff above.
+          # -----------------------------------------------------------------
+          echo "### 🧹 Pylint analysis results (test library)" >> "$RESULT_FILE"
+          pylint_tests=$(pylint oradiotest tests/real_oradio \
+            --rcfile=.github/workflows/.pylintrc \
+            --output-format=text 2>&1)
+          echo "$pylint_tests" >> "$RESULT_FILE"
+          count_pylint_tests=$(printf '%s\n' "$pylint_tests" | grep -Ec '^[^:]+:[0-9]+:[0-9]+: [A-Z][0-9]{4}:' || true)
+          if [ "$count_pylint_tests" -eq 0 ]; then
+            echo "Pylint found no issues in the test library." >> "$RESULT_FILE"
+          fi
+          echo >> "$RESULT_FILE"
+
+          echo "### 🧹 Mypy type-check results (test library)" >> "$RESULT_FILE"
+          mypy_tests=$(mypy oradiotest tests/real_oradio \
+            --ignore-missing-imports \
+            --enable-error-code=deprecated --report-deprecated-as-note \
+            --no-error-summary 2>&1)
+          echo "$mypy_tests" >> "$RESULT_FILE"
+          count_mypy_tests=$(printf '%s\n' "$mypy_tests" | grep -c ': error:' || true)
+          if [ "$count_mypy_tests" -eq 0 ]; then
+            echo "Mypy found no errors in the test library." >> "$RESULT_FILE"
           fi
           echo >> "$RESULT_FILE"
 
@@ -137,7 +186,10 @@ jobs:
           # -----------------------------------------------------------------
           pylint_status=$( [ "$pylint_count"  -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
           ruff_status=$(   [ "$count_ruff"    -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
+          ruff_tests_status=$([ "$count_ruff_tests" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
           mypy_status=$(   [ "$count_mypy"    -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
+          pylint_tests_status=$([ "$count_pylint_tests" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
+          mypy_tests_status=$([ "$count_mypy_tests" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
           runtime_status=$([ "$count_runtime" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
 
           cat >> "$GITHUB_STEP_SUMMARY" << EOF
@@ -147,14 +199,17 @@ jobs:
           |---|---|---|
           | Pylint (lint)              | $pylint_count  | $pylint_status  |
           | Ruff UP (static deprec.)   | $count_ruff    | $ruff_status    |
+          | Ruff (test library)        | $count_ruff_tests | $ruff_tests_status |
           | Mypy (type errors)         | $count_mypy    | $mypy_status    |
+          | Pylint (test library)      | $count_pylint_tests | $pylint_tests_status |
+          | Mypy (test library)        | $count_mypy_tests | $mypy_tests_status |
           | Runtime deprecations       | $count_runtime | $runtime_status |
           EOF
 
           # -----------------------------------------------------------------
           # Fail the job only when there are real "❌ Fail" issues
           # -----------------------------------------------------------------
-          total=$((pylint_count + count_ruff + count_mypy + count_runtime))
+          total=$((pylint_count + count_ruff + count_ruff_tests + count_mypy + count_pylint_tests + count_mypy_tests + count_runtime))
           if [ "$total" -eq 0 ] && [ "$runtime_exit" -eq 0 ]; then
             echo "All checks passed." >> "$GITHUB_STEP_SUMMARY"
             exit 0

@@ -1,3 +1,0 @@
-#!/bin/bash
-if [ "$1" = "--version" ]; then echo "Python $NEP_PY_VERSION"; exit 0; fi
-exec "$NEP_PYTHON" "$@"

@@ -1,6 +1,0 @@
-id: LED-01
-titel: GPIOService zet elke led aan en uit
-suites: [regressie]
-uitvoering: tests/simulatie/test_knoppen_en_leds.py::test_led_aan_uit
-verwacht: >-
-  Aan zet de pin laag (de leds zijn actief laag), uit zet hem hoog.

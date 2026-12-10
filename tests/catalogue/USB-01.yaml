@@ -1,0 +1,23 @@
+id: USB-01
+titel: Oradio speelt verder na uit- en aanzetten
+herkomst: "VS Oradio.xlsm (TC USB Disk); de power ON/OFF-knop van de Oradio3 is Play/Stop bij de Oradio4"
+suites: [functioneel]
+voorwaarde: >-
+  De originele Oradio-stick zit erin en de Oradio speelt muziek van de stick (Preset 1 of 2).
+  Voor stap 3 staat op Preset 3 een werkende webradio en heeft de testwifi internet.
+stappen:
+  - doe: Druk op Stop, wacht tot de muziek stopt, en druk dan op Play.
+    verwacht: Na Play speelt dezelfde speellijst van de stick verder als voor Stop.
+    log: ["→ StateStop", "→ StatePlay"]
+    binnen: 30
+    vraag: Speelt dezelfde speellijst verder als voor Stop?
+  - doe: Druk op Stop en wacht tot de Oradio in rust is (ongeveer 5 s). Draai dan aan de volumeknop.
+    verwacht: De Oradio gaat aan en speelt dezelfde speellijst van de stick verder.
+    log: ["Volume changed acknowlegded", "→ StatePlay"]
+    binnen: 30
+    vraag: Ging de Oradio aan met dezelfde speellijst?
+  - doe: Druk op Preset 3 (webradio). Druk daarna op Stop en dan op Play.
+    verwacht: Na Play speelt de webradio verder.
+    log: ["→ StatePreset3", "→ StatePlay"]
+    binnen: 45
+    vraag: Speelt de webradio verder na Play?

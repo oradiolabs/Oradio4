@@ -1,4 +1,0 @@
-#!/bin/bash
-echo "pinctrl $*" >> "$NEP_ORADIO/log"
-[ "$1" = get ] && echo "$2: op -- pn | hi"
-exit 0

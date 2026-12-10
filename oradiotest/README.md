@@ -1,47 +1,51 @@
 # oradiotest
 
-Eén testbibliotheek voor de drie testen van de Oradio4:
+One test library for the three tests of the Oradio4:
 
-| Suite | Waar | Commando |
+| Suite | Where | Command |
 |---|---|---|
-| Regressie | GitHub Actions of je eigen Linux-machine, zonder Oradio | `python -m oradiotest run --suite regressie` |
-| Functioneel | Laptop van de tester, met een Oradio op het netwerk | `python -m oradiotest run --suite functioneel --host oradio.local` |
-| Eindcontrole | Productiewerkplek, met een Oradio op het netwerk | `python -m oradiotest run --suite eindcontrole --host oradio.local` |
+| Regression test (`regressie`) | GitHub Actions or your own Linux machine, without an Oradio | `python -m oradiotest run --suite regressie` |
+| Functional test (`functioneel`) | The tester's laptop, with an Oradio on the network | `python -m oradiotest run --suite functioneel --host oradio.local` |
+| Acceptance test (`eindcontrole`) | Production workstation, with an Oradio on the network, from a checkout of the release tag | `git checkout vX.Y.Z`, then `python -m oradiotest run --suite eindcontrole --host oradio.local` |
 
-Rapporten vergelijken:
+The suite names, the catalogue (`tests/catalogue/`), the questions to the tester and the reports
+are in Dutch, for the people who test and produce the Oradio. The code, the comments and the
+command line are in English.
+
+Comparing reports:
 
 ```
-python -m oradiotest compare rapporten/*.json
-python -m oradiotest compare rapporten/*.json --format xlsx --uit vergelijking.xlsx
+python -m oradiotest compare reports/*.json
+python -m oradiotest compare reports/*.json --format xlsx --out comparison.xlsx
 ```
 
-## Wat waar staat
+## What is where
 
-| Pad | Bouwblok |
+| Path | Building block |
 |---|---|
-| `oradiotest/simulatie/` | Apparaat, gesimuleerd: nep-`RPi.GPIO`, nep-`smbus2`, nep-`dbus`/`gi`, nep-commando's (`amixer`, `aplay`, `nmcli`, ...) |
-| `tests/catalogus/` | **De catalogus: alle checks over de Oradio**, één YAML-bestand per check met ID, titel, suites, volgorde, en hoe de check getoetst wordt (zie hieronder) |
-| `oradiotest/catalogus.py` | Leest en controleert de catalogus |
-| `oradiotest/op_oradio/` | Het raamwerk voor eindcontrole en functionele test op een echte Oradio4 via SSH (overgezet uit de Oradio3-eindcontrole, script 7.0): verbinding en het kiezen van de Oradio (`verbinding.py`, `kiezen.py`), uitslag vastleggen, vragen en logs (`basis.py`), het plan uit de catalogus (`plan.py`), de run en het rapport (`run.py`), standaardinstellingen (`config.py`). De checks zelf staan in `tests/op_oradio/` |
-| `oradiotest/testcases.py` | Voert de `stappen` van een check uit op een echte Oradio |
-| `oradiotest/eindcontrole_config.json` | Alleen de instellingen die afwijken van de standaard: goedgekeurde versies, testwifi, bekende systeemmeldingen |
-| `oradiotest/eindcontrole_config.json.template` | Alle instellingen met hun standaardwaarde, om er een uit te kopiëren |
-| `oradiotest/apparaat.py` | Wat uit de Oradio4-code wordt afgeleid, op de Oradio zelf gelezen: de led-pinnen, het volumebereik (VOL-01) en de grenzen van lichtsensor en achtergrondlicht (LGT-01) |
-| `oradiotest/bediening.py` | Bediening: vragen in de terminal, voor alle checks hetzelfde |
-| `oradiotest/rapport.py` | Rapport: JSON, txt en Excel; geheimen gemaskeerd |
-| `oradiotest/pytest_plugin.py` | Fixtures voor regressietests (`gpio`, `i2c`, `commandos`, `sonde`) en het verzamelen van uitkomsten |
-| `oradiotest/vergelijk.py` | Vergelijkingstabel |
-| `tests/simulatie/` | Checks uit de catalogus getoetst tegen de gesimuleerde Oradio (pytest), met `@pytest.mark.check("ID")` |
-| `tests/op_oradio/` | Checks uit de catalogus als code op een echte Oradio, één bestand per onderwerp (`volume.py`, `stick.py`, ...) |
-| `tests/gereedschap/` | `TST-`-checks over oradiotest zelf (pytest) |
-| `tests/README.md` | De scope van elke map onder `tests/` en welke suite wat draait |
-| `tests/unit/` | Unittests per module (voorheen in `module_test/`); de regressie draait elk bestand in een eigen proces en rapporteert ze als UNIT-<module> |
-| `.python-version` | De Python-versie van de Oradio; gebruikt door de workflow en door check SYS-02 |
+| `oradiotest/simulated_oradio/` | Device, simulated: fake `RPi.GPIO`, fake `smbus2`, fake `dbus`/`gi`, fake commands (`amixer`, `aplay`, `nmcli`, ...) |
+| `tests/catalogue/` | **The catalogue: every check of the Oradio**, one YAML file per check with ID, title, suites, order, and how the check is tested (see below) |
+| `oradiotest/catalogue.py` | Reads and validates the catalogue |
+| `oradiotest/real_oradio/` | The framework for the acceptance test and the functional test on a real Oradio4 over SSH: connection and choosing the Oradio (`connection.py`, `choose.py`), recording outcomes, questions and logs (`base.py`), the plan from the catalogue (`plan.py`), the run and the report (`run.py`), default settings (`config.py`). The checks themselves are in `tests/real_oradio/` |
+| `oradiotest/testcases.py` | Carries out the `stappen` (steps) of a check on a real Oradio |
+| `oradiotest/acceptance_config.json` | Only the settings that differ from the default: test wifi, known system messages |
+| `oradiotest/acceptance_config.json.template` | All settings with their default value, to copy one from |
+| `oradiotest/device.py` | What is derived from the Oradio4 code, read on the Oradio itself: the led pins, the volume range (VOL-01) and the limits of the light sensor and the backlight (LGT-01) |
+| `oradiotest/interaction.py` | Interaction: questions in the terminal, the same for all checks |
+| `oradiotest/report.py` | Report: JSON, txt and Excel; secrets masked |
+| `oradiotest/pytest_plugin.py` | Fixtures for regression tests (`gpio`, `i2c`, `commands`, `probe`) and collecting outcomes |
+| `oradiotest/compare.py` | Comparison table |
+| `tests/simulated_oradio/` | Checks from the catalogue tested against the simulated Oradio (pytest), with `@pytest.mark.check("ID")` |
+| `tests/real_oradio/` | Checks from the catalogue as code on a real Oradio, one file per subject (`volume.py`, `stick.py`, ...) |
+| `tests/self_test/` | `TST-` checks of oradiotest itself (pytest) |
+| `tests/README.md` | The scope of every folder under `tests/` and which suite runs what |
+| `tests/unit/` | Unit tests per module; the regression test runs every file in a process of its own and reports them as UNIT-<module> |
+| `.python-version` | The Python version of the Oradio; the workflows use it, and check SYS-02 compares its major.minor with the Python on the Oradio |
 
-## De catalogus: één YAML-bestand per check
+## The catalogue: one YAML file per check
 
-Elke check over de Oradio heeft een bestand `tests/catalogus/<ID>.yaml`. Daar staat wat de Oradio
-moet doen (de afspraak), in welke suites dat getoetst wordt en hoe:
+Every check of the Oradio has a file `tests/catalogue/<ID>.yaml`. It holds what the Oradio must
+do (the agreement), in which suites that is tested, and how. The catalogue is in Dutch:
 
 ```yaml
 id: VOL-01
@@ -50,8 +54,8 @@ suites: [regressie, eindcontrole, functioneel]
 volgorde: 70
 stap: 07 Volume
 uitvoering:
-  - tests/simulatie/test_volume.py::test_knop_regelt_volume   # regressie: deze test tegen de simulatie
-  - tests/op_oradio/volume.py::s07_volume                  # op de Oradio: deze code
+  - tests/simulated_oradio/test_volume.py::test_knob_sets_volume   # regression test: this test against the simulation
+  - tests/real_oradio/volume.py::s07_volume                    # on the Oradio: this code
 verwacht: >-
   Draaien aan de knop verandert het mastervolume binnen het bereik, beide kanten op.
 ```
@@ -62,127 +66,141 @@ titel: USB-stick zonder ORADIO-label
 suites: [functioneel]
 volgorde: 900
 voorwaarde: "Testschijf USB #2, schoongemaakt volgens PREP-03"
-stappen:                       # op de Oradio: deze stappen (oradiotest/testcases.py)
+stappen:                       # on the Oradio: these steps (oradiotest/testcases.py)
   - doe: Haal de voeding los, vervang de stick en sluit de voeding weer aan.
     verwacht: Aankondiging dat de stick ontbreekt; de Stop-led knippert.
     log: "→ StateUSBAbsent"
     vraag: Hoorde je dat de stick ontbreekt, en knippert de Stop-led?
 ```
 
-| Veld | Betekenis |
+| Field | Meaning |
 |---|---|
-| `id`, `titel`, `suites` | Verplicht. Het bestand heet `<id>.yaml`; suites: `regressie`, `functioneel`, `eindcontrole` |
-| `uitvoering` | Een pytest-test (`tests/simulatie/…py::functie`), code op een echte Oradio (`tests/op_oradio/…py::methode`), of een lijst daarvan. CON-01, ID-02, CON-02 en RUN-01 legt het raamwerk zelf vast; die wijzen naar `oradiotest/op_oradio/` |
-| `stappen` | Stappen op een echte Oradio, voor wat zonder eigen code kan (zie hieronder) |
-| `volgorde` | Volgorde op de Oradio; verplicht bij code op de Oradio, standaard 200. Checks die dezelfde code delen (STK-01, STK-02 en STK-03 in `s04_usb`) laten die code één keer draaien |
-| `stap` | De naam waaronder de code de uitslag vastlegt (`record_step`) |
-| `verwacht` | Wat er moet gebeuren; verplicht als er geen stappen zijn |
-| `voorwaarde`, `testdata` | Bij stappen: wat er klaar moet staan |
+| `id`, `titel`, `suites` | Required. The file is named `<id>.yaml`; suites: `regressie`, `functioneel`, `eindcontrole` |
+| `uitvoering` | A pytest test (`tests/simulated_oradio/…py::function`), code on a real Oradio (`tests/real_oradio/…py::method`), or a list of those. The framework itself records CON-01, ID-02, CON-02 and RUN-01; those point to `oradiotest/real_oradio/` |
+| `stappen` | Steps on a real Oradio, for what can be done without code of its own (see below) |
+| `volgorde` | Order on the Oradio; required with code on the Oradio, default 200. Checks that share code (STK-01, STK-02 and STK-03 in `s04_usb`) run that code once |
+| `stap` | The name under which the code records the outcome (`record_step`) |
+| `verwacht` | What must happen; required when there are no steps |
+| `voorwaarde`, `testdata` | With steps: what must be ready |
+| `na_geslaagde_test` | `true`: the code runs only after a test that passed completely (the handover) |
 
-De regels, bewaakt door regressietest TST-03:
+The rules, guarded by regression test TST-03:
 
-- **Een check over de Oradio heeft een YAML-bestand.** De regressietest gebruikt alleen de ID:
-  `@pytest.mark.check("VOL-01")`; de titel komt uit de YAML.
-- **Een check over het testgereedschap zelf** heeft een ID die met `TST-` begint, géén YAML,
-  staat in `tests/gereedschap/`, en heeft een titel in de marker: `@pytest.mark.check("TST-04", "Eindcontrole: de leestest oordeelt juist")`.
-- `regressie` in suites hoort bij een pytest-test in `uitvoering`, en die test heeft de marker
-  met dezelfde ID. Wie een YAML vergeet of een ID verkeerd typt, krijgt een rode regressie.
-- `functioneel` of `eindcontrole` in suites vraagt `stappen` of code op de Oradio.
-- Elke `uitvoering` in `tests/op_oradio/` of `oradiotest/op_oradio/` bestaat: het bestand,
-  met de methode in een klasse.
-- Elke stap die de code in die twee mappen vastlegt, hoort bij een check, en andersom.
+- **A check of the Oradio has a YAML file.** The regression test uses only the ID:
+  `@pytest.mark.check("VOL-01")`; the title comes from the YAML.
+- **A check of the test library itself** has an ID starting with `TST-`, no YAML, lives in
+  `tests/self_test/`, and has a title in the marker: `@pytest.mark.check("TST-04", "Eindcontrole: de leestest oordeelt juist")`.
+- `regressie` in suites goes with a pytest test in `uitvoering`, and that test has the marker
+  with the same ID. Forget a YAML or mistype an ID, and the regression test turns red.
+- `functioneel` or `eindcontrole` in suites needs `stappen` or code on the Oradio.
+- Every `uitvoering` in `tests/real_oradio/` or `oradiotest/real_oradio/` exists: the file, with the
+  method in a class.
+- Every step the code in those two folders records belongs to a check, and the other way round.
 
-Unittests in `tests/unit/` vallen hierbuiten; ze komen per bestand in het rapport als
+Unit tests in `tests/unit/` are outside these rules; they go into the report per file as
 UNIT-<module>.
 
-## Code op een echte Oradio: `tests/op_oradio/`
+## Code on a real Oradio: `tests/real_oradio/`
 
-Een check die code nodig heeft, staat als methode in een bestand per onderwerp:
+A check that needs code is a method in a file per subject:
 
-| Bestand | Checks |
+| File | Checks |
 |---|---|
-| `identiteit.py` | ID-01, ID-03, SW-01, SYS-02, NET-01 |
-| `verse_start.py` | FRS-01 |
-| `systeem.py` | PWR-01, SVC-01, STO-01 |
-| `stick.py` | STK-01 t/m STK-05 |
+| `identity.py` | ID-01, ID-03, SW-01, SYS-02, NET-01 |
+| `fresh_start.py` | FRS-01 |
+| `system.py` | PWR-01, SVC-01, STO-01 |
+| `stick.py` | STK-01 to STK-05 |
 | `logs.py` | LOG-01, LOG-02, LOG-03, SYS-01 |
-| `knoppen.py` | BTN-01 |
+| `buttons.py` | BTN-01 |
 | `volume.py` | VOL-01 |
-| `luidsprekers.py` | SPK-01, SPK-02 |
-| `licht.py` | LGT-01 |
+| `speakers.py` | SPK-01, SPK-02 |
+| `light.py` | LGT-01 |
 | `web.py` | WEB-01 |
 | `rms.py` | RMS-01 |
-| `oplevering.py` | HND-01 t/m HND-05 (alleen eindcontrole, na een volledig geslaagde test) |
+| `handover.py` | HND-01 to HND-05 (acceptance test only, after a test that passed completely) |
 
-Elk bestand heeft één klasse met de methodes van dat onderwerp. Het raamwerk laadt alle
-bestanden in deze map en voegt de klassen samen tot `FinalCheck`; een check gebruikt het
-raamwerk via `self` (`self.r(...)` voor een commando op de Oradio, `self.judge(...)` voor een
-vraag, `self.record_step(...)` voor de uitslag) en kan ook methodes uit een ander bestand
-aanroepen. Een nieuw onderwerp is dus een nieuw bestand met een klasse; meer is niet nodig.
+Every file has one class with the methods of that subject, and that class inherits from `Base`
+(`oradiotest/real_oradio/base.py`); helper classes in the same file (such as `KnobWatch` in
+`volume.py`) do not inherit from `Base` and are not part of the checks. The framework loads all files in this folder and combines
+the classes into `Acceptance`; a check uses the framework through `self` (`self.r(...)` for a
+command on the Oradio, `self.judge(...)` for a question, `self.record_step(...)` for the
+outcome). A new subject is therefore a new file with a class; nothing else is needed.
+
+`Base` declares everything a check may use, including what one check reads that another sets
+(for example `self.start_epoch` from the fresh start, `self.usb_device` from STK-03). That is
+what lets pylint and mypy check this folder in the lint workflow. What a check needs from
+another file goes into `Base` (an attribute in `__init__`) or into a shared base class of the
+framework, such as `RmsAccess` in `rms_api.py` for identity, RMS and handover; a check does not
+call a method of another check file.
 
 ```python
-class Volume:
+from oradiotest.real_oradio.base import Base
+
+class Volume(Base):
     def s07_volume(self):
         ...
-        self.record_step("07 Volume", PASSED if goed else REJECTED, reden=reden)
+        self.record_step("07 Volume", PASSED if good else REJECTED, reason=reason)
 ```
 
-Methodenamen moeten over alle bestanden uniek zijn, omdat ze samen één klasse vormen.
+`reason` and `remark` go into the report as `reden` and `opmerking`; every other keyword of
+`record_step` is evidence and goes into the report under its own (Dutch) name.
 
-## Een nieuwe check: YAML-stappen of code?
+Method names must be unique across all files, because together they make one class; TST-03
+fails when two classes have a method with the same name. Give every check that has its own
+`stap` a method of its own, so a bug in one check's code does not make another incomplete.
 
-Elke check heeft één ID en één bestand; `suites` zegt waar hij draait. De keuze is alleen nog
-hoe hij getoetst wordt:
+## A new check: YAML steps or code?
 
-| Wat vraagt de check? | Hoe | Voorbeeld |
+Every check has one ID and one file; `suites` says where it runs. The only choice left is how it
+is tested:
+
+| What does the check need? | How | Example |
 |---|---|---|
-| Doen, verwachten, een logmelding, een commando op de Oradio, een vraag aan de tester | `stappen` in de YAML | USB-03, WEB-12 |
-| Rekenwerk, herhalen, wachten op een toestand, een externe dienst | Code in `tests/op_oradio/<onderwerp>.py`, aangewezen met `uitvoering` | STK-04 leestest, VOL-01 |
-| Gedrag dat zonder hardware te toetsen is | Een pytest-test in `tests/simulatie/`, aangewezen met `uitvoering`; `regressie` erbij in suites | WEB-10, BTN-02 |
+| Doing, expecting, a log message, a command on the Oradio, a question to the tester | `stappen` in the YAML | USB-03, WEB-12 |
+| Calculation, repetition, waiting for a state, an external service | Code in `tests/real_oradio/<subject>.py`, pointed to by `uitvoering` | STK-04 read test, VOL-01 |
+| Behaviour that can be tested without hardware | A pytest test in `tests/simulated_oradio/`, pointed to by `uitvoering`; `regressie` added to suites | WEB-10, BTN-02 |
 
-Kijk eerst of er al een check is die het (bijna) doet, en breid die uit. Groeit een check met
-stappen uit zijn vorm, verhuis de stappen dan naar code; de ID en het bestand blijven.
+First look whether a check already does (almost) the same, and extend it. When a check with
+steps outgrows its form, move the steps to code; the ID and the file stay.
 
-Eén check is één afspraak, ook als hij meerdere dingen bekijkt: BTN-01 toetst vijf knoppen met
-één oordeel, en wat er misging staat in de reden. Maak een aparte check als een deel los kan
-falen én een andere opvolging vraagt, of in een andere suite of op een ander moment moet
-draaien (zoals de USB-leestest STK-04, alleen in de eindcontrole). Geef zo'n check bij
-code op de Oradio ook een eigen methode: dan raakt een fout in die code alleen die check.
+One check is one agreement, also when it looks at several things: BTN-01 tests five buttons with
+one verdict, and what went wrong is in the reason. Make a separate check when a part can fail on
+its own and needs a different follow-up, or must run in another suite or at another moment (like
+the USB read test STK-04, acceptance test only). With code on the Oradio, give such a check a method
+of its own too: then a bug in that code affects only that check.
 
-### Een regressietest
+### A regression test
 
 ```python
 import pytest
 from volume_control import VolumeControl
 
 @pytest.mark.check("VOL-01")
-def test_knop_regelt_volume(i2c, sonde, commandos):
-    i2c.zet_registers(0x4D, 0x00, [0x0F, 0xFC])    # nep-chip: knop helemaal rechts
+def test_knob_sets_volume(i2c, probe, commands):
+    i2c.set_registers(0x4D, 0x00, [0x0F, 0xFC])    # fake chip: knob all the way right
     ...
-    assert sonde.command("Volume changed")          # wacht op een bericht op de bus
-    assert commandos("amixer")                      # welke systeemcommando's zijn aangeroepen
+    assert probe.command("Volume changed")          # wait for a message on the bus
+    assert commands("amixer")                       # which system commands were called
 ```
 
-### Stappen
+### Steps
 
-- Elke stap heeft `doe` en `verwacht`.
-- De test kan zelf controleren:
-  - `log`: logmelding(en) die binnen `binnen` seconden (standaard 20) in oradio.log moeten
-    verschijnen, bijvoorbeeld `"→ StateUSBAbsent"`;
-  - `actie`: een shellcommando op de Oradio dat met code 0 moet eindigen, met eventueel
-    `uitvoer`: tekst die in de uitvoer moet staan.
-- Een stap met `log` of `actie` en zonder `vraag` beoordeelt de test zelf. Zonder controle, of
-  met `vraag` erbij, vraagt de test de tester: "Klopt dit?" of de eigen `vraag`.
-- In de teksten worden `{serienummer}`, `{softwareversie}` en `{testwifi}` ingevuld.
-- Onbekende velden worden geweigerd (een typfout valt zo meteen op).
+- Every step has `doe` (do) and `verwacht` (expected).
+- The test can check by itself:
+  - `log`: log message(s) that must appear in oradio.log within `binnen` seconds (default 20),
+    for example `"→ StateUSBAbsent"`;
+  - `actie`: a shell command on the Oradio that must end with code 0, optionally with
+    `uitvoer`: text that must be in the output.
+- A step with `log` or `actie` and without `vraag` is judged by the test itself. Without a check,
+  or with `vraag` as well, the test asks the tester: "Klopt dit?" or the step's own `vraag`.
+- In the texts, `{serienummer}`, `{softwareversie}` and `{testwifi}` are filled in.
+- Unknown fields are refused (so a typo shows at once).
 
-Let op: een `#` na een spatie begint in YAML commentaar. Zet een tekst met `#` tussen
-aanhalingstekens.
+Note: in YAML, a `#` after a space starts a comment. Put a text with `#` in quotes.
 
-## Vragen en antwoorden
+## Questions and answers
 
-Alle checks op de Oradio vragen en tonen op dezelfde manier
-(`oradiotest/bediening.py`):
+All checks on the Oradio ask and show in the same way (`oradiotest/interaction.py`), in Dutch:
 
 ```
 >> Brandde bij elke knop de juiste led? [j/n/q] n
@@ -192,84 +210,150 @@ AFGEKEURD  BTN-01  06 Knoppen — led of muziek niet in orde
                    led 3 bleef uit
 ```
 
-- **j** = ja, **n** = nee, **q** = stoppen (net als Ctrl-C).
-- Bij een oordeel over de Oradio vraagt **n** door naar wat je zag en een GitHub-issue; beide
-  komen in het rapport (Excel-kolommen Actual en GitHub Issue).
-- Een n.v.t.-antwoord is er niet: een controle die niet past, hoort niet in de run.
+- **j** = yes, **n** = no, **q** = stop (like Ctrl-C).
+- In a verdict on the Oradio, **n** goes on to ask what the tester saw and for a GitHub issue;
+  both go into the report (Excel columns Actual and GitHub Issue).
+- There is no "not applicable" answer: a check that does not fit does not belong in the run.
 
-## Eindcontrole en functionele test
+## Acceptance test and functional test
 
-Beide draaien de checks uit `tests/catalogus/` met hun suite, in de volgorde van het veld
-`volgorde`. De stappen komen uit de Oradio3-eindcontrole (script 7.0):
+Both run the checks from `tests/catalogue/` with their suite, in the order of the field
+`volgorde`:
 
-1. **Oradio kiezen.** Bij een gewone .local-naam (standaard `oradio.local`) zoekt het script alle
-   Oradio's op het netwerk af (`oradio.local`, `oradio-2.local` t/m `oradio-10.local`) en houdt
-   de Oradio4's over; andere Oradio's worden genoemd en overgeslagen. Bij `--host` met een
-   IP-adres is dat het enige apparaat. Elke gevonden Oradio4 knippert met alle leds, ook als er
-   maar één is; antwoord **j** bij de Oradio die je wilt testen (ID-02).
-2. **De test:** identiteit en Python-versie (SYS-02), verse start, voeding, diensten, opslag, de
-   stick (inhoud, hardware, leestest van ongeveer 40 s, kernelmeldingen), logs, knoppen,
-   volume, luidsprekers en fase, lichtsensor, webinterface, RMS, systeem en logs na de test.
-3. **Alleen de eindcontrole**, en alleen als alles geslaagd is: de oplevering (klantwifi,
-   RMS-instellingen, muziekoverzicht, testwifi).
+1. **Choosing the Oradio.** With a plain .local name (default `oradio.local`) the script searches
+   the network for all Oradios (`oradio.local`, `oradio-2.local` to `oradio-10.local`) and keeps
+   the Oradio4s; other Oradios are named and skipped. With `--host` and an IP address, that is
+   the only device. Every Oradio4 found blinks all its leds, also when there is only one; answer
+   **j** for the Oradio you want to test (ID-02).
+2. **The test:** identity and Python version (SYS-02), fresh start, power, services, storage, the
+   stick (content, hardware, read test of about 40 s, kernel messages), logs, buttons, volume,
+   speakers and phase, light sensor, web interface and RMS.
+3. **Acceptance test only**, and only when everything passed: the handover (customer wifi, RMS
+   settings, music overview, test wifi).
 
-De USB-leestest (STK-04) en de oplevering (HND-01 t/m 05) hebben alleen `eindcontrole` als
-suite. De functionele test draait daarna de checks met stappen: USB-01 en USB-06 t/m 08
-(stick eruit en erin), WEB-02, WEB-10 en WEB-12 met een telefoon via OradioAP, en tot slot de
-checks die de Oradio herstarten met een andere stick (USB-03, USB-02, USB-04, USB-05; volgorde
-900 t/m 903; USB-05 eindigt met de originele stick). Met `--alleen USB-07` draait van de checks
-met stappen alleen USB-07.
+The USB read test (STK-04) and the handover (HND-01 to 05) have `eindcontrole` as their only
+suite. The functional test then runs the checks with steps: USB-01 and USB-06 to 08 (stick out
+and in), WEB-02, WEB-10 and WEB-12 with a phone through OradioAP, and finally the checks that
+restart the Oradio with another stick (USB-03, USB-02, USB-04, USB-05; order 900 to 903; USB-05
+ends with the original stick). With `--only USB-07`, of the checks with steps only USB-07 runs.
 
-Stoppen kan altijd met Ctrl-C, of met **q** als antwoord op een vraag; het script vraagt dan of
-de verzamelde testgegevens opgeruimd moeten worden.
+In both suites the logs and the system after the test come next (LOG-02, LOG-03, SYS-01; order
+950), so they also judge what happened during the checks with steps. When a check restarts the
+Oradio, throttling and failed services cover only the last boot; the system log (journald)
+covers the whole test when the Oradio keeps it, otherwise also only the last boot. The handover
+(order 990) comes last of all in the acceptance test.
 
-Alle bestanden van een run beginnen met dezelfde naam, bijvoorbeeld:
+Every check of the run is in the report, with one of four statuses:
+
+| Status | When | What next |
+|---|---|---|
+| **passed** (`geslaagd`) | Everything matches what is expected | — |
+| **rejected** (`afgekeurd`) | Something does not match: a deviation was found, also when its cause may lie outside the Oradio (a slow read test can be the stick) | Repair, or test again and explain in the remark |
+| **incomplete** (`onvolledig`) | No verdict was possible: something it needed is missing (an earlier step did not finish), measuring failed (SSH lost, time-out, unreadable output), the test setup is wrong (no stick, RMS or test wifi not reachable, tests not from the release tag), the run did not get to it (stopped or aborted, or the code recorded nothing), or the tester could not judge | Fix the cause and test again |
+| **skipped** (`overgeslagen`) | Off in the config on purpose (for example `phase_test`, `usb.read_test`, or NET-01 without `test_wifi_ssid`), with the reason | — |
+
+A found deviation is always rejected, never incomplete. Incomplete says nothing about the Oradio,
+only that it was not tested; like rejected, it makes the final status not passed, so the Oradio
+is not delivered. Skipped does not count for the final status.
+
+Stopping is always possible with Ctrl-C, or with **q** as the answer to a question; the script
+then asks whether the collected test data should be cleaned up.
+
+All files of a run start with the same name, for example:
 
 ```
-rapporten/eindcontrole_47b1a5c3_20261206-141155.json / .txt / .xlsx
-rapporten/eindcontrole_47b1a5c3_20261206-141155_logs_voor_test.tar.gz   (alleen als de test niet geslaagd is)
-rapporten/eindcontrole_47b1a5c3_20261206-141155_Muziek_overzicht.pdf
+reports/eindcontrole_47b1a5c3_20261206-141155.json / .txt / .xlsx
+reports/eindcontrole_47b1a5c3_20261206-141155_logs_voor_test.tar.gz   (only when the test did not pass)
+reports/eindcontrole_47b1a5c3_20261206-141155_Muziek_overzicht.pdf
 ```
 
-Voorwaarden:
+`reports/` is in `.gitignore`: the reports hold serial numbers, addresses and handover data, so
+they never go into a commit. With `--reports` they go to another folder.
 
-- Linux, macOS of Windows met WSL (niet een gewone Windows-opdrachtprompt), Python 3.11 of
-  nieuwer, ssh en `pip install openpyxl pyyaml`. Voor het muziekoverzicht installeert het
-  script bij de eerste keer zelf reportlab (met apt, of anders met pip zonder sudo).
-- De Oradio is bereikbaar via SSH. In WSL wordt een .local-naam via Windows opgezocht; werkt
-  zoeken niet, geef dan het IP-adres mee met `--host`.
-- Op de Oradio: `pinctrl`, `speaker-test`, `mpc` en de Oradio-venv met smbus2 (standaard aanwezig).
+Requirements:
 
-Grenzen die de Oradio zelf gebruikt, staan niet in de config maar komen uit `Main/` op de
-Oradio (via SSH uit `~/Oradio4`), zodat de test de versie gebruikt die er echt op staat: de
-led-pinnen (ID-02), `VOL_MIN`/`VOL_MAX`/`ADC_MIN`/`ADC_MAX` (VOL-01) en `ALS_MIN`/`BACKLIGHT_*`
-(LGT-01). Ze staan in het rapport bij de check (`grenzen_uit_main`). Zijn ze niet te lezen,
-dan is de check onvolledig. TST-21 bewaakt dat de namen in `Main/` blijven bestaan.
+- Linux, macOS or Windows with WSL (not a plain Windows command prompt), Python 3.11 or newer,
+  ssh and `pip install openpyxl pyyaml`. For the music overview the script installs reportlab
+  itself the first time (with apt, or else with pip without sudo).
+- The Oradio is reachable over SSH. In WSL a .local name is looked up through Windows; when
+  looking up does not work, pass the IP address with `--host`.
+- The test network is trusted. Every device under test reuses the same few addresses with a new
+  host key, so the test does not check host keys (`StrictHostKeyChecking=no`, with an empty
+  `known_hosts` per run) and records the fingerprint in the report instead. Do not run the test
+  over a network you do not control, because the SSH password would then be exposed.
+- On the Oradio: `pinctrl`, `speaker-test`, `mpc` and the Oradio venv with smbus2 (present by default).
 
-Instellingen: `eindcontrole_config.json` bevat alleen wat afwijkt van de standaard. Zet bij
-`approved_versions` de goedgekeurde softwareversie(s); zonder lijst is SW-01 in de eindcontrole
-onvolledig. De functionele test eist geen goedkeuring: hij verifieert ook een verse build van
-main. Beide leggen de versie en de commit van de software op de Oradio vast (uit
-`/var/log/oradio_sw_version.log`), met een opmerking als de tests van een andere commit komen. Moet
-een andere instelling anders, kopieer die dan uit `eindcontrole_config.json.template` (van een
-blok zoals `log_lines` alleen de onderdelen die je verandert). Regressietest TST-12 bewaakt
-dat de template gelijk blijft aan de standaardwaarden in `oradiotest/op_oradio/config.py`.
+### Installing Python
 
-De beslislogica van de eindcontrole (leestest, USB, logbeoordeling, volumeknop, keuze van de
-Oradio) heeft eigen regressietests in `tests/gereedschap/test_eindcontrole_logica.py` (TST-04 t/m
-TST-15), het uitvoeren van stappen en de catalogus in `tests/gereedschap/test_testcases_uitvoeren.py`
-(TST-17 t/m TST-19). Een fout daarin zou elk apparaat ten onrechte goed- of afkeuren.
+oradiotest needs Python 3.11 or newer; with an older Python it stops with a message that shows
+the commands for macOS or Linux/WSL. Then make the venv again, from the folder of the repo:
 
-TST-23 (`tests/gereedschap/test_volledige_run.py`) draait de functionele test en de eindcontrole
-helemaal door tegen een nep-Oradio (`tests/gereedschap/nep_oradio/`: een nep-ssh die de commando's
-lokaal uitvoert, met nep-versies van `amixer`, `lsblk`, `dd`, `systemctl`, ...), met vaste
-antwoorden van de tester. De oplevering draait daarbij ook. Hij faalt als een check onvolledig wordt
-door een fout in het script, of als code uit het plan niet gedraaid heeft. Of de Oradio goed is,
-toetst hij niet.
+```
+# macOS (Homebrew)
+brew install python@3.13
 
-TST-24 (`tests/gereedschap/test_logmeldingen.py`) bewaakt dat de logmelding waarop de
-USB-stappen wachten (`blocked (USB absent)`) ook echt uit de toestandsmachine in
-`Main/oradio_control.py` komt. Hij draait die met het harnas van `tests/unit/test_state_machine_race.py`.
+# Ubuntu, also in WSL (Ubuntu 22.04 has Python 3.10; 24.04 has 3.12 and is fine as it is)
+sudo add-apt-repository ppa:deadsnakes/ppa
+sudo apt install python3.13 python3.13-venv
 
-TST-25 (zelfde bestand) bewaakt dat een stap met `herstart` alleen de log van de nieuwe opstart
-leest: alles na de laatste `STARTUP imports done`, los van de klok van de Oradio.
+# Debian 12 or newer: the Python of the system is new enough
+sudo apt install python3 python3-venv
+
+# Then, on every system (with python3 instead of python3.13 on Debian)
+rm -rf .venv && python3.13 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-test.txt
+```
+
+`requirements-test.txt` covers all suites; for the functional test and the acceptance test only,
+`pip install openpyxl pyyaml` is enough.
+
+Limits the Oradio itself uses are not in the config but come from `Main/` on the Oradio (over
+SSH from `~/Oradio4`), so the test uses the version that is really on it: the led pins (ID-02),
+`VOL_MIN`/`VOL_MAX`/`ADC_MIN`/`ADC_MAX` (VOL-01) and `ALS_MIN`/`BACKLIGHT_*` (LGT-01). They are
+in the report with the check (`grenzen_uit_main`). When they cannot be read, the check is
+incomplete. TST-21 guards that the names keep existing in `Main/`.
+
+Settings: `acceptance_config.json` holds only what differs from the default.
+
+Approved versions: a release tag (`vX.Y.Z`) is the approval of a version; there is no separate
+list. The acceptance test runs from the tag of the release: check out that tag without local
+changes (`git checkout v4.0.0`) and start it there. SW-01 then passes only when the Oradio runs
+exactly that release (`Release 'v4.0.0'` in `/var/log/oradio_sw_version.log`, not a branch and no
+commits after the tag) and the tests come from the same tag. The Oradio not on a release is
+rejected; tests from another tag or with local changes make SW-01 incomplete. The functional test
+requires no approval: it also verifies a fresh build of main. It records the version and the
+commit of the software on the Oradio, with a remark when the tests come from another commit. When
+another setting must change, copy it from `acceptance_config.json.template` (of a block such as
+`log_lines`, only the parts you change). Regression test TST-12 guards that the template stays
+equal to the default values in `oradiotest/real_oradio/config.py`.
+
+The tooling has regression tests of its own, so a bug in it cannot wrongly pass or reject every
+device unnoticed:
+
+| File | Checks |
+|---|---|
+| `tests/self_test/test_test_library.py` | TST-01 (catalogue valid), TST-03 (catalogue and code match), TST-20 (masking) |
+| `tests/self_test/test_acceptance_logic.py` | TST-04 to TST-12, TST-14, TST-15, TST-21, TST-22, TST-26 to TST-30: the decision logic of the acceptance test (read test, USB, judging logs, volume knob, choosing the Oradio, values from `Main/`, order, complete report, follow-up questions) |
+| `tests/self_test/test_run_testcases.py` | TST-17 to TST-19: carrying out steps |
+| `tests/self_test/test_full_run.py` | TST-23: a full run against a fake Oradio |
+| `tests/self_test/test_log_messages.py` | TST-24, TST-25: the log messages the checks wait for |
+
+TST-02, TST-13 and TST-16 are not in use.
+
+TST-23 (`tests/self_test/test_full_run.py`) runs the functional test and the acceptance test all the
+way through against a fake Oradio (`tests/self_test/fake_oradio/`: a fake ssh that runs the
+commands locally, with the fake `amixer`, `lsblk`, `dd`, `systemctl`, ... of the simulation in
+`oradiotest/simulated_oradio/bin/_fake.py`, so both give the same answers), with fixed
+answers from the tester. The handover runs as well. It fails when a check becomes incomplete
+because of a bug in the script, or when code from the plan did not run. Whether the Oradio is
+good is not tested.
+
+TST-24 (`tests/self_test/test_log_messages.py`) guards that `Main/` writes every log message the
+checks wait for, at INFO or higher: the `log` of every step in the catalogue, the `LOG_MESSAGES` of
+every file in `tests/real_oradio/`, and the start marker. A check that looks for a log line declares
+it in `LOG_MESSAGES`. For the USB steps it also runs the state machine of `Main/oradio_control.py`
+(with the harness of `tests/unit/test_state_machine_race.py`), because which state is logged
+cannot be seen in the code alone.
+
+TST-25 (same file) guards that a step with `herstart` reads only the log of the new boot:
+everything after the last `STARTUP imports done`, regardless of the clock of the Oradio.

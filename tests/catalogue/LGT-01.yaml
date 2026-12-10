@@ -1,0 +1,10 @@
+id: LGT-01
+titel: Lichtsensor en achtergrondlicht
+herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 09"
+suites: [eindcontrole, functioneel]
+volgorde: 90
+stap: 09 Lichtsensor
+uitvoering: tests/real_oradio/light.py::s09_light_sensor
+verwacht: >-
+  Afgedekt komt de lichtsensor onder ALS_MIN en wordt het achtergrondlicht zwakker (de DAC loopt op
+  naar BACKLIGHT_OFF); de grenzen komen uit Main/backlight_service.py op de Oradio.

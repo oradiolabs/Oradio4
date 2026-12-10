@@ -1,0 +1,9 @@
+id: PWR-01
+titel: "Voeding: 12V-contract, geen onderspanning"
+herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 03"
+suites: [eindcontrole, functioneel]
+volgorde: 30
+stap: 03 Voeding
+uitvoering: tests/real_oradio/system.py::s03_power
+verwacht: >-
+  De USB-PD-chip meldt 12 V en er is geen onderspanning geweest.

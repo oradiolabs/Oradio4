@@ -1,8 +1,0 @@
-id: HND-03
-titel: Omgeving in RMS
-suites: [eindcontrole]
-volgorde: 130
-stap: 13 Omgeving
-uitvoering: tests/op_oradio/oplevering.py::s13_handover
-verwacht: >-
-  De omgeving (productie of test) staat in RMS.

@@ -1,2 +1,0 @@
-#!/bin/bash
-case "$*" in *FSTYPE*) echo vfat;; *SOURCE*) echo /dev/sda1;; *) echo "/ /dev/mmcblk0p2 ext4 rw";; esac

@@ -1,0 +1,165 @@
+# tests/catalogue/
+
+What the Oradio must do: one YAML file per check. Every file is an agreement about the Oradio,
+with the suites in which it is tested and how. The acceptance test and the functional test read this
+folder to decide what they run and in which order; the regression test uses it for the titles and
+to guard the link with the code (TST-03).
+
+The catalogue is in Dutch, field names included, like the reports and the questions to the tester.
+
+Checks of the test library itself (`TST-…`) are not here; they exist only as a test in
+`tests/self_test/`.
+
+## A new check in five steps
+
+1. Look whether a check already does (almost) the same. If so: extend it.
+2. Choose an ID: an existing prefix (see below) with the next free number. When the check comes
+   from the Excel files, use the ID from Excel.
+3. Copy one of the templates below to `<ID>.yaml` in this folder.
+4. Fill it in, and choose how the check is tested: steps on a real Oradio, code in the acceptance
+   test, a test against the simulation, or a combination.
+5. Run the regression test (`python -m oradiotest run --suite regressie`). TST-01 and TST-03
+   report a wrong field, a missing test or a wrong link.
+
+## Template: steps on a real Oradio
+
+For behaviour a tester goes through with the Oradio (and possibly a phone). The test itself
+checks what shows in the log; the tester judges what they hear and see.
+
+```yaml
+# Origin: for example VS Oradio.xlsm (TC USB Disk), or the issue that asked for it.
+id: USB-09
+titel: Korte titel, zoals hij in het rapport komt
+suites: [functioneel]                # functioneel and/or eindcontrole
+volgorde: 200                        # optional; 200 = after the steps of the acceptance test,
+                                     # 900+ = at the end (restarts the Oradio or swaps the stick)
+voorwaarde: Wat er klaar moet staan voordat de eerste stap begint
+testdata: usb/naam-van-testdata      # optional
+stappen:
+  - doe: Wat de tester doet.
+    verwacht: Wat er dan moet gebeuren (wat de tester ziet en hoort).
+    log: "→ StateUSBAbsent"          # optional: message(s) that must appear in oradio.log
+    binnen: 20                       # optional: seconds for 'log' (default 20)
+    vraag: Klopt wat je ziet en hoort?   # optional: own question instead of "Klopt dit?"
+  - doe: Een stap die de test zelf op de Oradio uitvoert.
+    verwacht: Wat het commando moet laten zien.
+    actie: cat /var/log/oradio_sw_version.log   # optional: shell command on the Oradio
+    uitvoer: "{softwareversie}"                 # optional: text that must be in the output
+```
+
+## Template: code on a real Oradio
+
+For what needs calculation, repetition or waiting for a state. The code is a method in
+`tests/real_oradio/<subject>.py` (in the class of that file) and records the outcome with
+`self.record_step("<stap>", …)`. A new subject is a new file with a class.
+
+```python
+# tests/real_oradio/system.py
+class System:
+    def s03_name(self):
+        _, out = self.r("vcgencmd get_throttled", 5)    # command on the Oradio: (code, output)
+        if out.strip().endswith("0x0"):
+            self.record_step("03 Naam van de stap", PASSED, throttled=out.strip())
+        else:
+            self.record_step("03 Naam van de stap", REJECTED, reason=f"onderspanning: {out.strip()}")
+```
+
+```yaml
+id: PWR-02
+titel: Korte titel, zoals hij in het rapport komt
+suites: [eindcontrole, functioneel]
+volgorde: 33                         # required with code on the Oradio
+stap: 03 Naam van de stap            # exactly the name in record_step(...)
+uitvoering: tests/real_oradio/system.py::s03_name   # checks with the same method share it
+verwacht: >-
+  Wat er moet gebeuren, in één of twee zinnen. Noem waar de grens vandaan komt als die uit
+  Main/ op de Oradio komt.
+```
+
+## Template: test against the simulation
+
+For behaviour that can be tested without hardware. The test is in `tests/simulated_oradio/` and has
+`@pytest.mark.check("<ID>")`, without a title.
+
+```yaml
+id: BTN-03
+titel: Korte titel, zoals hij in het rapport komt
+suites: [regressie]
+uitvoering: tests/simulated_oradio/test_buttons_and_leds.py::test_name
+verwacht: >-
+  Wat er moet gebeuren, in één of twee zinnen.
+```
+
+## Combinations
+
+One check, one agreement, tested in more ways: list all suites and every `uitvoering`.
+
+```yaml
+uitvoering:
+  - tests/simulated_oradio/test_volume.py::test_knob_sets_volume   # regression test
+  - tests/real_oradio/volume.py::s07_volume                    # on the Oradio
+```
+
+Or `uitvoering` for the regression test with `stappen` for a real Oradio (like WEB-10 and WEB-12).
+
+## Fields
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | Equal to the file name without `.yaml` |
+| `titel` | yes | Short; this is how the check appears in the report and the Excel export |
+| `herkomst` | no | Where the check comes from: the test script or test plan it was taken from, or "nieuw voor de Oradio4". Not in comments: the history of a check belongs here |
+| `suites` | yes | `regressie`, `functioneel`, `eindcontrole` (one or more) |
+| `uitvoering` | with regressie, or with code on the Oradio | A test `tests/simulated_oradio/…py::function`, a method `tests/real_oradio/…py::method`, or a list |
+| `stappen` | or `uitvoering` with code on the Oradio, with functioneel/eindcontrole | See below |
+| `volgorde` | with code on the Oradio | Order on the Oradio; default 200 |
+| `stap` | with code on the Oradio | The name in `record_step(...)` |
+| `verwacht` | without `stappen` | What must happen |
+| `voorwaarde`, `testdata` | no | With steps: what must be ready |
+| `na_geslaagde_test` | no | `true`: the code runs only after a test that passed completely (the handover, HND-01 to 05); every check of that code has it |
+
+Fields of a step: `doe` and `verwacht` (required), `vraag`, `log`, `binnen`, `herstart`, `actie`,
+`uitvoer`, and `auto` (what a simulation of the steps would check; ignored on a real Oradio). A step with `log` or `actie` and without
+`vraag` is judged by the test itself; with `vraag` as well, both must be right.
+
+When the power goes off and on again in a step, add `herstart: true`. The test then asks for no
+Enter, but sees by itself when the Oradio has started again (a new boot ID, at most 180 s). `log`
+then looks only at the log of that new boot, also when the clock of the Oradio still lags after
+the power cut. See USB-02 to USB-05.
+
+```yaml
+  - doe: |
+      Haal de voeding los, vervang de stick en sluit de voeding weer aan.
+      De test ziet zelf wanneer de Oradio weer is opgestart; Enter is niet nodig.
+    verwacht: Aankondiging dat de USB-stick ontbreekt; de Stop-led knippert.
+    herstart: true
+    log: "blocked (USB absent)"
+    binnen: 60                       # seconds for 'log', after the restart
+```
+
+In all texts, `{serienummer}`, `{softwareversie}` and `{testwifi}` are filled in. Unknown fields
+are refused. In YAML, a `#` after a space starts a comment: put such a text in quotes.
+
+## Prefixes
+
+| Prefix | Subject |
+|---|---|
+| CON, ID, SW, SYS, NET, RUN | Connection, identity, software, system, network, the run |
+| FRS, PWR, SVC, STO, LOG | Fresh start, power, services, storage, logs |
+| STK | The stick as hardware (acceptance test) |
+| USB | Behaviour with the stick (from Excel) |
+| BTN, LED, VOL, SPK, LGT | Buttons, leds, volume, speakers, light sensor |
+| WEB, RMS | Web interface, RMS |
+| HND | Handover (acceptance test only) |
+| PS, POW, AFB, WiFi, REC | Still to be converted from Excel: presets, on/off, sound, wifi, crash |
+
+## Order
+
+| Order (`volgorde`) | What |
+|---|---|
+| 0 | While choosing the Oradio, and the run itself (CON, ID-02, RUN) |
+| 10–110 | The steps of the acceptance test (01 to 11), in tens |
+| 200 | Checks with steps without an order of their own |
+| 900–949 | Checks that restart the Oradio or swap the stick; the last one puts the original stick back |
+| 950 | Logs and system after the test (step 12: LOG-02, LOG-03, SYS-01): after all other checks, so they also judge what happened during the checks with steps |
+| 990 | The handover (step 13, HND-01 to 05, acceptance test only): last of all, after a test that passed completely |

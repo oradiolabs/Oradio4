@@ -1,8 +1,0 @@
-id: HND-05
-titel: Muziekoverzicht op de stick
-suites: [eindcontrole]
-volgorde: 130
-stap: 13 Muziekoverzicht
-uitvoering: tests/op_oradio/oplevering.py::s13_handover
-verwacht: >-
-  Een PDF met de muziek op de stick staat op de stick en in de rapportmap.

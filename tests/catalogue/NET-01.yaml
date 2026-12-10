@@ -1,0 +1,9 @@
+id: NET-01
+titel: Verbonden met de testwifi
+herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 01"
+suites: [eindcontrole, functioneel]
+volgorde: 13
+stap: 01 Testwifi
+uitvoering: tests/real_oradio/identity.py::s01_test_wifi
+verwacht: >-
+  De Oradio is verbonden met het testnetwerk uit de config.

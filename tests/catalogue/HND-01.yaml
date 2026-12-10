@@ -1,0 +1,10 @@
+id: HND-01
+titel: Klantwifi opgeslagen
+herkomst: "eindcontrole Oradio3 (eindcontrole.py, script 7.0), stap 13"
+suites: [eindcontrole]
+volgorde: 990
+na_geslaagde_test: true          # de oplevering: alleen na een volledig geslaagde test
+stap: 13 Klantwifi
+uitvoering: tests/real_oradio/handover.py::s13_handover
+verwacht: >-
+  Het wifinetwerk van de klant is opgeslagen op de Oradio. Alleen als de hele test geslaagd is.

@@ -12,8 +12,18 @@ Oradio3 continues to exist and is maintained separately.
 ### Working in the research phase
 
 - Each experiment lives in its own branch, named `exp/<topic>`.
-- Pull requests to `main` are only checked on one thing: `main` still installs
-  and the Oradio4 starts.
+- Every pull request and every push to `main` runs the regression test
+  automatically (GitHub Actions, workflow `Regression`): the code from `Main/`
+  against a simulated Oradio, the unit tests and the self test of the test
+  library. A red result on a pull request shows what broke; when `main` turns
+  red, the workflow opens an issue "Regression test red on main" (or adds to the
+  one that is still open).
+- After a merge on `main`, the functional test on a real Oradio4 verifies that
+  `main` still installs and the Oradio4 starts and works.
+- The acceptance test of a produced Oradio4 runs from the tag of a release
+  (`vX.Y.Z`); a release tag is the approval of a version.
+- How to run the tests yourself and where a new test goes: see
+  [`tests/README.md`](tests/README.md) and [`oradiotest/README.md`](oradiotest/README.md).
 - Describe in each pull request what the experiment wanted to find out and what
   it showed, also when the result is negative.
 

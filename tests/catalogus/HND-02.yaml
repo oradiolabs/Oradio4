@@ -1,8 +1,0 @@
-id: HND-02
-titel: Oradio Identifier in RMS
-suites: [eindcontrole]
-volgorde: 130
-stap: 13 Oradio Identifier
-uitvoering: tests/op_oradio/oplevering.py::s13_handover
-verwacht: >-
-  De Oradio Identifier staat in RMS.

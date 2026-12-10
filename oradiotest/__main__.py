@@ -1,155 +1,181 @@
+#!/usr/bin/env python3
 """
-oradiotest: één testbibliotheek voor regressie, functionele test en eindcontrole.
+  ####   #####     ##    #####      #     ####
+ #    #  #    #   #  #   #    #     #    #    #
+ #    #  #    #  #    #  #    #     #    #    #
+ #    #  #####   ######  #    #     #    #    #
+ #    #  #   #   #    #  #    #     #    #    #
+  ####   #    #  #    #  #####      #     ####
 
-    python -m oradiotest run --suite regressie
-    python -m oradiotest run --suite functioneel  --host oradio.local
-    python -m oradiotest run --suite eindcontrole --host oradio.local
-    python -m oradiotest compare rapporten/*.json [--format xlsx --uit vergelijking.xlsx]
+Created on December 9, 2026
+@author:        Henk Stevens & Olaf Mastenbroek & Onno Janssen
+@copyright:     Copyright 2026, Oradio Stichting
+@license:       GNU General Public License (GPL)
+@organization:  Oradio Stichting
+@version:       1
+@email:         oradioinfo@stichtingoradio.nl
+@status:        Development
+@summary:       oradiotest: one test library for the regression test, the functional test and the acceptance test.
+
+        python -m oradiotest run --suite regressie
+        python -m oradiotest run --suite functioneel  --host oradio.local
+        python -m oradiotest run --suite eindcontrole --host oradio.local
+        python -m oradiotest compare reports/*.json [--format xlsx --out comparison.xlsx]
 """
 
 import argparse
 import glob
+import importlib.util
+import json
+import os
+import platform
 import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 
-# De unittests (voorheen in module_test/) draaien mee in de regressie, elk in een eigen proces
+# The unit tests run as part of the regression test, each in a process of its own
 UNIT_TESTS = sorted(f"tests/unit/{p.name}" for p in (REPO / "tests" / "unit").glob("test_*.py"))
 
 
-def run_regressie(args) -> int:
+def run_regression(args) -> int:
     """
-    Draai tests/simulatie en tests/gereedschap in één pytest-proces en elk bestand in tests/unit/ in
-    een eigen proces (die bestanden zetten stubs in sys.modules). Elk proces
-    schrijft een deel; daarvan wordt één rapport gemaakt.
+    Run tests/simulated_oradio and tests/self_test in one pytest process, and every file in tests/unit/ in
+    a process of its own (those files put stubs in sys.modules). Every process writes a part;
+    the parts make one report.
     """
-    # pylint: disable=import-outside-toplevel
-    import json
-    import platform
-    import os
-    from oradiotest.rapport import Rapport, git_info, GESLAAGD, AFGEKEURD, OVERGESLAGEN
+    from oradiotest.report import PASSED  # pylint: disable=import-outside-toplevel
 
-    rapporten = Path(args.rapporten)
-    delen_map = rapporten / ".delen"
-    delen_map.mkdir(parents=True, exist_ok=True)
-    for oud in delen_map.glob("*.json"):
-        oud.unlink()
-
-    try:
-        import pytest_cov  # noqa: F401  pylint: disable=unused-import
-        coverage = True
-    except ImportError:
-        coverage = False
+    reports = Path(args.reports)
+    parts_folder = reports / ".parts"
+    parts_folder.mkdir(parents=True, exist_ok=True)
+    for old in parts_folder.glob("*.json"):
+        old.unlink()
+    coverage = importlib.util.find_spec("pytest_cov") is not None
+    if not coverage:
         print("pytest-cov niet geïnstalleerd: geen coverage-rapport")
 
-    groepen = [["tests/simulatie", "tests/gereedschap"]] + [[u] for u in UNIT_TESTS]
+    groups = [["tests/simulated_oradio", "tests/self_test"]] + [[u] for u in UNIT_TESTS]
     exitcodes = []
-    for nr, groep in enumerate(groepen):
-        opdracht = [sys.executable, "-m", "pytest", "-p", "oradiotest.pytest_plugin", *groep,
-                    "--oradiotest-deel", str(delen_map / f"{nr}.json"),
-                    "-q", "-rA" if args.uitgebreid else "-rfE", "-p", "no:cacheprovider"]
+    for nr, group in enumerate(groups):
+        command = [sys.executable, "-m", "pytest", "-p", "oradiotest.pytest_plugin", *group,
+                   "--oradiotest-part", str(parts_folder / f"{nr}.json"),
+                   "-q", "-rA" if args.verbose else "-rfE", "-p", "no:cacheprovider"]
         if coverage:
-            opdracht += ["--cov=Main", "--cov-report="] + (["--cov-append"] if nr else [])
-        print(f"\n=== {' '.join(groep)} ===", flush=True)
-        exitcodes.append(subprocess.run(opdracht, cwd=REPO, check=False).returncode)
-
+            command += ["--cov=Main", "--cov-report="] + (["--cov-append"] if nr else [])
+        print(f"\n=== {' '.join(group)} ===", flush=True)
+        exitcodes.append(subprocess.run(command, cwd=REPO, check=False).returncode)
     if coverage:
-        subprocess.run([sys.executable, "-m", "coverage", "report", "--skip-covered", "--sort=cover"],
-                       cwd=REPO, check=False)
-        subprocess.run([sys.executable, "-m", "coverage", "xml", "-o", str(rapporten / "coverage.xml")],
-                       cwd=REPO, check=False, capture_output=True)
-        markdown = subprocess.run([sys.executable, "-m", "coverage", "report", "--format=markdown",
-                                   "--sort=cover"], cwd=REPO, check=False, capture_output=True, text=True)
-        (rapporten / "coverage.md").write_text(markdown.stdout, encoding="utf-8")
+        _coverage_reports(reports)
 
-    rapport = Rapport(
+    report = _regression_report(parts_folder)
+    path = report.write(reports)
+    print(f"\nRapport: {path}\nEindstatus: {report.final_status.upper()}")
+    # pytest exit code 5 = no tests collected; any other failure counts
+    return 0 if all(c in (0, 5) for c in exitcodes) and report.final_status == PASSED else 1
+
+
+def _coverage_reports(reports: Path) -> None:
+    """Coverage of Main/: on screen, as XML and as Markdown (for the summary in GitHub Actions)."""
+    subprocess.run([sys.executable, "-m", "coverage", "report", "--skip-covered", "--sort=cover"],
+                   cwd=REPO, check=False)
+    subprocess.run([sys.executable, "-m", "coverage", "xml", "-o", str(reports / "coverage.xml")],
+                   cwd=REPO, check=False, capture_output=True)
+    markdown = subprocess.run([sys.executable, "-m", "coverage", "report", "--format=markdown",
+                               "--sort=cover"], cwd=REPO, check=False, capture_output=True, text=True)
+    (reports / "coverage.md").write_text(markdown.stdout, encoding="utf-8")
+
+
+def _regression_report(parts_folder: Path):
+    """One report from the parts the pytest processes wrote: per check ID the counted tests."""
+    # pylint: disable-next=import-outside-toplevel
+    from oradiotest.report import PASSED, REJECTED, SKIPPED, Report, git_info
+
+    report = Report(
         suite="regressie", software=git_info(REPO),
-        apparaat={"serienummer": "simulatie", "hardware": "Oradio4 (mocks)",
-                  "python": platform.python_version()},
-        bediening="mocks",
-        getest_door="GitHub Actions" if os.environ.get("GITHUB_ACTIONS") == "true" else platform.node())
-    for deel in sorted(delen_map.glob("*.json")):
-        for check_id, u in sorted(json.loads(deel.read_text(encoding="utf-8")).items()):
-            status = AFGEKEURD if u["afgekeurd"] else GESLAAGD if u["geslaagd"] else OVERGESLAGEN
-            bewijs = {k: u[k] for k in ("tests", "geslaagd", "afgekeurd", "overgeslagen")}
+        device={"serienummer": "simulatie", "hardware": "Oradio4 (mocks)",
+                "python": platform.python_version()},
+        interaction="mocks",
+        tested_by="GitHub Actions" if os.environ.get("GITHUB_ACTIONS") == "true" else platform.node())
+    for part in sorted(parts_folder.glob("*.json")):
+        for check_id, u in sorted(json.loads(part.read_text(encoding="utf-8")).items()):
+            status = REJECTED if u["afgekeurd"] else PASSED if u["geslaagd"] else SKIPPED
+            evidence = {k: u[k] for k in ("tests", "geslaagd", "afgekeurd", "overgeslagen")}
             if u["fouten"]:
-                bewijs["details"] = u["fouten"]          # volledige pytest-uitvoer, alleen in de JSON
-            rapport.check(check_id, u["titel"], status, duur_s=round(u["duur_s"], 2),
-                          bewijs=bewijs, opmerking="\n".join(u.get("kort", [])))
-    pad = rapport.schrijf(rapporten)
-    print(f"\nRapport: {pad}\nEindstatus: {rapport.eindstatus.upper()}")
-
-    # pytest-exitcode 5 = geen tests gevonden; elke andere fout telt
-    return 0 if all(c in (0, 5) for c in exitcodes) and rapport.eindstatus == GESLAAGD else 1
+                evidence["details"] = u["fouten"]          # full pytest output, in the JSON only
+            report.check(check_id, u["titel"], status, duration_s=round(u["duur_s"], 2),
+                         evidence=evidence, remark="\n".join(u.get("kort", [])))
+    return report
 
 
-def run_op_oradio(args) -> int:
-    """Eindcontrole of functionele test op een echte Oradio4 (zie oradiotest/op_oradio/ en tests/op_oradio/)."""
+def run_on_oradio(args) -> int:
+    """Acceptance test or functional test on a real Oradio4 (see oradiotest/real_oradio/ and tests/real_oradio/)."""
+    # pylint: disable=import-outside-toplevel
     try:
-        from oradiotest.op_oradio import start  # pylint: disable=import-outside-toplevel
+        from oradiotest.catalogue import InvalidCheck
+        from oradiotest.real_oradio import checks, start
+        checks()   # loads and validates the catalogue, before the tester is asked anything
     except ModuleNotFoundError as e:
-        pakket = {"yaml": "pyyaml"}.get(e.name or "", e.name)
-        print(f"Python-pakket {pakket} ontbreekt. Installeer eerst: pip install openpyxl pyyaml")
+        package = {"yaml": "pyyaml"}.get(e.name or "", e.name)
+        print(f"Python-pakket {package} ontbreekt. Installeer eerst: pip install openpyxl pyyaml")
+        return 1
+    except InvalidCheck as e:
+        print(f"De catalogus (tests/catalogue/) klopt niet: {e}")
         return 1
     return start(args, args.suite)
 
 
 def compare(args) -> int:
-    from oradiotest.vergelijk import tabel, als_markdown, als_excel  # pylint: disable=import-outside-toplevel
-    paden = [Path(p) for patroon in args.rapporten for p in glob.glob(patroon)]
-    if not paden:
+    """python -m oradiotest compare: a table of several reports, as Markdown or Excel."""
+    from oradiotest.compare import table, as_markdown, as_excel  # pylint: disable=import-outside-toplevel
+    paths = [Path(p) for pattern in args.reports for p in glob.glob(pattern)]
+    if not paths:
         print("Geen rapporten gevonden")
         return 1
-    koppen, rijen = tabel(paden)
+    headers, rows = table(paths)
     if args.format == "xlsx":
-        uit = Path(args.uit or "vergelijking.xlsx")
-        als_excel(koppen, rijen, uit)
-        print(f"Vergelijking: {uit}")
+        out = Path(args.out or "comparison.xlsx")
+        as_excel(headers, rows, out)
+        print(f"Vergelijking: {out}")
     else:
-        tekst = als_markdown(koppen, rijen)
-        if args.uit:
-            Path(args.uit).write_text(tekst, encoding="utf-8")
-        print(tekst)
+        text = as_markdown(headers, rows)
+        if args.out:
+            Path(args.out).write_text(text, encoding="utf-8")
+        print(text)
     return 0
 
 
 def main() -> int:
-    # Windows-console: geen crash op tekens die de codepagina niet kent
-    for stroom in (sys.stdout, sys.stderr):
-        if hasattr(stroom, "reconfigure"):
-            stroom.reconfigure(errors="replace")
+    """The command line: run or compare."""
+    # Windows console: no crash on characters the code page does not know
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(prog="python -m oradiotest")
-    sub = parser.add_subparsers(dest="opdracht", required=True)
+    sub = parser.add_subparsers(dest="command", required=True)
 
-    run = sub.add_parser("run", help="Draai een suite")
-    run.add_argument("--suite", required=True, choices=["regressie", "functioneel", "eindcontrole"])
-    run.add_argument("--device", choices=["simulatie", "oradio"],
-                     help="Standaard: simulatie voor regressie, oradio voor de andere suites")
-    run.add_argument("--host", help="Adres van de Oradio (standaard uit de config: oradio.local)")
-    run.add_argument("--gebruiker", help="SSH-gebruiker (standaard uit de config: pi)")
-    run.add_argument("--config", help="Config voor eindcontrole en functionele test"
-                                      " (standaard oradiotest/eindcontrole_config.json)")
-    run.add_argument("--rapporten", default="rapporten", help="Map voor de rapporten")
-    run.add_argument("--alleen", nargs="*", help="Functionele test: van de checks met stappen alleen deze ID's")
-    run.add_argument("--uitgebreid", action="store_true", help="Regressie: toon elke test")
+    run = sub.add_parser("run", help="Run a suite")
+    run.add_argument("--suite", required=True, choices=["regressie", "functioneel", "eindcontrole"],
+                     help="regressie runs on the simulation, functioneel and eindcontrole on a real Oradio")
+    run.add_argument("--host", help="Address of the Oradio (default from the config: oradio.local)")
+    run.add_argument("--user", help="SSH user (default from the config: pi)")
+    run.add_argument("--config", help="Config for eindcontrole and functioneel"
+                                      " (default oradiotest/acceptance_config.json)")
+    run.add_argument("--reports", default="reports", help="Folder for the reports")
+    run.add_argument("--only", nargs="*", help="functioneel: of the checks with steps, only these IDs")
+    run.add_argument("--verbose", action="store_true", help="regressie: show every test")
 
-    cmp_ = sub.add_parser("compare", help="Vergelijk rapporten")
-    cmp_.add_argument("rapporten", nargs="+", help="JSON-rapporten (wildcards mogen)")
+    cmp_ = sub.add_parser("compare", help="Compare reports")
+    cmp_.add_argument("reports", nargs="+", help="JSON reports (wildcards allowed)")
     cmp_.add_argument("--format", choices=["md", "xlsx"], default="md")
-    cmp_.add_argument("--uit", help="Schrijf naar dit bestand")
+    cmp_.add_argument("--out", help="Write to this file")
 
     args = parser.parse_args()
-    if args.opdracht == "compare":
+    if args.command == "compare":
         return compare(args)
 
-    device = args.device or ("simulatie" if args.suite == "regressie" else "oradio")
-    if args.suite == "regressie" and device != "simulatie":
-        parser.error("De regressie draait alleen op de simulatie")
-    if args.suite != "regressie" and device != "oradio":
-        parser.error(f"De {args.suite} draait alleen op een echte Oradio")
-    return run_regressie(args) if args.suite == "regressie" else run_op_oradio(args)
+    return run_regression(args) if args.suite == "regressie" else run_on_oradio(args)
 
 
 if __name__ == "__main__":

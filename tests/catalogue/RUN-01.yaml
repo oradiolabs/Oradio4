@@ -1,0 +1,7 @@
+id: RUN-01
+titel: Alle stappen uitgevoerd
+suites: [eindcontrole, functioneel]
+volgorde: 0
+uitvoering: oradiotest/real_oradio/run.py::run
+verwacht: >-
+  Alle stappen zijn uitgevoerd; de run is niet gestopt of afgebroken.

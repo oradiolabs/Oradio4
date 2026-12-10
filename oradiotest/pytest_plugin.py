@@ -1,21 +1,36 @@
+#!/usr/bin/env python3
 """
-pytest-plugin voor de regressie: zet de gesimuleerde Oradio klaar, geeft
-tests de bouwblokken als fixtures en schrijft na afloop het rapport.
+  ####   #####     ##    #####      #     ####
+ #    #  #    #   #  #   #    #     #    #    #
+ #    #  #    #  #    #  #    #     #    #    #
+ #    #  #####   ######  #    #     #    #    #
+ #    #  #   #   #    #  #    #     #    #    #
+  ####   #    #  #    #  #####      #     ####
 
-Wordt geladen door 'python -m oradiotest run --suite regressie' (met -p). De
-runner draait elk testbestand van tests/unit/ in een eigen pytest-proces,
-omdat die bestanden modules in sys.modules vervangen door stubs; elk proces
-schrijft een deel, en de runner maakt daar één rapport van.
+Created on December 9, 2026
+@author:        Henk Stevens & Olaf Mastenbroek & Onno Janssen
+@copyright:     Copyright 2026, Oradio Stichting
+@license:       GNU General Public License (GPL)
+@organization:  Oradio Stichting
+@version:       1
+@email:         oradioinfo@stichtingoradio.nl
+@status:        Development
+@summary:       pytest plugin for the regression test: sets up the simulated Oradio, gives tests the
+    building blocks as fixtures, and writes the outcomes for the report afterwards.
 
-Een test koppelt zich aan een vaste check-ID:
-    @pytest.mark.check("VOL-01")
-Een check over de Oradio heeft een YAML-bestand in tests/catalogus/: daar staan de
-titel, de suites en deze test bij 'uitvoering'. Een check over het testgereedschap zelf heeft een
-ID die met TST- begint, geen YAML, en een titel in de marker:
-    @pytest.mark.check("TST-04", "Eindcontrole: de USB-leestest oordeelt juist")
-TST-03 controleert die koppeling.
-Tests zonder marker (de unittests in tests/unit/) komen per bestand in het
-rapport, als UNIT-<bestandsnaam>.
+    Loaded by 'python -m oradiotest run --suite regressie' (with -p). The runner runs every test
+    file of tests/unit/ in a pytest process of its own, because those files replace modules in
+    sys.modules with stubs; every process writes a part, and the runner makes one report of them.
+
+    A test ties itself to a fixed check ID:
+        @pytest.mark.check("VOL-01")
+    A check of the Oradio has a YAML file in tests/catalogue/: it holds the title, the suites and
+    this test under 'uitvoering'. A check of the test library itself has an ID starting with TST-,
+    no YAML, and a title in the marker (in Dutch, like the report):
+        @pytest.mark.check("TST-04", "Eindcontrole: de USB-leestest oordeelt juist")
+    TST-03 checks that link.
+    Tests without a marker (the unit tests in tests/unit/) go into the report per file, as
+    UNIT-<file name>.
 """
 
 import json
@@ -26,183 +41,194 @@ from pathlib import Path
 
 import pytest
 
-from oradiotest import catalogus, simulatie
+from oradiotest import catalogue, simulated_oradio
 
-# Moet vóór elke Oradio-import: pytest laadt dit plugin vóór de testbestanden
-simulatie.activeer()
-
-_uitkomsten: dict[str, dict] = defaultdict(lambda: {"titel": "", "tests": 0, "geslaagd": 0,
-                                                     "afgekeurd": 0, "overgeslagen": 0,
-                                                     "duur_s": 0.0, "fouten": [], "kort": []})
+# Per check ID; the keys end up in the report (bewijs), so they are Dutch
+_outcomes: dict[str, dict] = defaultdict(lambda: {"titel": "", "tests": 0, "geslaagd": 0,
+                                                  "afgekeurd": 0, "overgeslagen": 0,
+                                                  "duur_s": 0.0, "fouten": [], "kort": []})
 
 
 def pytest_addoption(parser):
-    groep = parser.getgroup("oradiotest")
-    groep.addoption("--oradiotest-deel", default=None,
-                    help="Schrijf de uitkomsten per check naar dit JSON-bestand")
+    """Option --oradiotest-part: the JSON file for the outcomes per check."""
+    group = parser.getgroup("oradiotest")
+    group.addoption("--oradiotest-part", default=None,
+                    help="Write the outcomes per check to this JSON file")
 
 
 def pytest_configure(config):
-    config.addinivalue_line("markers", "check(id, titel=None): koppel deze test aan een vaste check-ID;"
-                            " de titel komt uit tests/catalogus/<id>.yaml, behalve bij TST-checks")
+    """Set up the simulation and register the marker check(id)."""
+    # Before any Oradio import: pytest imports the test files after this hook. A conftest.py that
+    # imports Oradio code calls activate() itself, because pytest may load it before this hook.
+    simulated_oradio.activate()
+    config.addinivalue_line("markers", "check(id, title=None): tie this test to a fixed check ID;"
+                            " the title comes from tests/catalogue/<id>.yaml, except for TST checks")
 
 
-##### Fixtures: de bouwblokken ############################
+##### Fixtures: the building blocks #######################
 
 @pytest.fixture(scope="session")
 def gpio():
-    """De nep-RPi.GPIO: druk(pin), los(pin), niveau(pin)."""
+    """The fake RPi.GPIO: press(pin), release(pin), level(pin)."""
     from RPi import GPIO  # pylint: disable=import-outside-toplevel
     return GPIO
 
 
 @pytest.fixture(scope="session")
 def i2c():
-    """De nep-smbus2: zet_registers(), geschreven(), laat_falen()."""
+    """The fake smbus2: set_registers(), written(), make_fail()."""
     import smbus2  # pylint: disable=import-outside-toplevel
     return smbus2
 
 
 @pytest.fixture()
-def commandos():
-    """Opname van nep-commando's tijdens deze test: commandos('aplay')."""
-    simulatie.wis_commandos()
-    return simulatie.commandos
+def commands():
+    """Recording of fake commands during this test: commands('aplay')."""
+    simulated_oradio.clear_commands()
+    return simulated_oradio.commands
 
 
-class Sonde:
-    """Testsonde op de berichtenbus: wacht tot een bericht langskomt."""
+class Probe:
+    """Test probe on the message bus: waits until a message comes by."""
 
     def __init__(self):
         from messaging import Commands, Incidents  # pylint: disable=import-outside-toplevel
         self._commands, self._incidents = Commands, Incidents
         self._cq = Commands.subscribe()
         self._iq = Incidents.subscribe()
-        self.gezien: list = []
+        self.seen: list = []
 
-    def _wacht(self, q, voorwaarde, timeout):
-        einde = time.monotonic() + timeout
-        while time.monotonic() < einde:
+    def _wait(self, q, condition, timeout):
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
             try:
-                bericht = q.get(timeout=max(0.01, einde - time.monotonic()))
+                message = q.get(timeout=max(0.01, end - time.monotonic()))
             except queue.Empty:
                 break
-            self.gezien.append(bericht)
-            if voorwaarde(bericht):
-                return bericht
+            self.seen.append(message)
+            if condition(message):
+                return message
         return None
 
-    def command(self, tekst: str, timeout: float = 2.0):
-        """Wacht op een CommandMessage met deze tekst; None na de time-out."""
-        return self._wacht(self._cq, lambda b: getattr(b, "message", None) == tekst, timeout)
+    def command(self, text: str, timeout: float = 2.0):
+        """Wait for a CommandMessage with this text; None after the timeout."""
+        return self._wait(self._cq, lambda b: getattr(b, "message", None) == text, timeout)
 
-    def incident(self, tekst: str, timeout: float = 2.0):
-        """Wacht op een IncidentMessage met deze tekst; None na de time-out."""
-        return self._wacht(self._iq, lambda b: tekst in str(b), timeout)
+    def incident(self, text: str, timeout: float = 2.0):
+        """Wait for an IncidentMessage with this text; None after the timeout."""
+        return self._wait(self._iq, lambda b: text in str(b), timeout)
 
-    def sluit(self):
+    def close(self):
+        """Stop listening to the message queues."""
         self._commands.unsubscribe(self._cq)
         self._incidents.unsubscribe(self._iq)
 
 
 @pytest.fixture()
-def sonde():
-    """Een verse testsonde per test."""
-    s = Sonde()
+def probe():
+    """A fresh test probe per test."""
+    s = Probe()
     yield s
-    s.sluit()
+    s.close()
 
 
-##### Uitkomsten verzamelen en rapport schrijven ##########
+##### Collecting outcomes and writing the report ##########
 
-_titels: dict[str, str] = {}
+_titles: dict[str, str] = {}
 
 
-def _titel(check_id: str, uit_marker: str) -> str:
-    if not _titels:
+def _title(check_id: str, from_marker: str) -> str:
+    if not _titles:
         try:
-            _titels.update({c["id"]: c["titel"] for c in catalogus.laad()})
-        except catalogus.FouteCheck:
-            pass  # TST-03 meldt de fout; het rapport valt terug op de marker
-    return _titels.get(check_id) or uit_marker
+            _titles.update({c["id"]: c["titel"] for c in catalogue.load()})
+        except catalogue.InvalidCheck:
+            pass  # TST-03 reports the error; the report falls back on the marker
+    return _titles.get(check_id) or from_marker
 
 
-def _check_van(item) -> tuple[str, str]:
+def _check_of(item) -> tuple[str, str]:
     marker = item.get_closest_marker("check")
     if marker and marker.args:
-        return marker.args[0], _titel(marker.args[0], marker.args[1] if len(marker.args) > 1 else item.name)
-    stam = Path(str(item.fspath)).stem
-    return f"UNIT-{_kort_stam(stam)}", f"Unittest {stam}"
+        return marker.args[0], _title(marker.args[0], marker.args[1] if len(marker.args) > 1 else item.name)
+    stem = Path(str(item.fspath)).stem
+    return f"UNIT-{_short_stem(stem)}", f"Unittest {stem}"
 
 
-def _kort_stam(stam: str) -> str:
+def _short_stem(stem: str) -> str:
     """test_rms_service -> rms_service, state_machine_race_test -> state_machine_race."""
-    return stam.removeprefix("test_").removesuffix("_test")
+    return stem.removeprefix("test_").removesuffix("_test")
 
 
-def _staart(tekst: str, maximaal: int = 1200) -> str:
-    """Het laatste deel van een lange tekst, beginnend aan het begin van een regel."""
-    if len(tekst) <= maximaal:
-        return tekst
-    stuk = tekst[-maximaal:]
-    return "…\n" + stuk[stuk.find("\n") + 1:] if "\n" in stuk else stuk
+def _tail(text: str, maximum: int = 1200) -> str:
+    """The last part of a long text, starting at the start of a line."""
+    if len(text) <= maximum:
+        return text
+    piece = text[-maximum:]
+    return "…\n" + piece[piece.find("\n") + 1:] if "\n" in piece else piece
 
 
 def pytest_collectreport(report):
-    """Een testbestand dat niet eens laadt, telt als afgekeurd."""
+    """A test file that does not even load counts as rejected."""
     if report.failed and str(report.fspath).endswith(".py"):
-        stam = Path(str(report.fspath)).stem
-        u = _uitkomsten[f"UNIT-{_kort_stam(stam)}" if "unit" in Path(str(report.fspath)).parts else f"LAAD-{stam}"]
-        u["titel"] = u["titel"] or f"Testbestand {stam} laden"
+        stem = Path(str(report.fspath)).stem
+        u = _outcomes[f"UNIT-{_short_stem(stem)}" if "unit" in Path(str(report.fspath)).parts else f"LAAD-{stem}"]
+        u["titel"] = u["titel"] or f"Testbestand {stem} laden"
         u["tests"] += 1
         u["afgekeurd"] += 1
-        u["fouten"].append(_staart(str(report.longrepr)))
-        u["kort"].append(f"{stam}: laden mislukt ({str(report.longrepr).strip().splitlines()[-1][:150]})")
+        u["fouten"].append(_tail(str(report.longrepr)))
+        u["kort"].append(f"{stem}: laden mislukt ({str(report.longrepr).strip().splitlines()[-1][:150]})")
 
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
-    uitkomst = yield
-    verslag = uitkomst.get_result()
-    if verslag.when == "call" or (verslag.when == "setup" and not verslag.passed):
-        check_id, titel = _check_van(item)
-        u = _uitkomsten[check_id]
-        u["titel"] = titel
+    """Count the outcome of each test under its check ID."""
+    outcome = yield
+    test_report = outcome.get_result()
+    if test_report.when == "call" or (test_report.when == "setup" and not test_report.passed):
+        check_id, title = _check_of(item)
+        u = _outcomes[check_id]
+        u["titel"] = title
         u["tests"] += 1
-        u["duur_s"] += verslag.duration
-        if verslag.passed:
+        u["duur_s"] += test_report.duration
+        if test_report.passed:
             u["geslaagd"] += 1
-        elif verslag.skipped:
+        elif test_report.skipped:
             u["overgeslagen"] += 1
         else:
             u["afgekeurd"] += 1
-            u["fouten"].append(f"{item.name}:\n{_staart(str(verslag.longrepr))}")
-            naam, melding = _naam(item), _kort(verslag)
-            u["kort"].append(melding if naam in melding else f"{naam}: {melding}")
+            u["fouten"].append(f"{item.name}:\n{_tail(str(test_report.longrepr))}")
+            name, message = _name(item), _short(test_report)
+            u["kort"].append(message if name in message else f"{name}: {message}")
     del call
 
 
-def _naam(item) -> str:
-    """Parameter van de test (LedPlay) of anders de testnaam."""
+def _name(item) -> str:
+    """Parameter of the test (LedPlay), or else the test name."""
     callspec = getattr(item, "callspec", None)
     return callspec.id if callspec else item.name
 
 
-def _kort(verslag) -> str:
-    """Eén regel: de foutmelding uit de assert, zonder 'AssertionError:' en traceback."""
-    crash = getattr(verslag.longrepr, "reprcrash", None)
-    tekst = crash.message if crash else str(verslag.longrepr)
-    regel = tekst.strip().splitlines()[0] if tekst.strip() else "onbekende fout"
-    for voorvoegsel in ("AssertionError: ", "Failed: "):
-        if regel.startswith(voorvoegsel):
-            regel = regel[len(voorvoegsel):]
-    return regel[:200]
+def _short(test_report) -> str:
+    """One line: the error message from the assert, without 'AssertionError:' and traceback."""
+    crash = getattr(test_report.longrepr, "reprcrash", None)
+    text = crash.message if crash else str(test_report.longrepr)
+    line = text.strip().splitlines()[0] if text.strip() else "onbekende fout"
+    for prefix in ("AssertionError: ", "Failed: "):
+        if line.startswith(prefix):
+            line = line[len(prefix):]
+    return line[:200]
 
 
 def pytest_sessionfinish(session, exitstatus):
-    """Schrijf de uitkomsten per check; de runner voegt de delen samen tot één rapport."""
-    deel = session.config.getoption("--oradiotest-deel")
-    if deel:
-        Path(deel).parent.mkdir(parents=True, exist_ok=True)
-        Path(deel).write_text(json.dumps(dict(_uitkomsten), ensure_ascii=False), encoding="utf-8")
+    """Write the outcomes per check; the runner merges the parts into one report."""
+    part = session.config.getoption("--oradiotest-part")
+    if part:
+        Path(part).parent.mkdir(parents=True, exist_ok=True)
+        Path(part).write_text(json.dumps(dict(_outcomes), ensure_ascii=False), encoding="utf-8")
     del exitstatus
+
+
+def pytest_unconfigure(config):
+    """Clean up after the run: the command log of the fake commands, PATH and sys.path."""
+    del config
+    simulated_oradio.deactivate()

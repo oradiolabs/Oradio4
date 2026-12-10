@@ -1,8 +1,0 @@
-id: RMS-01
-titel: SYS_INFO komt aan in RMS
-suites: [eindcontrole, functioneel]
-volgorde: 110
-stap: 11 RMS
-uitvoering: tests/op_oradio/rms.py::s11_rms
-verwacht: >-
-  RMS ontvangt een SYS_INFO van deze Oradio met de juiste softwareversie.

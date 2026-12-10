@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+"""
+  ####   #####     ##    #####      #     ####
+ #    #  #    #   #  #   #    #     #    #    #
+ #    #  #    #  #    #  #    #     #    #    #
+ #    #  #####   ######  #    #     #    #    #
+ #    #  #   #   #    #  #    #     #    #    #
+  ####   #    #  #    #  #####      #     ####
+
+Created on December 9, 2026
+@author:        Henk Stevens & Olaf Mastenbroek & Onno Janssen
+@copyright:     Copyright 2026, Oradio Stichting
+@license:       GNU General Public License (GPL)
+@organization:  Oradio Stichting
+@version:       1
+@email:         oradioinfo@stichtingoradio.nl
+@status:        Development
+@summary:       The run: which checks run in which order (from tests/catalogue/), the loop, the report, and
+    start() for `python -m oradiotest run --suite eindcontrole|functioneel`.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from oradiotest import testcases as tc
+from oradiotest.interaction import ConsoleInteraction, StopRequested
+from oradiotest.report import Report, git_info
+
+if TYPE_CHECKING:
+    from oradiotest.real_oradio import Acceptance
+from oradiotest.real_oradio.config import DEFAULT_CONFIG, INCOMPLETE, PASSED, REJECTED, REPO, SKIPPED
+from oradiotest.real_oradio.music_overview import prepare_music_overview
+from oradiotest.real_oradio.plan import (
+    after_passed_test,
+    check_id,
+    checks_of,
+    in_suite,
+    plan,
+    expected_checks,
+    titles,
+)
+from oradiotest.real_oradio.terminal import Ticker, password_input, read_line
+from oradiotest.real_oradio.connection import Aborted, NotChosen
+from oradiotest.real_oradio.choose import Choosing
+
+
+BOOT_ID = "/proc/sys/kernel/random/boot_id"
+
+
+class TestcaseOradio:
+    """What a step of a check may do on the Oradio (oradiotest.testcases): run a command,
+    and wait for messages in oradio.log."""
+
+    def __init__(self, check: Acceptance):
+        self.check = check
+
+    def now(self) -> int:
+        """The clock of the Oradio, or of this computer when the Oradio does not answer."""
+        try:
+            return self.check.remote_now()
+        except (ValueError, IndexError):  # no answer from the Oradio: then from this computer
+            return int(time.time()) - 5
+
+    def action(self, script: str) -> tuple[int, str]:
+        """Run the command of a step (actie) on the Oradio."""
+        return self.check.r(script, 60)
+
+    def boot_id(self) -> str:
+        """The boot ID of the Oradio; empty when not readable."""
+        code, out = self.check.r(f"cat {BOOT_ID}", 5)
+        return out.strip() if code == 0 else ""
+
+    def wait_for_restart(self, before: str, within: float) -> bool:
+        """Wait until the Oradio is back with a new boot ID: first gone, then started again.
+        While the Oradio is off or starting, SSH fails; that is intended here."""
+        end = time.monotonic() + within
+        with Ticker("Wacht tot de Oradio opnieuw is opgestart", within):
+            while time.monotonic() < end:
+                code, out = self.check.r(f"cat {BOOT_ID}", 4)
+                if code == 0 and out.strip() and out.strip() != before:
+                    return True
+                time.sleep(2)
+        return False
+
+    def wait_for_log(self, messages: list[str], since, within: float) -> tuple[bool, list[str]]:
+        """Wait for these log messages, with a visible countdown."""
+        # Wait visibly: after a restart that can take minutes
+        with Ticker("Wacht op de Oradio-log: " + ", ".join(f"'{m}'" for m in messages), within):
+            return self.check.wait_for_log(messages, since, within)
+
+def start(args, suite: str) -> int:
+    """Start the acceptance test or the functional test on a real Oradio4."""
+    cfg = json.loads(json.dumps(DEFAULT_CONFIG))
+    path = Path(args.config) if getattr(args, "config", None) else REPO / "oradiotest" / "acceptance_config.json"
+    if path.exists():
+        user = json.loads(path.read_text(encoding="utf-8"))
+        unknown = []
+        for k, v in user.items():
+            if k.startswith("_"):
+                continue  # comment
+            if k not in cfg:
+                unknown.append(k)
+            elif isinstance(v, dict) and isinstance(cfg[k], dict) and k != "channel_to_speaker":
+                unknown += [f"{k}.{sub}" for sub in v if sub not in cfg[k]]
+                cfg[k].update(v)
+            else:
+                cfg[k] = v
+        # A misspelled setting would otherwise be ignored silently and the default used instead.
+        if unknown:
+            print(f"Let op: onbekende instelling(en) in {path}, deze worden genegeerd: {', '.join(unknown)}")
+    if not shutil.which("ssh"):
+        print("ssh ontbreekt op deze computer; installeer eerst een SSH-client (bijvoorbeeld:"
+              " sudo apt install openssh-client).")
+        return 1
+    if args.host:
+        cfg["host"] = args.host
+    cfg["ssh_user"] = args.user or cfg["ssh_user"]
+    cfg["report_folder"] = args.reports
+    # Music overview: a relative path belongs to this repo, where the script is also started from
+    script = cfg["music_overview"]["script"]
+    if not re.match(r"https?://", script) and not Path(script).is_absolute():
+        cfg["music_overview"]["script"] = str(REPO / script)
+    if not in_suite("HND-05", suite):
+        cfg["music_overview"]["enabled"] = False   # the music overview belongs to the handover
+
+    name = "Eindcontrole" if suite == "eindcontrole" else "Functionele test"
+    print(f"Oradio4 {name.lower()}. Je kunt de test altijd stoppen met Ctrl-C, of met q als antwoord op"
+          " een vraag; daarna kies je of de verzamelde testgegevens worden opgeruimd.")
+    try:
+        prepare_music_overview(cfg)
+        pw = os.environ.get("ORADIO_SSH_PW") or password_input(">> SSH-wachtwoord Oradio (leeg = SSH-sleutel): ")
+        ConsoleInteraction(user_input=read_line).ask("Oradio('s) opgestart, op testwifi, USB-stick erin? Druk op Enter om te starten")
+    except (KeyboardInterrupt, EOFError):
+        print("\nGestopt voor de test begon; er is niets verzameld.")
+        return 1
+    # Built on first use from all checks in tests/real_oradio/, which import this module
+    from oradiotest.real_oradio import acceptance_class  # pylint: disable=import-outside-toplevel
+    check = acceptance_class()(args, cfg, suite)
+    check.run(pw or None)
+    return 0 if check.final_status == PASSED else 1
+
+
+class Run(Choosing):
+    """The run: choose the Oradio, the checks in the order of the plan, and the report."""
+    # ---------- execution ----------
+    def run(self, password):
+        """The whole test: choose the Oradio, run the plan, write the report."""
+        try:
+            self.o = self.choose_oradio(password)
+        except NotChosen:
+            print("Geen Oradio gekozen; er is niets getest en geen rapport gemaakt.")
+            return
+        except (KeyboardInterrupt, EOFError):
+            print("\nGestopt voor de test begon; er is niets verzameld.")
+            return
+        if self.o is None:
+            self.finish()
+            return
+        self.start = time.monotonic()  # the test itself starts now
+        self.stamp = datetime.now()
+        try:
+            self.run_plan(plan(self.suite, self.args.only))
+        except Aborted as e:
+            self.report["afgebroken"] = str(e)
+            print(f"\nAFGEBROKEN: {e}")
+        except (KeyboardInterrupt, EOFError):
+            self.interrupted = True
+            self.report["afgebroken"] = "door testpersoon (Ctrl-C of q)"
+            print("\nGESTOPT door testpersoon.")
+        finally:
+            self.o.close()
+            self.finish()
+
+    def run_plan(self, items: list) -> None:
+        """Every item of the plan in order. A failed test does not stop the others; only an Oradio
+        that cannot be reached does (Aborted)."""
+        for i, (_, kind, what) in enumerate(items):
+            if kind == "stappen":
+                self.run_steps(what)
+                continue
+            if what in after_passed_test():
+                if not self.all_passed():
+                    continue  # finish() says that the handover was skipped
+                self.report["alle_stappen_uitgevoerd"] = True
+                print("\nAlle testen geslaagd. Oplevering:")
+            # Before code (not before steps: a check with steps may switch to OradioAP on purpose)
+            if i > 0:
+                self.ensure_reachable(items[i:])
+            self.run_code(what)
+        if "Verbinding" not in self.steps:
+            # CON-02: reachable before every piece of code (a loss is recorded and aborts)
+            self.record_step("Verbinding", PASSED)
+        self.report["alle_stappen_uitgevoerd"] = True
+
+    def all_passed(self) -> bool:
+        """Whether everything so far passed; a check switched off in the config (SKIPPED) does not
+        block the handover."""
+        return (all(s["status"] in (PASSED, SKIPPED) for s in self.steps.values())
+                and all(r["status"] == PASSED for r in self.yaml_results))
+
+    def ensure_reachable(self, remaining: list) -> None:
+        """Raise Aborted (and record CON-02) when the Oradio no longer answers over SSH."""
+        if self.o.run("true", timeout=8)[0] == 0:
+            return
+        skipped = ", ".join(w if s == "code" else w["id"] for _, s, w in remaining)
+        self.record_step("Verbinding", REJECTED, reason="Oradio niet meer bereikbaar via SSH",
+                         niet_uitgevoerd=skipped)
+        raise Aborted(f"Oradio niet meer bereikbaar; niet uitgevoerd: {skipped}")
+
+    def run_steps(self, case: dict) -> None:
+        """A check with steps (oradiotest.testcases). q stops the run, as everywhere else."""
+        values = {"serienummer": self.report.get("serienummer", ""),
+                  "softwareversie": self.report.get("softwareversie", ""),
+                  "testwifi": self.cfg["test_wifi_ssid"]}
+        try:
+            result = tc.execute([case], self.ui, oradio=TestcaseOradio(self), values=values,
+                                raise_on_stop=True)[0]
+        except StopRequested as stop:
+            self.yaml_results.extend(stop.results)
+            raise
+        self.yaml_results.append(result)
+
+    def run_code(self, name: str) -> None:
+        """One method of the acceptance test. An unexpected error does not stop the rest: every
+        check of this method without a result yet becomes incomplete."""
+        try:
+            getattr(self, name)()
+        except (Aborted, KeyboardInterrupt, EOFError):
+            raise
+        except Exception as e:  # pylint: disable=broad-exception-caught  # an error in one test must not stop the rest
+            for c in checks_of(name, self.suite):
+                if c.get("stap") and c["stap"] not in self.steps:
+                    self.record_step(c["stap"], INCOMPLETE, reason=f"fout in het script: {type(e).__name__}: {e}")
+
+    def cleanup_after_interrupt(self) -> bool:
+        """After Ctrl-C or q: ask whether the data collected so far should go. Yes: remove the log archive
+        and write no report; returns True. A copy of the music overview stays, like the PDF on the
+        stick. A second Ctrl-C (or q) counts as no. What already happened on the Oradio itself (fresh
+        start, settings) is not undone."""
+        try:
+            remove = self.yes_no("Verzamelde testgegevens opruimen (logarchief, geen rapport)?")
+        except (KeyboardInterrupt, EOFError):
+            print()
+            remove = False
+        if not remove:
+            return False
+        for f in self.created_files:
+            try:
+                f.unlink()
+                print(f"Verwijderd: {f}")
+            except FileNotFoundError:
+                pass
+            except OSError as e:
+                print(f"Niet verwijderd: {f} ({e})")
+        print("Opgeruimd; er is geen rapport gemaakt.")
+        return True
+
+    def finish(self):
+        """End of the run: the report, the log archive and the music overview."""
+        duration = round(time.monotonic() - self.start, 1)
+        if self.interrupted and self.cleanup_after_interrupt():
+            return
+        if self.suite == "eindcontrole" and not self.handover_done:
+            # Customer wifi, Oradio Identifier, environment and retention belong to the handover of a passed device
+            why = "de test is gestopt" if self.interrupted or "afgebroken" in self.report else "niet alle testen zijn geslaagd"
+            print(f"\nOplevering overgeslagen (klantwifi, RMS-instellingen, muziekoverzicht, testwifi):"
+                  f" {why}.")
+            for key in ("klantwifi", "rms_id", "rms_omgeving", "rms_bewaartermijn", "muziekoverzicht"):
+                self.report[key] = "overgeslagen: test niet volledig geslaagd"
+            tw = self.report.setdefault("testwifi", {"test_wifi_ssid": self.cfg["test_wifi_ssid"],
+                                                     "verwijderen_ingesteld": self.cfg["remove_test_wifi"]})
+            if not self.cfg["remove_test_wifi"]:
+                tw["resultaat"] = "niet verwijderd: remove_test_wifi staat uit"
+            elif tw.get("resultaat", "niet verwijderd") == "niet verwijderd":
+                tw["resultaat"] = "niet verwijderd: test niet volledig geslaagd"
+        tester = ""
+        if not self.interrupted:
+            try:
+                role = "productiemedewerker" if self.suite == "eindcontrole" else "tester"
+                tester = self.ask(f"Naam van de {role} (leeg = overslaan):")
+            except (KeyboardInterrupt, EOFError):
+                print()
+        self.report["duur_s"] = duration
+
+        report = self.make_report(tester or "niet ingesteld")
+        # The logs from before the test are only kept to investigate a test that did not pass
+        archive = self.report.get("logs_voor_test")
+        if report.final_status == PASSED and archive:
+            try:
+                Path(archive).unlink()
+                report.extra["logs_voor_test"] = f"verwijderd: test geslaagd ({Path(archive).name})"
+            except OSError as e:
+                report.extra["logs_voor_test"] = f"{archive} (verwijderen mislukt: {e})"
+        path = report.write(Path(self.cfg["report_folder"]))
+        print("\n" + path.with_suffix(".txt").read_text(encoding="utf-8"))
+        print(f"Rapport: {path.with_suffix('')}.json / .txt / .xlsx")
+        self.final_status = report.final_status
+
+    def without_result(self, report: Report) -> None:
+        """Every check of this run without a result gets one, with the reason: a check never
+        disappears from the report without a word. Checks that are switched off record SKIPPED
+        themselves; what is still missing here was not run, or the code recorded nothing."""
+        handover = {c["id"] for m in after_passed_test() for c in checks_of(m, self.suite)}
+        for c in expected_checks(self.suite, getattr(self.args, "only", None)):
+            if c["id"] in report.checks:
+                continue
+            if not self.report.get("alle_stappen_uitgevoerd"):
+                status, reason = INCOMPLETE, "niet uitgevoerd: " + self.report.get("afgebroken", "de run is niet afgemaakt")
+            elif c["id"] in handover and not self.handover_done:
+                status, reason = SKIPPED, "oplevering alleen na een volledig geslaagde test"
+            else:
+                status, reason = INCOMPLETE, "geen uitslag vastgelegd: fout in de testcode"
+            report.check(c["id"], c["titel"], status, remark=reason)
+
+    def make_report(self, tester: str) -> Report:
+        """The common oradiotest report: every step as a check with a fixed ID; whatever else is
+        in self.report (address, RMS settings, customer wifi, ...) goes into 'extra'."""
+        r = self.report
+        report = Report(
+            suite=self.suite,
+            software={"versie": r.get("softwareversie", "onbekend"), "commit": self.software_commit,
+                      "tests": git_info(REPO)},
+            device={"serienummer": r.get("serienummer", "onbekend"), "hardware": "Oradio4",
+                    "host": self.cfg["host"], "ip": (r.get("adres") or {}).get("ip"),
+                    "python": self.python_on_device, "ssh_hostkey": r.get("ssh_hostkey"),
+                    "boot_id": r.get("boot_id")},
+            interaction="mens via terminal", tested_by=tester,
+            start=self.stamp.astimezone())  # same name as file_name(): one prefix per run
+        for name, step in self.steps.items():
+            cid, title = check_id(name)
+            evidence = {k: v for k, v in step.items() if k not in ("status", "reden", "opmerking", "issue", "t_s")}
+            remark = "\n".join(x for x in (step.get("reden"), step.get("opmerking")) if x)
+            report.check(cid, title, step["status"], duration_s=step.get("t_s"), evidence=evidence, remark=remark,
+                         issue=step.get("issue", ""))
+        for res in self.yaml_results:
+            report.check(res["id"], res["titel"], res["status"], steps=res["stappen"],
+                         remark=res["opmerking"], issue=res["issue"])
+        if r.get("alle_stappen_uitgevoerd"):
+            report.check("RUN-01", titles()["RUN-01"], PASSED)
+        else:
+            report.check("RUN-01", titles()["RUN-01"], INCOMPLETE,
+                         remark=r.get("afgebroken", "niet alle stappen uitgevoerd"))
+        self.without_result(report)
+        skip = {"serienummer", "softwareversie", "ssh_hostkey", "boot_id", "datum_tijd", "stappen"}
+        report.extra = {k: v for k, v in r.items() if k not in skip}
+        address = r.get("adres") or {}
+        if not address:
+            address_text = None
+        elif address.get("ip"):
+            address_text = f"{address.get('host')} = {address['ip']} ({address.get('gevonden')})"
+        else:
+            address_text = f"{address.get('host')}: {address.get('gevonden')}"
+        header = {"Adres": address_text,
+                  "Duur": f"{r.get('duur_s')} s"}
+        if self.suite == "eindcontrole":
+            header.update({"Oradio-ID": r.get("rms_id"), "RMS-Omgeving": r.get("rms_omgeving"),
+                           "Bewaren": r.get("rms_bewaartermijn"), "Klantwifi": r.get("klantwifi"),
+                           "Muziekoverz.": r.get("muziekoverzicht"),
+                           "Testwifi": (r.get("testwifi") or {}).get("resultaat")})
+        if r.get("afgebroken"):
+            header["Afgebroken"] = r["afgebroken"]
+        report.header = {k: v for k, v in header.items() if v}
+        return report

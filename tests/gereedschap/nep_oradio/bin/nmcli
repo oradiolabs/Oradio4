@@ -1,2 +1,0 @@
-#!/bin/bash
-echo "Oradio:wlan0"; [[ "$*" == *TYPE* ]] && echo "Oradio:802-11-wireless"; exit 0

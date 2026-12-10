@@ -1,2 +1,0 @@
-#!/bin/bash
-case "$1" in status) echo "volume:100%";; lsplaylists) echo Favorieten;; -f) echo "Jazz/a.mp3";; esac

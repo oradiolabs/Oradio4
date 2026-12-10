@@ -1,9 +1,0 @@
-id: LOG-01
-titel: Geen foutmeldingen bij het opstarten
-suites: [eindcontrole, functioneel]
-volgorde: 50
-stap: 05 Logs bij opstart
-uitvoering: tests/op_oradio/logs.py::s05_logs_at_start
-verwacht: >-
-  Geen afkeurmeldingen in systeem- en Oradio-log sinds het opstarten; onbekende meldingen
-  beoordeelt de tester.

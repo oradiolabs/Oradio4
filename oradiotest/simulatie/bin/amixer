@@ -1,3 +1,0 @@
-#!/bin/sh
-# Nep-amixer voor de gesimuleerde Oradio: zie _nep.py
-exec "${ORADIOTEST_PYTHON:-python3}" "$(dirname "$0")/_nep.py" amixer "$@"
