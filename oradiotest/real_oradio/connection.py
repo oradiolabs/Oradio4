@@ -51,13 +51,24 @@ def ssh_port_open(ip: str) -> bool:
         return False
 
 
+# A plain host name: labels of letters, digits and hyphens, separated by dots. Only such a name
+# goes to the lookup via Windows, where it is part of a PowerShell command and an argument of ping.exe.
+_PLAIN_HOST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*")
+
+
+def _on_wsl() -> bool:
+    """Whether this runs in WSL (Linux under Windows)."""
+    version_file = Path("/proc/version")
+    return version_file.exists() and "microsoft" in version_file.read_text(encoding="utf-8", errors="ignore").lower()
+
+
 class _Lookup:
     """Looking up the IPv4 addresses of a name, by one or more methods, remembering per method
     what went wrong (for the message when nothing is found).
 
-    Under WSL a .local name is looked up via Windows first: WSL2 does not pass mDNS through, and
-    the lookup in Linux then waits seconds for a DNS timeout. Elsewhere (Linux, macOS) the
-    system's own resolver is used."""
+    Under WSL a plain .local name is looked up via Windows first: WSL2 does not pass mDNS through,
+    and the lookup in Linux then waits seconds for a DNS timeout. Elsewhere (Linux, macOS), and for
+    any other name, the system's own resolver is used: it runs no command."""
 
     def __init__(self, host: str):
         self.host = host
@@ -65,10 +76,7 @@ class _Lookup:
 
     def methods(self) -> tuple[tuple[Callable[[], list[str]], str], ...]:
         """The lookup methods for this name on this computer, in the order to try them."""
-        version_file = Path("/proc/version")
-        is_wsl = version_file.exists() and "microsoft" in version_file.read_text(
-            encoding="utf-8", errors="ignore").lower()
-        if is_wsl and self.host.endswith(".local"):
+        if self.host.endswith(".local") and _PLAIN_HOST.fullmatch(self.host) and _on_wsl():
             return ((self.via_windows, "via Windows (mDNS)"), (self.via_windows_ping, "via Windows-ping"),
                     (self.via_system, "eigen naamopzoeking"))
         return ((self.via_system, "eigen naamopzoeking"),)
@@ -78,7 +86,8 @@ class _Lookup:
         return f"niet gevonden ({'; '.join(self.attempts)})"
 
     def via_windows(self) -> list[str]:
-        """The .NET lookup of Windows (mDNS), from WSL."""
+        """The .NET lookup of Windows (mDNS), from WSL. Only for a plain host name (methods()):
+        it goes into the PowerShell command as text."""
         exe = shutil.which("powershell.exe")
         if not exe:
             self.attempts.append("powershell.exe niet gevonden in PATH")

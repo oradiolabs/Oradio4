@@ -569,3 +569,25 @@ def test_speakers_follow_up(monkeypatch):
     check = make_check(phase_test=False)
     check.check_objects["speakers"].check_phase()
     assert check.ctx.outcomes["Fase luidsprekers"]["status"] == ro.SKIPPED
+
+
+@pytest.mark.check("TST-33")
+@pytest.mark.parametrize("host, via_windows", [
+    ("oradio.local", True),
+    ("oradio-2.local", True),
+    ("oradio.example.com", False),         # not .local: the own resolver suffices
+    ("x'); Start-Process calc; ('.local", False),
+    ("-n.local", False),                   # would be an option of ping.exe
+    ("oradio .local", False),
+    ("oradio..local", False),
+])
+def test_only_plain_names_via_windows(monkeypatch, host, via_windows):
+    """A name goes into the PowerShell command and to ping.exe only when it is a plain host name;
+    any other name is looked up by the own resolver, which runs no command."""
+    from oradiotest.real_oradio import connection  # pylint: disable=import-outside-toplevel
+    monkeypatch.setattr(connection, "_on_wsl", lambda: True)
+    lookup = connection._Lookup(host)  # pylint: disable=protected-access
+    methods = [func.__name__ for func, _ in lookup.methods()]
+    assert ("via_windows" in methods) == via_windows
+    assert ("via_windows_ping" in methods) == via_windows
+    assert methods[-1] == "via_system"
