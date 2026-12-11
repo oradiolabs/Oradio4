@@ -31,6 +31,12 @@ from oradiotest.real_oradio.context import OUTCOME_STILL_REACHABLE, RunContext
 from oradiotest.real_oradio.rms_api import RmsAccess
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED, git_info
 
+# The outcomes this file records: the field uitslag of its checks in tests/catalogue/
+OUTCOME_IDENTITY = "Identiteit"
+OUTCOME_TEST_WIFI = "Testwifi"
+OUTCOME_SOFTWARE_VERSION = "Softwareversie"
+OUTCOME_PYTHON = "Python"
+
 
 def software_commit(gitinfo: str) -> str:
     """The commit of the software on the Oradio, from the gitinfo that oradio_install.sh writes in
@@ -133,9 +139,9 @@ true  # the exit code must reflect the SSH connection, not whether the last look
         print(f"Serienummer: {serial}   Versie: {version}   Netwerk: {info.get('WIFI')}")
         # The serial number comes from the Oradio itself (OTP memory, same source as RMS)
         if re.fullmatch(r"[0-9a-fA-F]{8}", serial):
-            self.record_outcome("Identiteit", PASSED, serienummer=serial)
+            self.record_outcome(OUTCOME_IDENTITY, PASSED, serienummer=serial)
         else:
-            self.record_outcome("Identiteit", REJECTED, reason=f"serienummer niet leesbaar ({serial!r})")
+            self.record_outcome(OUTCOME_IDENTITY, REJECTED, reason=f"serienummer niet leesbaar ({serial!r})")
         self.read_main_values()
         self.rms_setup(info)
 
@@ -145,14 +151,14 @@ true  # the exit code must reflect the SSH connection, not whether the last look
         so the regression must test that one; a patch version only fixes bugs, and an update of the
         OS must not reject the acceptance test."""
         if self.findings.python_on_device is None:
-            self.record_outcome("Python", INCOMPLETE, reason="niet gelezen: 01 Oradio4 is niet afgerond")
+            self.record_outcome(OUTCOME_PYTHON, INCOMPLETE, reason="niet gelezen: 01 Oradio4 is niet afgerond")
             return
         expected = (REPO / ".python-version").read_text(encoding="utf-8").strip()
         evidence = {"oradio": self.findings.python_on_device, "verwacht": f"{minor_version(expected)}.x"}
         if minor_version(self.findings.python_on_device) == minor_version(expected):
-            self.record_outcome("Python", PASSED, **evidence)
+            self.record_outcome(OUTCOME_PYTHON, PASSED, **evidence)
         else:
-            self.record_outcome("Python", REJECTED, reason=f"Python {self.findings.python_on_device or '?'} op de Oradio,"
+            self.record_outcome(OUTCOME_PYTHON, REJECTED, reason=f"Python {self.findings.python_on_device or '?'} op de Oradio,"
                              f" {minor_version(expected)}.x verwacht", **evidence)
 
     def check_software_version(self):
@@ -165,7 +171,7 @@ true  # the exit code must reflect the SSH connection, not whether the last look
         the tests come from another commit than the software on the Oradio."""
         version = self.run_data.get("softwareversie")
         if version is None:
-            self.record_outcome("Softwareversie", INCOMPLETE, reason="niet gelezen: 01 Oradio4 is niet afgerond")
+            self.record_outcome(OUTCOME_SOFTWARE_VERSION, INCOMPLETE, reason="niet gelezen: 01 Oradio4 is niet afgerond")
             return
         tests = git_info(REPO).get("commit", "")
         evidence = {"versie": version, "commit": self.findings.software_commit or "onbekend", "tests_commit": tests}
@@ -174,29 +180,29 @@ true  # the exit code must reflect the SSH connection, not whether the last look
             evidence["opmerking"] = f"tests van commit {tests}, software van commit {self.findings.software_commit}"
         if self.suite != "eindcontrole":
             if version == "ongeldig" or "?" in version:
-                self.record_outcome("Softwareversie", INCOMPLETE, reason="softwareversie niet leesbaar", **evidence)
+                self.record_outcome(OUTCOME_SOFTWARE_VERSION, INCOMPLETE, reason="softwareversie niet leesbaar", **evidence)
             else:
-                self.record_outcome("Softwareversie", PASSED, **evidence)
+                self.record_outcome(OUTCOME_SOFTWARE_VERSION, PASSED, **evidence)
             return
         evidence.pop("opmerking", None)   # the acceptance test judges the commits itself
         release = release_tag(self.software_gitinfo)
         tag, clean = checkout_tag(REPO)
         evidence.update(release=release or None, tests_tag=tag or None, tests_zonder_wijzigingen=clean)
         if not release:
-            self.record_outcome("Softwareversie", REJECTED,
+            self.record_outcome(OUTCOME_SOFTWARE_VERSION, REJECTED,
                              reason="de Oradio draait geen release (alleen een release-tag is goedgekeurd)", **evidence)
         elif tag != release or not clean:
-            self.record_outcome("Softwareversie", INCOMPLETE,
+            self.record_outcome(OUTCOME_SOFTWARE_VERSION, INCOMPLETE,
                              reason=f"de tests komen niet van release {release}: draai de eindcontrole vanuit "
                              f"een checkout van die tag zonder lokale wijzigingen (git checkout {release})",
                              **evidence)
         else:
-            self.record_outcome("Softwareversie", PASSED, **evidence)
+            self.record_outcome(OUTCOME_SOFTWARE_VERSION, PASSED, **evidence)
 
     def check_test_wifi(self):
         """NET-01, with the active wifi check_connection_identity read."""
         if self.active_wifi is None:
-            self.record_outcome("Testwifi", INCOMPLETE, reason="niet gelezen: 01 Oradio4 is niet afgerond")
+            self.record_outcome(OUTCOME_TEST_WIFI, INCOMPLETE, reason="niet gelezen: 01 Oradio4 is niet afgerond")
             return
         self.test_wifi_check(self.active_wifi)
 
@@ -212,17 +218,17 @@ true  # the exit code must reflect the SSH connection, not whether the last look
         if not remove:
             self.run_data["testwifi"]["resultaat"] = "niet verwijderd: remove_test_wifi staat uit"
         if not ssid and not remove:
-            self.record_outcome("Testwifi", SKIPPED, reason="test_wifi_ssid is leeg in de config",
+            self.record_outcome(OUTCOME_TEST_WIFI, SKIPPED, reason="test_wifi_ssid is leeg in de config",
                              actief_netwerk=active or None)
             return
         if not ssid:
             reason = "remove_test_wifi staat aan, maar test_wifi_ssid is leeg"
             self.run_data["testwifi"]["resultaat"] = f"niet verwijderd: {reason}"
-            self.record_outcome("Testwifi", INCOMPLETE, reason=reason)
+            self.record_outcome(OUTCOME_TEST_WIFI, INCOMPLETE, reason=reason)
         elif active != ssid:
             reason = f"Oradio niet verbonden met '{ssid}' (actief: {active or 'geen'})"
             if remove:
                 self.run_data["testwifi"]["resultaat"] = f"niet verwijderd: {reason}"
-            self.record_outcome("Testwifi", REJECTED, reason=reason, actief_netwerk=active or None)
+            self.record_outcome(OUTCOME_TEST_WIFI, REJECTED, reason=reason, actief_netwerk=active or None)
         else:
-            self.record_outcome("Testwifi", PASSED, actief_netwerk=active)
+            self.record_outcome(OUTCOME_TEST_WIFI, PASSED, actief_netwerk=active)

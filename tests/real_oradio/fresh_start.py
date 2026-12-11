@@ -28,6 +28,9 @@ from oradiotest.log_contract import STARTUP_WEB_SERVICE
 from oradiotest.real_oradio.check import Check
 from oradiotest.report import PASSED, REJECTED, SKIPPED
 
+# The outcomes this file records: the field uitslag of its checks in tests/catalogue/
+OUTCOME_FRESH_START = "Verse start"
+
 
 class FreshStart(Check):
     """Checks: Fresh start."""
@@ -40,7 +43,7 @@ class FreshStart(Check):
         restart, and install/usb_sync are the history of the device.
         Everything first goes as an archive to the test computer; if that fails, nothing is erased."""
         if not self.cfg["fresh_start"]:
-            self.record_outcome("Verse start", SKIPPED,
+            self.record_outcome(OUTCOME_FRESH_START, SKIPPED,
                              reason="fresh_start staat uit in de config; de checks lezen de logs sinds de boot")
             return
         # 1. Archive of all logs to the test computer
@@ -56,7 +59,7 @@ class FreshStart(Check):
             self.run_data["logs_voor_test"] = str(archive)
         except (ValueError, IndexError) as e:
             # Nothing is erased without a copy: no fresh start, the other tests use the logs since boot
-            self.record_outcome("Verse start", REJECTED, reason=f"logs niet veiliggesteld ({e}); geen verse start, niets gewist")
+            self.record_outcome(OUTCOME_FRESH_START, REJECTED, reason=f"logs niet veiliggesteld ({e}); geen verse start, niets gewist")
             return
         # 2. Stop, empty, start
         print("Verse start: Oradio en MPD worden herstart, wacht op het startgeluid...")
@@ -90,7 +93,7 @@ class FreshStart(Check):
         code, out = self.r(script, 60)
         m = re.search(r"EPOCH=(\d+)", out)
         if code != 0 or not m or "KLAAR" not in out:
-            self.record_outcome("Verse start", REJECTED, reason="herstart mislukt", uitvoer=out[-300:])
+            self.record_outcome(OUTCOME_FRESH_START, REJECTED, reason="herstart mislukt", uitvoer=out[-300:])
             return
         self.findings.start_epoch = int(m.group(1))
         not_active = re.findall(r"NIET_ACTIEF=(\S+)", out)
@@ -105,6 +108,6 @@ class FreshStart(Check):
         duration = round(time.monotonic() - t0, 1)
         if ok:
             time.sleep(2)  # let the start sound and the transition to Idle finish
-            self.record_outcome("Verse start", PASSED, opstartduur_s=duration, archief=str(archive))
+            self.record_outcome(OUTCOME_FRESH_START, PASSED, opstartduur_s=duration, archief=str(archive))
         else:
-            self.record_outcome("Verse start", REJECTED, reason=f"opstart niet binnen {limit} s afgerond", archief=str(archive))
+            self.record_outcome(OUTCOME_FRESH_START, REJECTED, reason=f"opstart niet binnen {limit} s afgerond", archief=str(archive))

@@ -23,7 +23,7 @@ Created on December 9, 2026
 
       uitvoering   pytest test against the simulation   tests/simulated_oradio/test_volume.py::test_knob_broken
                    Python code on a real Oradio          tests/real_oradio/volume.py::check_volume
-                   (one, or a list; the framework checks CON-01, ID-02, CON-02 and RUN-01 point
+                   (one, or a list; the framework checks CON-01, ID-01, ID-02, CON-02 and RUN-01 point
                    to oradiotest/real_oradio/)
       stappen      steps on a real Oradio, carried out by oradiotest.testcases
 

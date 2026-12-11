@@ -37,11 +37,15 @@ from oradiotest.real_oradio.choose import Choosing
 from oradiotest.real_oradio.config import DEFAULT_CONFIG, REPO, merge_config
 from oradiotest.real_oradio.connection import Aborted, NotChosen
 from oradiotest.real_oradio.context import (
+    OUTCOME_RUN_COMPLETE,
     OUTCOME_STILL_REACHABLE,
     HandoverRunDataKey,
     RunContext,
 )
-from oradiotest.real_oradio.music_overview import prepare_music_overview
+from oradiotest.real_oradio.music_overview import (
+    OUTCOME_MUSIC_OVERVIEW,
+    prepare_music_overview,
+)
 from oradiotest.real_oradio.plan import (
     after_passed_test,
     check_id,
@@ -49,7 +53,6 @@ from oradiotest.real_oradio.plan import (
     expected_checks,
     in_suite,
     plan,
-    titles,
 )
 from oradiotest.real_oradio.terminal import Ticker, password_input, read_line
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED, Report, git_info
@@ -123,7 +126,7 @@ def start(args, suite: str) -> int:
     script = cfg["music_overview"]["script"]
     if not re.match(r"https?://", script) and not Path(script).is_absolute():
         cfg["music_overview"]["script"] = str(REPO / script)
-    if not in_suite("HND-05", suite):
+    if not in_suite(check_id(OUTCOME_MUSIC_OVERVIEW)[0], suite):
         cfg["music_overview"]["enabled"] = False   # the music overview belongs to the handover
 
     name = "Eindcontrole" if suite == "eindcontrole" else "Functionele test"
@@ -365,9 +368,9 @@ class Run:
             report.check(res["id"], res["titel"], res["status"], steps=res["stappen"],
                          remark=res["opmerking"], issue=res["issue"])
         if r.get("alle_stappen_uitgevoerd"):
-            report.check("RUN-01", titles()["RUN-01"], PASSED)
+            report.check(*check_id(OUTCOME_RUN_COMPLETE), PASSED)
         else:
-            report.check("RUN-01", titles()["RUN-01"], INCOMPLETE,
+            report.check(*check_id(OUTCOME_RUN_COMPLETE), INCOMPLETE,
                          remark=r.get("afgebroken", "niet alle stappen uitgevoerd"))
         self.without_result(report)
         skip = {"serienummer", "softwareversie", "ssh_hostkey", "boot_id", "datum_tijd", "stappen"}

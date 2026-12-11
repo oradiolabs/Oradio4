@@ -26,6 +26,8 @@ from oradiotest.log_contract import WEB_ACTIVE, WEB_COMMAND, WEB_IDLE, WEB_PAGE_
 from oradiotest.real_oradio.check import Check
 from oradiotest.report import PASSED, REJECTED
 
+# The outcomes this file records: the field uitslag of its checks in tests/catalogue/
+OUTCOME_WEB_INTERFACE = "Webinterface"
 # The log messages this check waits for, from the log contract
 WAITED_FOR = (WEB_ACTIVE.text, WEB_PAGE_SERVED.text, WEB_COMMAND.filled(command="play"), WEB_IDLE.text)
 
@@ -54,13 +56,13 @@ class Web(Check):
             time.sleep(2)
         back_s = round(time.monotonic() - wait_start, 1)
         if not back:
-            self.record_outcome("Webinterface", REJECTED, reason=f"Oradio niet binnen {limit} s terug op testwifi",
+            self.record_outcome(OUTCOME_WEB_INTERFACE, REJECTED, reason=f"Oradio niet binnen {limit} s terug op testwifi",
                              gehoord=heard)
             return
         ok, evidence = self.wait_for_log(list(WAITED_FOR), t0, 5)
         if ok and heard:
-            self.record_outcome("Webinterface", PASSED, log=evidence, terug_op_testwifi_s=back_s)
+            self.record_outcome(OUTCOME_WEB_INTERFACE, PASSED, log=evidence, terug_op_testwifi_s=back_s)
         else:
-            self.record_outcome("Webinterface", REJECTED,
+            self.record_outcome(OUTCOME_WEB_INTERFACE, REJECTED,
                              reason="niet gehoord" if not heard else "verwachte logmelding niet gezien",
                              log=evidence, gehoord=heard, terug_op_testwifi_s=back_s)

@@ -42,6 +42,8 @@ def fetch_tool(script_source: str, filename: str) -> bytes:
     return (Path(os.path.expanduser(script_source)).parent / filename).read_bytes()
 
 
+# The outcome of the music overview: the uitslag of its check (HND-05) in the catalogue
+OUTCOME_MUSIC_OVERVIEW = "Muziekoverzicht"
 MUSIC_OVERVIEW_PACKAGES = ["python3-reportlab", "fonts-dejavu-core"]
 
 SYSTEM_PYTHON = "/usr/bin/python3"   # the interpreter USB_Muziek2pdf.sh calls

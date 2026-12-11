@@ -27,6 +27,8 @@ from oradiotest.patterns import matches
 from oradiotest.real_oradio.check import Check
 from oradiotest.report import PASSED, REJECTED
 
+# The outcomes this file records: the field uitslag of its checks in tests/catalogue/
+OUTCOME_BUTTONS = "Knoppen"
 # (label for the tester, message on the bus, state that follows)
 BUTTONS = [("Play", "ButtonPlay", "StatePlay"),
            ("1", "ButtonPreset1", "StatePreset1"),
@@ -61,11 +63,11 @@ class Buttons(Check):
         led = self.judge("Brandde bij elke knop de juiste LED, en hoorde je bij Play, 1, 2 en 3 muziek?")
         evidence: dict[str, Any] = {"knoppen": per_button, "mpc_na_stop": mpc.splitlines()[:2], "leds_bevestigd": led}
         if missing:
-            self.record_outcome("Knoppen", REJECTED,
+            self.record_outcome(OUTCOME_BUTTONS, REJECTED,
                              reason=f"geen knopdruk of toestand in de log voor: {', '.join(missing)}", **evidence)
         elif not silent:
-            self.record_outcome("Knoppen", REJECTED, reason="muziek speelt nog na Stop", **evidence)
+            self.record_outcome(OUTCOME_BUTTONS, REJECTED, reason="muziek speelt nog na Stop", **evidence)
         elif not led:
-            self.record_outcome("Knoppen", REJECTED, reason="LED of geluid niet in orde", **evidence)
+            self.record_outcome(OUTCOME_BUTTONS, REJECTED, reason="LED of geluid niet in orde", **evidence)
         else:
-            self.record_outcome("Knoppen", PASSED, **evidence)
+            self.record_outcome(OUTCOME_BUTTONS, PASSED, **evidence)

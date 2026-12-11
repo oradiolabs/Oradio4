@@ -38,7 +38,12 @@ from oradiotest.real_oradio.connection import (
     resolve_all,
     sort_probes,
 )
-from oradiotest.real_oradio.context import OUTCOME_CONNECTION, RunContext
+from oradiotest.real_oradio.context import (
+    OUTCOME_CONNECTION,
+    OUTCOME_LEDS_BLINKING,
+    OUTCOME_ORADIO4,
+    RunContext,
+)
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 
 
@@ -169,14 +174,14 @@ class Choosing:
         # CON-01: found on the network and logged in via SSH (the probe ran over SSH)
         self.ctx.record_outcome(OUTCOME_CONNECTION, PASSED, adres=self.ctx.run_data["adres"])
         # ID-01: the probe found ~/Oradio4 on it; another Oradio version is never a candidate
-        self.ctx.record_outcome("Oradio4", PASSED, hostnaam=chosen.get("hostnaam"))
+        self.ctx.record_outcome(OUTCOME_ORADIO4, PASSED, hostnaam=chosen.get("hostnaam"))
         # ID-02: the tester saw this Oradio blink and chose it. Without pinctrl there was nothing to
         # see, so the check is incomplete (and the handover does not happen).
         if chosen["knipperen"]:
-            self.ctx.record_outcome("Leds knipperen", PASSED, gekozen=self.ctx.run_data["zoeken"]["gekozen"],
+            self.ctx.record_outcome(OUTCOME_LEDS_BLINKING, PASSED, gekozen=self.ctx.run_data["zoeken"]["gekozen"],
                              led_pins=chosen["led_pins"], led_pins_bron=chosen["led_pins_bron"])
         else:
-            self.ctx.record_outcome("Leds knipperen", INCOMPLETE, reason="knipperen niet mogelijk (pinctrl werkt niet)",
+            self.ctx.record_outcome(OUTCOME_LEDS_BLINKING, INCOMPLETE, reason="knipperen niet mogelijk (pinctrl werkt niet)",
                              gekozen=self.ctx.run_data["zoeken"]["gekozen"])
 
     def blink_until_answer(self, o: Oradio, question: str, pins: list[int]) -> bool:

@@ -32,6 +32,10 @@ from typing import Any
 from oradiotest.real_oradio.check import Check
 from oradiotest.report import PASSED, REJECTED, SKIPPED
 
+# The outcomes this file records: the field uitslag of its checks in tests/catalogue/
+OUTCOME_SPEAKERS = "Luidsprekers"
+OUTCOME_SPEAKER_PHASE = "Fase luidsprekers"
+
 
 def phase_wav(frequency: float, duration: float, polarity: int, rate: int = 48000) -> bytes:
     """Stereo WAV with a tone on both channels; polarity -1 puts the right channel in antiphase.
@@ -104,9 +108,9 @@ class Speakers(Check):
             evidence = {"links": left, "rechts": right}
             all_answers = [left, right]
         if all(all_answers):
-            self.record_outcome("Luidsprekers", PASSED, **evidence)
+            self.record_outcome(OUTCOME_SPEAKERS, PASSED, **evidence)
         else:
-            self.record_outcome("Luidsprekers", REJECTED, reason="luidspreker niet (correct) hoorbaar", **evidence)
+            self.record_outcome(OUTCOME_SPEAKERS, REJECTED, reason="luidspreker niet (correct) hoorbaar", **evidence)
 
     def check_phase(self):
         """SPK-02. Antiphase: the same tone on both channels, first in phase, then in antiphase.
@@ -114,7 +118,7 @@ class Speakers(Check):
         has reversed polarity, it is the other way round. The tone is generated on the test computer and
         played directly via SSH with aplay: no file ends up on the Oradio."""
         if not self.cfg["phase_test"]:
-            self.record_outcome("Fase luidsprekers", SKIPPED, reason="phase_test staat uit in de config")
+            self.record_outcome(OUTCOME_SPEAKER_PHASE, SKIPPED, reason="phase_test staat uit in de config")
             return
         f = self.cfg["phase_test_frequency_hz"]
         duration = self.cfg["phase_test_duration_s"]
@@ -134,9 +138,9 @@ class Speakers(Check):
             self.follow_up()
         evidence = {"frequentie_hz": f, "aplay_code": results, "eerste_voller": a}
         if a:
-            self.record_outcome("Fase luidsprekers", PASSED, **evidence)
+            self.record_outcome(OUTCOME_SPEAKER_PHASE, PASSED, **evidence)
         else:
-            self.record_outcome("Fase luidsprekers", REJECTED, reason="luidsprekers mogelijk in tegenfase aangesloten",
+            self.record_outcome(OUTCOME_SPEAKER_PHASE, REJECTED, reason="luidsprekers mogelijk in tegenfase aangesloten",
                              **evidence)
 
     def play_wav(self, data: bytes, timeout: float) -> tuple[int, str]:

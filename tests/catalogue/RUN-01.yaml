@@ -8,3 +8,4 @@ suites: [eindcontrole, functioneel]
 volgorde: 0
 
 uitvoering: oradiotest/real_oradio/run.py::run
+uitslag: Alle stappen uitgevoerd

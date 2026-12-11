@@ -26,6 +26,9 @@ from dataclasses import dataclass
 from oradiotest.real_oradio.check import Check
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 
+# The outcomes this file records: the field uitslag of its checks in tests/catalogue/
+OUTCOME_LIGHT_SENSOR = "Lichtsensor"
+
 
 @dataclass
 class LightReadings:
@@ -82,7 +85,7 @@ class Light(Check):
         """The light sensor sees dark when covered, and the backlight dims (limits from
         Main/backlight_service.py on the Oradio)."""
         if not self.findings.main:
-            self.record_outcome("Lichtsensor", INCOMPLETE, reason=f"waarden uit Main/ niet te lezen ({self.findings.main_error})")
+            self.record_outcome(OUTCOME_LIGHT_SENSOR, INCOMPLETE, reason=f"waarden uit Main/ niet te lezen ({self.findings.main_error})")
             return
 
         def measure(n=3):
@@ -107,4 +110,4 @@ class Light(Check):
         status, reason = light_verdict(LightReadings(uncovered, covered, dac_uncovered, dac_covered, seen), limits)
         evidence = {"licht_open": uncovered, "licht_afgedekt": covered, "dac_open": dac_uncovered, "dac_afgedekt": dac_covered,
                     "achtergrondlicht_gezien": seen, "grenzen_uit_main": limits}
-        self.record_outcome("Lichtsensor", status, **({"reden": reason} if reason else {}), **evidence)
+        self.record_outcome(OUTCOME_LIGHT_SENSOR, status, **({"reden": reason} if reason else {}), **evidence)

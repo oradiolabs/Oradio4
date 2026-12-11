@@ -171,8 +171,10 @@ def test_catalogue_and_code():  # pylint: disable=too-many-locals,too-many-branc
     # 4. Every outcome name the code records belongs to a check; and every 'uitslag' in the
     #    catalogue occurs in the code (otherwise nobody records that outcome)
     source = "".join(p.read_text(encoding="utf-8") for m in catalogue.CODE_FOLDERS for p in sorted((REPO / m).glob("*.py")))
-    recorded = set(re.findall(r'record_outcome\(\s*"([^"]+)"', source))
-    recorded |= set(re.findall(r'classify_logs\(\s*"([^"]+)"', source))
+    recorded = set(re.findall(r'^OUTCOME_\w+ = "([^"]+)"', source, re.MULTILINE))
+    literal = set(re.findall(r'(?:record_outcome|classify_logs)\(\s*"([^"]+)"', source))
+    errors += [f"uitslag '{n}' als tekst vastgelegd: gebruik een OUTCOME_-constante" for n in sorted(literal)]
+    recorded |= literal
     outcomes = {c["uitslag"] for c in checks.values() if c.get("uitslag")}
     where = " en ".join(f"{m}/" for m in catalogue.CODE_FOLDERS)
     errors += [f"{where} leggen '{n}' vast, maar geen check heeft die uitslag" for n in sorted(recorded - outcomes)]

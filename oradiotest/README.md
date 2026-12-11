@@ -92,7 +92,7 @@ Two words have one meaning each, in the catalogue and in the code:
 
 - **stap** (step): one step in `stappen` of a check, that a tester goes through
   (`oradiotest/testcases.py`). The results of the checks with steps are `step_results`.
-- **uitslag** (outcome): what code on a real Oradio records with `record_outcome(name, status, ...)`;
+- **uitslag** (outcome): what code on a real Oradio records with `record_outcome(OUTCOME_..., status, ...)`;
   the field `uitslag` of a check is that name. The outcomes of a run are `outcomes`.
 
 `Report` (`oradiotest/report.py`) is the report; what the run collects for it on the way (serial
@@ -158,10 +158,12 @@ of another check file.
 ```python
 from oradiotest.real_oradio.check import Check
 
+OUTCOME_VOLUME = "Volume"   # the uitslag of VOL-01 in the catalogue
+
 class Volume(Check):
     def check_volume(self):
         ...
-        self.record_outcome("Volume", PASSED if good else REJECTED, reason=reason)
+        self.record_outcome(OUTCOME_VOLUME, PASSED if good else REJECTED, reason=reason)
 ```
 
 `reason` and `remark` go into the report as `reden` and `opmerking`; every other keyword of

@@ -37,10 +37,14 @@ from oradiotest.real_oradio.plan import check_id
 from oradiotest.real_oradio.shell import OradioShell
 from oradiotest.real_oradio.terminal import read_line
 
-# The outcome names of the connection checks (the uitslag of CON-01 and CON-02 in the catalogue):
-# found and logged in before the test, and still reachable before every piece of code during it
+# The outcomes the framework records (the uitslag of these checks in the catalogue): found and
+# logged in before the test (CON-01), still reachable before every piece of code during it
+# (CON-02), an Oradio4 (ID-01), its leds blinked while choosing (ID-02), every step done (RUN-01)
 OUTCOME_CONNECTION = "Verbinding"
 OUTCOME_STILL_REACHABLE = "Verbinding tijdens test"
+OUTCOME_ORADIO4 = "Oradio4"
+OUTCOME_LEDS_BLINKING = "Leds knipperen"
+OUTCOME_RUN_COMPLETE = "Alle stappen uitgevoerd"
 
 
 # The keys of run_data that the handover fills from a setting in RMS

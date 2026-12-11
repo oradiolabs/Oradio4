@@ -55,21 +55,26 @@ stappen:
 
 For what needs calculation, repetition or waiting for a state. The code is a method in
 `tests/real_oradio/<subject>.py` (in the class of that file) and records the outcome with
-`self.record_outcome("<uitslag>", …)`. A new subject is a new file with a class.
+`self.record_outcome(OUTCOME_..., …)`, with the name as a constant at the top of the file
+(regression test TST-03 refuses a name written in the call itself). A new subject is a new file
+with a class.
 
 ```python
 # tests/real_oradio/system.py
 from oradiotest.report import PASSED, REJECTED
 from oradiotest.real_oradio.check import Check
 
+# The outcomes this file records: the field uitslag of its checks in tests/catalogue/
+OUTCOME_UNDERVOLTAGE = "Naam van de uitslag"
+
 
 class System(Check):
     def check_name(self):
         _, out = self.r("vcgencmd get_throttled", 5)    # command on the Oradio: (code, output)
         if out.strip().endswith("0x0"):
-            self.record_outcome("Naam van de uitslag", PASSED, throttled=out.strip())
+            self.record_outcome(OUTCOME_UNDERVOLTAGE, PASSED, throttled=out.strip())
         else:
-            self.record_outcome("Naam van de uitslag", REJECTED, reason=f"onderspanning: {out.strip()}")
+            self.record_outcome(OUTCOME_UNDERVOLTAGE, REJECTED, reason=f"onderspanning: {out.strip()}")
 ```
 
 ```yaml
@@ -83,7 +88,7 @@ suites: [eindcontrole, functioneel]
 volgorde: 33
 
 uitvoering: tests/real_oradio/system.py::check_name   # checks with the same method share it
-uitslag: Naam van de uitslag         # exactly the name in record_outcome(...)
+uitslag: Naam van de uitslag         # exactly the text of the OUTCOME_ constant
 ```
 
 ## Template: test against the simulation

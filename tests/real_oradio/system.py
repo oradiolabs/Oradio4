@@ -28,6 +28,10 @@ from oradiotest.patterns import matches
 from oradiotest.real_oradio.check import Check
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 
+# The outcomes this file records: the field uitslag of its checks in tests/catalogue/
+OUTCOME_POWER = "Voeding"
+OUTCOME_STORAGE = "Opslag"
+OUTCOME_SERVICES = "Diensten"
 # HUSB238 PD_STATUS0 decoding (see Main/power_service.py)
 
 PD_VOLT = {0b0001: 5, 0b0010: 9, 0b0011: 12}
@@ -61,14 +65,14 @@ class System(Check):
         # is extra evidence, but log rotation may have removed it when the Oradio has been on for
         # longer. A missing log line is then not an error.
         if throttled is not None and throttled & 0x50005:
-            self.record_outcome("Voeding", REJECTED, reason="onderspanning/throttling sinds boot", **evidence)
+            self.record_outcome(OUTCOME_POWER, REJECTED, reason="onderspanning/throttling sinds boot", **evidence)
         elif log_error or (volt is not None and volt != want):
-            self.record_outcome("Voeding", REJECTED, reason=f"contract {volt}V, verwacht {want}V", **evidence)
+            self.record_outcome(OUTCOME_POWER, REJECTED, reason=f"contract {volt}V, verwacht {want}V", **evidence)
         elif volt == want or (volt is None and log_ok):
             remark = "" if log_ok else "opstartregel niet meer in log (geroteerd); register is leidend"
-            self.record_outcome("Voeding", PASSED, remark=remark, **evidence)
+            self.record_outcome(OUTCOME_POWER, PASSED, remark=remark, **evidence)
         else:
-            self.record_outcome("Voeding", INCOMPLETE, reason=f"PD-register niet leesbaar en geen {want}V-logregel", **evidence)
+            self.record_outcome(OUTCOME_POWER, INCOMPLETE, reason=f"PD-register niet leesbaar en geen {want}V-logregel", **evidence)
         self.run_data["i2c_start"] = i2c
 
     def check_services(self):
@@ -81,11 +85,11 @@ class System(Check):
         state_err = [r for r in lines if matches(r, [STATE_ERROR.text])]
         failed = self.failed_units()
         if not_ok or state_err or failed or d.get("NRESTART", "0") not in ("0", ""):
-            self.record_outcome("Diensten", REJECTED, reason=f"niet actief: {not_ok}, mislukt: {failed}, "
+            self.record_outcome(OUTCOME_SERVICES, REJECTED, reason=f"niet actief: {not_ok}, mislukt: {failed}, "
                              f"StateError: {len(state_err)}, herstarts: {d.get('NRESTART')}", diensten=d,
                              mislukte_diensten=failed)
         else:
-            self.record_outcome("Diensten", PASSED, diensten=d)
+            self.record_outcome(OUTCOME_SERVICES, PASSED, diensten=d)
 
     def check_storage(self):
         """STO-01: root file system writable and enough free space."""
@@ -95,10 +99,10 @@ class System(Check):
         free_mb = int(d["FREE_KB"]) // 1024 if d.get("FREE_KB", "").isdigit() else None
         evidence: dict[str, Any] = {"opties": d.get("OPTIONS"), "vrij_mb": free_mb}
         if "rw" not in options:
-            self.record_outcome("Opslag", REJECTED, reason="root-bestandssysteem niet schrijfbaar", **evidence)
+            self.record_outcome(OUTCOME_STORAGE, REJECTED, reason="root-bestandssysteem niet schrijfbaar", **evidence)
         elif free_mb is None:
-            self.record_outcome("Opslag", INCOMPLETE, reason="vrije ruimte niet leesbaar", **evidence)
+            self.record_outcome(OUTCOME_STORAGE, INCOMPLETE, reason="vrije ruimte niet leesbaar", **evidence)
         elif free_mb < self.cfg["min_free_disk_mb"]:
-            self.record_outcome("Opslag", REJECTED, reason=f"te weinig vrije ruimte ({free_mb} MB)", **evidence)
+            self.record_outcome(OUTCOME_STORAGE, REJECTED, reason=f"te weinig vrije ruimte ({free_mb} MB)", **evidence)
         else:
-            self.record_outcome("Opslag", PASSED, **evidence)
+            self.record_outcome(OUTCOME_STORAGE, PASSED, **evidence)

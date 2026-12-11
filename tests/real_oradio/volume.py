@@ -29,6 +29,8 @@ from oradiotest.real_oradio.check import Check
 from oradiotest.real_oradio.shell import MIXER_CGET
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 
+# The outcomes this file records: the field uitslag of its checks in tests/catalogue/
+OUTCOME_VOLUME = "Volume"
 # Measure the volume knob (MCP3021 at 0x4D) and the mixer value together, about 5 times per second.
 # Per line: "<adc> <mixer>" (-1 if a measurement fails). Read only.
 VOLUME_PY = r'''
@@ -143,7 +145,7 @@ class Volume(Check):
         try:
             limits = self.volume_limits()
         except ValueError as e:
-            self.record_outcome("Volume", INCOMPLETE, reason=str(e))
+            self.record_outcome(OUTCOME_VOLUME, INCOMPLETE, reason=str(e))
             return
         v = {**self.cfg["volume"], **limits}
         self.ask("Druk op Play en wacht tot je muziek hoort. Druk dan op Enter")
@@ -161,12 +163,12 @@ class Volume(Check):
         evidence = {"metingen": len(watch.points), "zachter_gezien": watch.down, "harder_gezien": watch.up,
                     "gehoord": heard, "grenzen_uit_main": limits, **measured}
         if measured["metingen_geldig"] < 5:
-            self.record_outcome("Volume", INCOMPLETE, reason="te weinig metingen",
+            self.record_outcome(OUTCOME_VOLUME, INCOMPLETE, reason="te weinig metingen",
                              uitvoer="".join(watch.raw)[-300:], **evidence)
         elif not errors and followed and heard:
-            self.record_outcome("Volume", PASSED, **evidence)
+            self.record_outcome(OUTCOME_VOLUME, PASSED, **evidence)
         else:
-            self.record_outcome("Volume", REJECTED,
+            self.record_outcome(OUTCOME_VOLUME, REJECTED,
                              reason="; ".join(errors) or "hoorbaar volume volgde de knop niet, of vervormd", **evidence)
 
     def watch_knob(self, v: dict) -> tuple[KnobWatch, bool]:

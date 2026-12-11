@@ -33,10 +33,20 @@ from typing import Any
 
 from oradiotest.real_oradio import music_overview
 from oradiotest.real_oradio.context import RmsRunDataKey
-from oradiotest.real_oradio.music_overview import DEJAVU, fetch_tool
+from oradiotest.real_oradio.music_overview import (
+    DEJAVU,
+    OUTCOME_MUSIC_OVERVIEW,
+    fetch_tool,
+)
 from oradiotest.real_oradio.rms_api import RmsAccess, RmsSetting, http_error_text
 from oradiotest.real_oradio.terminal import read_line
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED
+
+# The outcomes this file records: the field uitslag of its checks in tests/catalogue/
+OUTCOME_CUSTOMER_WIFI = "Klantwifi"
+OUTCOME_RMS_IDENTIFIER = "Oradio Identifier"
+OUTCOME_RMS_ENVIRONMENT = "Omgeving"
+OUTCOME_RMS_RETENTION = "Bewaartermijn"
 
 
 def copy_music_layout(music: Path, names: bytes) -> None:
@@ -100,7 +110,7 @@ class Handover(RmsAccess):
         ssid = self.ask("Wifi-netwerk (SSID) van de klant (leeg = overslaan):")
         if not ssid:
             self.run_data["klantwifi"] = "niet ingesteld (geen SSID opgegeven)"
-            self.record_outcome("Klantwifi", SKIPPED,
+            self.record_outcome(OUTCOME_CUSTOMER_WIFI, SKIPPED,
                              reason="geen SSID opgegeven; de klant stelt de wifi zelf in via OradioAP")
             return
         password = read_line(f">> Wachtwoord van '{ssid}' (leeg = open netwerk): ")
@@ -128,10 +138,10 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         if d.get("RC") == "0" and d.get("PSK_OK") == "ja" and ssid_nm == ssid and d.get("AUTOCONNECT") == "yes":
             # The name of the customer network does not go into the report (see report.mask)
             self.run_data["klantwifi"] = "ingesteld"
-            self.record_outcome("Klantwifi", PASSED, **evidence)
+            self.record_outcome(OUTCOME_CUSTOMER_WIFI, PASSED, **evidence)
         else:
             self.run_data["klantwifi"] = "opslaan mislukt"
-            self.record_outcome("Klantwifi", REJECTED, reason="profiel niet (correct) opgeslagen", **evidence)
+            self.record_outcome(OUTCOME_CUSTOMER_WIFI, REJECTED, reason="profiel niet (correct) opgeslagen", **evidence)
 
     # Environments and retentions as RMS offers them (site/forms/serial.xml), with the Dutch names
     # from its language file
@@ -143,16 +153,16 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
 
     def handover_identifier(self):
         """HND-02: the Oradio Identifier in RMS."""
-        self.rms_setting("identification", "Oradio Identifier", "rms_id", lambda v: v,
+        self.rms_setting("identification", OUTCOME_RMS_IDENTIFIER, "rms_id", lambda v: v,
                          lambda hint: self.ask(f"Oradio Identifier ({hint}):"))
 
     def handover_environment(self):
         """HND-03: the environment in RMS."""
-        self.rms_option("environment", "Omgeving", "rms_omgeving", self.ENVIRONMENTS)
+        self.rms_option("environment", OUTCOME_RMS_ENVIRONMENT, "rms_omgeving", self.ENVIRONMENTS)
 
     def handover_retention(self):
         """HND-04: the retention in RMS."""
-        self.rms_option("retention", "Bewaartermijn", "rms_bewaartermijn", self.RETENTIONS)
+        self.rms_option("retention", OUTCOME_RMS_RETENTION, "rms_bewaartermijn", self.RETENTIONS)
 
     def rms_option(self, field: str, label: str, run_data_key: RmsRunDataKey, options: dict):
         """A setting with fixed choices: asked by letter, stored as the RMS value."""
@@ -248,7 +258,7 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         files, which is all the script reads. The PDF then goes to the root of the stick, where
         the script would have put it, and a copy goes next to the report."""
         mo = self.cfg["music_overview"]
-        name = "Muziekoverzicht"
+        name = OUTCOME_MUSIC_OVERVIEW
         if not mo["enabled"]:
             self.run_data["muziekoverzicht"] = "niet gemaakt: music_overview staat uit"
             self.record_outcome(name, SKIPPED, reason="music_overview staat uit in de config")
@@ -288,7 +298,7 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
                            capture_output=True, timeout=60, env=self.o.env, check=False)
         if p.returncode != 0:
             self.run_data["muziekoverzicht"] = "niet gemaakt: map Muziek niet leesbaar"
-            self.record_outcome("Muziekoverzicht", INCOMPLETE, reason="map Muziek op de stick niet leesbaar",
+            self.record_outcome(OUTCOME_MUSIC_OVERVIEW, INCOMPLETE, reason="map Muziek op de stick niet leesbaar",
                              uitvoer=p.stderr.decode(errors="replace")[-300:])
             return None
         return p.stdout
@@ -311,10 +321,10 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
                                     "lettertype": "DejaVu" if Path(DEJAVU).exists() else "Helvetica (geen DejaVu op de testcomputer)"}
         if put.returncode == 0 and on_stick == str(len(data)):
             self.run_data["muziekoverzicht"] = f"op de stick gezet ({counts})"
-            self.record_outcome("Muziekoverzicht", PASSED, **evidence)
+            self.record_outcome(OUTCOME_MUSIC_OVERVIEW, PASSED, **evidence)
         else:
             self.run_data["muziekoverzicht"] = "gemaakt, maar niet op de stick gezet"
-            self.record_outcome("Muziekoverzicht", INCOMPLETE, reason="PDF niet op de stick gezet",
+            self.record_outcome(OUTCOME_MUSIC_OVERVIEW, INCOMPLETE, reason="PDF niet op de stick gezet",
                              uitvoer=put.stderr.decode(errors="replace")[-300:], **evidence)
 
     def check_handover(self):
