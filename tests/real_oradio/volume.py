@@ -25,30 +25,15 @@ import shlex
 import time
 
 from oradiotest import device
+from oradiotest.real_oradio import on_oradio
 from oradiotest.real_oradio.check import Check
 from oradiotest.real_oradio.shell import MIXER_CGET
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 
 # The outcomes this file records: the field uitslag of its checks in tests/catalogue/
 OUTCOME_VOLUME = "Volume"
-# Measure the volume knob (MCP3021 at 0x4D) and the mixer value together, about 5 times per second.
-# Per line: "<adc> <mixer>" (-1 if a measurement fails). Read only.
-VOLUME_PY = r'''
-import re, subprocess, sys, time
-from smbus2 import SMBus
-b = SMBus(int(sys.argv[1]))
-end = time.monotonic() + float(sys.argv[2])
-while time.monotonic() < end:
-    try:
-        d = b.read_i2c_block_data(0x4D, 0x00, 2); adc = ((d[0] & 0x3F) << 6) | (d[1] >> 2)
-    except Exception:
-        adc = -1
-    o = subprocess.run(["amixer", "-c", "0", "cget", "name=Digital Playback Volume"],   # as MIXER_CGET
-                       capture_output=True, text=True).stdout
-    m = re.search(r": values=(\d+)", o)
-    print(adc, int(m.group(1)) if m else -1, flush=True)
-    time.sleep(0.2)
-'''
+# Measure the volume knob and the mixer value together, about 5 times per second (on_oradio/volume_follow.py)
+VOLUME_PY = on_oradio.script("volume_follow.py")
 
 
 def rank_correlation(x: list[int], y: list[int]) -> float | None:

@@ -186,6 +186,20 @@ jobs:
           echo >> "$RESULT_FILE"
 
           # -----------------------------------------------------------------
+          # Shellcheck – the shell scripts the test library runs on the Oradio
+          # (oradiotest/real_oradio/on_oradio/). They are sent as text to bash -c and have no
+          # shebang, hence -s bash. Shellcheck is on the GitHub runners (ubuntu-latest).
+          # -----------------------------------------------------------------
+          echo "### 🐚 Shellcheck results (scripts on the Oradio)" >> "$RESULT_FILE"
+          shellcheck_tests=$(shellcheck -s bash -f gcc oradiotest/real_oradio/on_oradio/*.sh 2>&1)
+          echo "$shellcheck_tests" >> "$RESULT_FILE"
+          count_shellcheck_tests=$(printf '%s\n' "$shellcheck_tests" | grep -Ec '^[^:]+:[0-9]+:[0-9]+: ' || true)
+          if [ "$count_shellcheck_tests" -eq 0 ]; then
+            echo "Shellcheck found no issues in the scripts on the Oradio." >> "$RESULT_FILE"
+          fi
+          echo >> "$RESULT_FILE"
+
+          # -----------------------------------------------------------------
           # Runtime deprecation check – imports every module under Main/ and
           # module_test/ and flushes queued DeprecationWarnings.
           # The script exits 1 when any deprecations are found.
@@ -210,6 +224,7 @@ jobs:
           mypy_status=$(   [ "$count_mypy"    -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
           pylint_tests_status=$([ "$count_pylint_tests" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
           mypy_tests_status=$([ "$count_mypy_tests" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
+          shellcheck_tests_status=$([ "$count_shellcheck_tests" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
           runtime_status=$([ "$count_runtime" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
 
           cat >> "$GITHUB_STEP_SUMMARY" << EOF
@@ -223,13 +238,14 @@ jobs:
           | Mypy (type errors)         | $count_mypy    | $mypy_status    |
           | Pylint (test library)      | $count_pylint_tests | $pylint_tests_status |
           | Mypy (test library)        | $count_mypy_tests | $mypy_tests_status |
+          | Shellcheck (on the Oradio) | $count_shellcheck_tests | $shellcheck_tests_status |
           | Runtime deprecations       | $count_runtime | $runtime_status |
           EOF
 
           # -----------------------------------------------------------------
           # Fail the job only when there are real "❌ Fail" issues
           # -----------------------------------------------------------------
-          total=$((pylint_count + count_ruff + count_ruff_tests + count_mypy + count_pylint_tests + count_mypy_tests + count_runtime))
+          total=$((pylint_count + count_ruff + count_ruff_tests + count_mypy + count_pylint_tests + count_mypy_tests + count_shellcheck_tests + count_runtime))
           if [ "$total" -eq 0 ] && [ "$runtime_exit" -eq 0 ]; then
             echo "All checks passed." >> "$GITHUB_STEP_SUMMARY"
             exit 0

@@ -151,7 +151,7 @@ def test_log_of_this_boot(tmp_path):
         encoding="utf-8")
 
     def read(since: str) -> list[str]:
-        out = subprocess.run([sys.executable, "-c", shell.LOG_PY, since], capture_output=True, text=True,
+        out = subprocess.run([sys.executable, "-c", shell.LOG_PY, since, shell.LOG_SETTINGS], capture_output=True, text=True,
                              env={**os.environ, "HOME": str(tmp_path)}, check=True).stdout
         return [r for r in out.splitlines() if r]
 

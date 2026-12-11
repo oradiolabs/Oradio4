@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Any
 
 from oradiotest import device
+from oradiotest.real_oradio import on_oradio
 
 
 def ssh_port_open(ip: str) -> bool:
@@ -202,50 +203,20 @@ def resolve_all(host: str) -> tuple[list[tuple[str, str]], str]:
 # avahi on the Oradio renames oradio.local to oradio-2.local, oradio-3.local, ... on a name conflict.
 SEARCH_MAX = 10
 
-# Per address found: can we log in, and is it an Oradio4? Every Oradio version has its own folder
-# in the home directory (Oradio3, Oradio4, ...), so only the folder tells.
-# Oradio4: the LED pins come from Main/gpio_service.py and constants.env ON THAT ORADIO
-# (oradiotest.device), so each Oradio blinks with the pins of its own software version.
-PROBE_SH = r'''
-echo "ORADIO4=$([ -d ~/Oradio4 ] && echo ja || echo nee)"
-echo "ORADIO_DIRS=$(cd ~ && ls -d Oradio* 2>/dev/null | tr '\n' ' ')"
-echo "SERIAL=$(vcgencmd otp_dump 2>/dev/null | sed -n 's/^28://p')"
-echo "HOSTNAME=$(hostname)"
-echo "PINCTRL=$(command -v pinctrl >/dev/null && sudo -n pinctrl get >/dev/null 2>&1 && echo ja || echo nee)"
-''' + device.read_sources_sh(("Main/gpio_service.py", "constants.env"))
+# Per address found: can we log in, and is it an Oradio4 (on_oradio/probe.sh)? The LED pins come
+# from Main/gpio_service.py and constants.env ON THAT ORADIO (oradiotest.device), so each Oradio
+# blinks with the pins of its own software version.
+PROBE_SH = on_oradio.script("probe.sh") + device.read_sources_sh(("Main/gpio_service.py", "constants.env"))
 
-# Blink all LEDs until the stop file appears, at most 60 s, then put every pin back as it was.
-# pinctrl writes the GPIO registers directly, as install_resources/oradio-crash.sh does for the
-# STOP LED; Oradio code is not touched, and the LEDs are as before once the question has been answered.
-# Every blink has a stop file of its own (blink_script), so an answer given before the script has
-# started still stops that blink, and no stop file of an earlier blink can stop it.
+# Blink all LEDs until the stop file appears (on_oradio/blink.sh). Every blink has a stop file of
+# its own (blink_script), so an answer given before the script has started still stops that blink,
+# and no stop file of an earlier blink can stop it.
 BLINK_STOP = "/tmp/oradiotest_blink_stop"
-
-BLINK_SH = r'''
-F=%s
-P=%s
-SAVED=$(sudo -n pinctrl get $P)
-end=$((SECONDS + 60))
-while [ ! -e "$F" ] && [ $SECONDS -lt $end ]; do
-  sudo -n pinctrl set $P op dh; sleep 0.3
-  sudo -n pinctrl set $P op dl; sleep 0.3
-done
-rm -f "$F"
-echo "$SAVED" | while IFS= read -r line; do
-  pin=${line%%%%:*}; pin=${pin// /}
-  [ -n "$pin" ] || continue
-  case "$line" in
-    *" op "*"| hi"*) sudo -n pinctrl set "$pin" op dh ;;
-    *" op "*) sudo -n pinctrl set "$pin" op dl ;;
-    *) sudo -n pinctrl set "$pin" ip ;;
-  esac
-done
-'''
 
 
 def blink_script(stop_file: str, pins: list[int]) -> str:
-    """BLINK_SH for one blink of these pins: it ends when stop_file appears (at most 60 s)."""
-    return BLINK_SH % (shlex.quote(stop_file), ",".join(str(int(p)) for p in pins))
+    """on_oradio/blink.sh for one blink of these pins: it ends when stop_file appears (at most 60 s)."""
+    return on_oradio.with_values("blink.sh", F=stop_file, P=",".join(str(int(p)) for p in pins))
 
 
 def sort_probes(probes: list[tuple[str, str, str, int, str]]) -> tuple[list[dict], list[dict], list[dict]]:

@@ -45,8 +45,9 @@ Created on December 9, 2026
     Layout:
       oradiotest/real_oradio/   the framework: connection, choosing the Oradio, the context of the
                               run (context.py: outcomes, the tester, what checks share), commands
-                              and logs on the Oradio (shell.py), the base class of the checks
-                              (check.py), the plan from the catalogue, the run, the report and start()
+                              and logs on the Oradio (shell.py), the scripts that run on the Oradio
+                              (on_oradio/), the base class of the checks (check.py), the plan from
+                              the catalogue, the run, the report and start()
       tests/real_oradio/        the checks themselves, one file per subject; every file has one
                               class that inherits from Check, with methods check_<subject> the
                               catalogue points to with uitvoering: tests/real_oradio/<file>.py::<method>
@@ -67,7 +68,6 @@ from oradiotest.real_oradio.check_files import (  # noqa: F401
 )
 from oradiotest.real_oradio.config import DEFAULT_CONFIG, REPO  # noqa: F401
 from oradiotest.real_oradio.connection import (  # noqa: F401
-    BLINK_SH,
     PROBE_SH,
     Aborted,
     NotChosen,

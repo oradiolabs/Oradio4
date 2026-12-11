@@ -31,7 +31,7 @@ import urllib.error
 from pathlib import Path
 from typing import Any
 
-from oradiotest.real_oradio import music_overview
+from oradiotest.real_oradio import music_overview, on_oradio
 from oradiotest.real_oradio.context import RmsRunDataKey
 from oradiotest.real_oradio.music_overview import (
     DEJAVU,
@@ -114,21 +114,7 @@ class Handover(RmsAccess):
                              reason="geen SSID opgegeven; de klant stelt de wifi zelf in via OradioAP")
             return
         password = read_line(f">> Wachtwoord van '{ssid}' (leeg = open netwerk): ")
-        script = f'''IFS= read -r PW
-S={shlex.quote(ssid)}
-if nmcli -t -f NAME connection show | grep -Fxq -- "$S"; then
-  if [ -n "$PW" ]; then sudo -n nmcli connection modify "$S" 802-11-wireless.ssid "$S" wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$PW"
-  else sudo -n nmcli connection modify "$S" 802-11-wireless.ssid "$S"; fi
-else
-  if [ -n "$PW" ]; then sudo -n nmcli connection add type wifi ifname '*' con-name "$S" autoconnect yes ssid "$S" wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$PW" >/dev/null
-  else sudo -n nmcli connection add type wifi ifname '*' con-name "$S" autoconnect yes ssid "$S" >/dev/null; fi
-fi
-echo RC=$?
-echo "AUTOCONNECT=$(sudo -n nmcli -g connection.autoconnect connection show "$S")"
-echo "SSID_OPGESLAGEN=$(sudo -n nmcli --escape no -g 802-11-wireless.ssid connection show "$S")"
-echo "PSK_OK=$( [ "$(sudo -n nmcli --escape no -s -g 802-11-wireless-security.psk connection show "$S")" = "$PW" ] && echo ja || echo nee)"
-echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
-'''
+        script = on_oradio.with_values("customer_wifi.sh", S=ssid)
         _, out = self.r(script, 15, stdin=password + "\n")
         d = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
         ssid_nm = d.get("SSID_OPGESLAGEN", "")

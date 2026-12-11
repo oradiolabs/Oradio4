@@ -17,7 +17,7 @@ Created on December 10, 2026
 @status:        Development
 @summary:       Commands and logs on the Oradio under test (OradioShell): a shell script over SSH, the
     Oradio log since a moment, waiting for log messages, its clock, I2C, the mixer, failed units and
-    mpc status. Also the scripts that run on the Oradio for that (LOG_PY, I2C_PY, MIXER_CGET).
+    mpc status, with the scripts for that from on_oradio/ (LOG_PY, I2C_PY) and MIXER_CGET.
 """
 
 from __future__ import annotations
@@ -36,84 +36,22 @@ from oradiotest.log_contract import (
     TIMESTAMP_FORMAT,
 )
 from oradiotest.patterns import matches, missing
+from oradiotest.real_oradio import on_oradio
 from oradiotest.real_oradio.connection import Oradio
 
-# Read-only I2C readout, run with the smbus2 from the Oradio venv.
-# 0x08 HUSB238 (PD contract), 0x29 TSL2591 (light), 0x60 MCP4725 (backlight DAC),
-# 0x4D MCP3021 (volume knob ADC). No write actions at all.
-I2C_PY = r'''
-import json, sys
-from smbus2 import SMBus, i2c_msg
-o = {}
-b = SMBus(int(sys.argv[1]))
-def t(k, f):
-    try: o[k] = f()
-    except Exception as e: o[k + "_fout"] = str(e)
-t("pd_status0", lambda: b.read_byte_data(0x08, 0x00))
-def als():
-    d = b.read_i2c_block_data(0x29, 0xA0 | 0x14, 2); return d[0] | (d[1] << 8)
-t("licht", als)
-def dac():
-    m = i2c_msg.read(0x60, 3); b.i2c_rdwr(m); r = list(m); return (r[1] << 4) | (r[2] >> 4)
-t("dac", dac)
-def adc():
-    d = b.read_i2c_block_data(0x4D, 0x00, 2); return ((d[0] & 0x3F) << 6) | (d[1] >> 2)
-t("adc", adc)
-print(json.dumps(o))
-'''
-
+# Read-only I2C readout, run with the smbus2 from the Oradio venv (on_oradio/i2c_readout.py)
+I2C_PY = on_oradio.script("i2c_readout.py")
 # The volume control of the Oradio, read with amixer (the mixer value and its maximum)
 MIXER_CGET = "amixer -c 0 cget name='Digital Playback Volume'"
 
 # The line the Oradio software writes at every start: after a restart, the log is read from the last one
 STARTUP_MARK = STARTUP_IMPORTS_DONE.text
 
-# Oradio log lines from a point in time (0 = start of the current boot), without ANSI codes.
-# Where the log is and how a line looks come from the log contract (oradiotest/log_contract.py).
-# Lines without a timestamp (tracebacks) belong to the line above them.
-_LOG_PY_SOURCE = r'''
-import os, re, sys, time
-# argv[1]: a time (epoch; 0 = since this boot), or "boot": every line since the Oradio software
-# last started (the last STARTUP_MARK), whatever the clock said. After a power cut the clock can
-# be behind until it is synchronised, so the first lines of a new start would look too old.
-STARTUP_MARK = @STARTUP_MARK@
-since = 0.0 if sys.argv[1] == "boot" else float(sys.argv[1])
-if since == 0 and sys.argv[1] != "boot":
-    since = time.time() - float(open("/proc/uptime").read().split()[0])
-d = os.path.expanduser(@LOG_DIR@)
-ansi = re.compile(@ANSI@)
-ts = re.compile(@TIMESTAMP@)
-out = []
-for f in @LOG_FILES@:
-    try:
-        data = open(os.path.join(d, f), encoding="utf-8", errors="replace").read()
-    except OSError:
-        continue
-    keep = False
-    for l in data.splitlines():
-        l = ansi.sub("", l)
-        m = ts.match(l)
-        if sys.argv[1] == "boot":
-            if STARTUP_MARK in l:
-                out = []
-            keep = True
-        elif m:
-            keep = time.mktime(time.strptime(m.group(1), @TIMESTAMP_FORMAT@)) >= since - 1
-        if keep and l.strip():
-            out.append(l)
-print("\n".join(out))
-'''
-
-
-def _filled(source: str, **values: object) -> str:
-    """source with every @NAME@ replaced by the Python literal of its value."""
-    for key, value in values.items():
-        source = source.replace(f"@{key}@", repr(value))
-    return source
-
-
-LOG_PY = _filled(_LOG_PY_SOURCE, STARTUP_MARK=STARTUP_MARK, LOG_DIR=LOG_DIR, ANSI=ANSI, TIMESTAMP=TIMESTAMP,
-                 LOG_FILES=LOG_FILES, TIMESTAMP_FORMAT=TIMESTAMP_FORMAT)
+# Oradio log lines from a point in time (on_oradio/log_since.py). Where the log is and how a line
+# looks come from the log contract (oradiotest/log_contract.py), as its second argument.
+LOG_PY = on_oradio.script("log_since.py")
+LOG_SETTINGS = json.dumps({"startup_mark": STARTUP_MARK, "log_dir": LOG_DIR, "ansi": ANSI, "timestamp": TIMESTAMP,
+                           "log_files": list(LOG_FILES), "timestamp_format": TIMESTAMP_FORMAT})
 
 
 class OradioShell:
@@ -132,7 +70,7 @@ class OradioShell:
         """Log lines since a time (epoch), or with "boot" since the Oradio software last started."""
         # The Oradio log is ~/Oradio4/logging/oradio.log (with ANSI colours), not journald. It can
         # rotate during the test, so the previous file oradio.log.1 is read as well.
-        _, out = self.r(f"python3 -c {shlex.quote(LOG_PY)} {epoch}", 8)
+        _, out = self.r(f"python3 -c {shlex.quote(LOG_PY)} {epoch} {shlex.quote(LOG_SETTINGS)}", 8)
         return out.splitlines()
 
     def wait_for_log(self, patterns: list[str], epoch, timeout: float) -> tuple[bool, list[str]]:

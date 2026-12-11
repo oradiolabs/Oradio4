@@ -25,6 +25,7 @@ import re
 import subprocess
 from pathlib import Path
 
+from oradiotest.real_oradio import on_oradio
 from oradiotest.real_oradio.config import REPO
 from oradiotest.real_oradio.connection import Aborted
 from oradiotest.real_oradio.context import OUTCOME_STILL_REACHABLE, RunContext
@@ -102,18 +103,7 @@ class Identity(RmsAccess):
         """ID-03: the serial number. Reads what the checks after it use (Python and software
         version, the active wifi) and prepares the values from Main/ and RMS. That it is an Oradio4
         (ID-01) was established when choosing it."""
-        code, out = self.r(r'''
-echo "SERIAL=$(vcgencmd otp_dump | sed -n 's/^28://p')"
-echo "VERSIE=$(cat /var/log/oradio_sw_version.log 2>/dev/null | tr -d '\n')"
-echo "UPTIME=$(cut -d' ' -f1 /proc/uptime)"
-echo "BOOT_ID=$(cat /proc/sys/kernel/random/boot_id)"
-echo "WIFI=$(nmcli -t -f NAME,DEVICE connection show --active | grep -v ':lo$' | head -1)"
-echo "WIFI_ACTIVE=$(nmcli -t -f NAME,TYPE connection show --active | awk -F: '$2 ~ /wireless/ {print $1; exit}')"
-echo "HOSTKEY=$(ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub 2>/dev/null | cut -d' ' -f2)"
-grep -E '^RMS_SERVER_(URL|KEY)=' ~/Oradio4/constants.env 2>/dev/null
-echo "PYTHON=$(python3 --version 2>&1 | cut -d' ' -f2)"
-true  # the exit code must reflect the SSH connection, not whether the last lookup found something
-''', 15)
+        code, out = self.r(on_oradio.script("identity.sh"), 15)
         # ssh itself exits with 255 when it cannot connect or log in. Choosing the Oradio just
         # logged in (CON-01), so the connection was lost since: CON-02, as before any other code.
         if code == 255 or "SERIAL=" not in out:

@@ -26,6 +26,7 @@ import shlex
 import time
 
 from oradiotest.patterns import matches
+from oradiotest.real_oradio import on_oradio
 from oradiotest.real_oradio.check import Check
 from oradiotest.real_oradio.context import RunContext
 from oradiotest.real_oradio.terminal import Ticker, progress_bar
@@ -37,114 +38,8 @@ OUTCOME_USB_INVALID_FILES = "USB ongeldige bestanden"
 OUTCOME_USB_HARDWARE = "USB hardware"
 OUTCOME_USB_READ_TEST = "USB leestest"
 OUTCOME_USB_COMMUNICATION = "USB communicatie"
-# Check the USB content, on the Oradio (system python3, read only). Returns JSON with:
-# - presets: per button whether the name in presets.json belongs to a folder in Muziek or a
-#   playlist in Speellijsten (same rule as mpd_control.validate_presets), and whether that
-#   folder/playlist also contains something playable;
-# - ongeldig: files and folders in Muziek that Muziek/.mpdignore excludes.
-USB_CONTENT_PY = r'''
-import fnmatch, json, os, subprocess, sys
-root = sys.argv[1] if len(sys.argv) > 1 else "/media/oradio"
-music, playlists = root + "/Muziek", root + "/Speellijsten"
-o = {}
-
-# ---- ignore rules ----
-patterns = []
-ignore_file = os.path.join(music, ".mpdignore")
-try:
-    with open(ignore_file, encoding="utf-8", errors="replace") as f:
-        for line in f:
-            line = line.strip()    # also strips \r from Windows line endings
-            if line and not line.startswith("#"):
-                patterns.append(line)
-    o["mpdignore"] = True
-except OSError as e:
-    o["mpdignore"] = False
-    o["mpdignore_fout"] = str(e)
-
-def ignored(name):
-    return any(fnmatch.fnmatchcase(name, p) for p in patterns)
-
-invalid, extra_ignore, music_files = [], [], {}
-for d, dirs, files in os.walk(music):
-    rel = os.path.relpath(d, music)
-    for sub in list(dirs):
-        if ignored(sub):
-            invalid.append(os.path.normpath(os.path.join(rel, sub)) + "/")
-            dirs.remove(sub)       # do not descend into an ignored directory
-    for name in files:
-        path = os.path.normpath(os.path.join(rel, name))
-        if name == ".mpdignore":
-            if rel != ".":
-                extra_ignore.append(path)
-            continue
-        if ignored(name):
-            invalid.append(path)
-        else:
-            top = path.split(os.sep)[0] if os.sep in path else ""
-            music_files[top] = music_files.get(top, 0) + 1
-o["ongeldig_aantal"] = len(invalid)
-o["ongeldig"] = sorted(invalid)[:50]
-o["extra_mpdignore"] = extra_ignore
-
-# ---- presets ----
-try:
-    with open(root + "/Systeem/presets.json", encoding="utf-8") as f:
-        presets = json.load(f)
-    if not isinstance(presets, dict):
-        raise ValueError("geen JSON-object")
-except Exception as e:
-    presets = {}
-    o["presets_fout"] = str(e)
-dir_names = set(n for n in os.listdir(music) if os.path.isdir(os.path.join(music, n))) if os.path.isdir(music) else set()
-list_names = set(n[:-4] for n in os.listdir(playlists) if n.lower().endswith(".m3u")) if os.path.isdir(playlists) else set()
-try:
-    mpd = set(subprocess.run(["mpc", "lsplaylists"], capture_output=True, text=True, timeout=5).stdout.split("\n")) - {""}
-except Exception:
-    mpd = set()
-result = {}
-for key in ("preset1", "preset2", "preset3"):
-    value = presets.get(key, "")
-    name = value.strip() if isinstance(value, str) else ""
-    r = {"naam": name}
-    if not name:
-        r["fout"] = "geen naam ingesteld"
-    elif name in dir_names:
-        r["soort"] = "map"
-        r["muziekbestanden"] = music_files.get(name, 0)
-        if r["muziekbestanden"] == 0:
-            r["fout"] = "map bevat geen afspeelbare bestanden"
-    elif name in list_names:
-        r["soort"] = "speellijst"
-        r["mpd_kent"] = name in mpd
-        entries = []
-        for enc in ("utf-8", "latin-1"):
-            try:
-                with open(os.path.join(playlists, name + ".m3u"), encoding=enc) as f:
-                    # Oradio4: an empty playlist holds a dummy line (mpd_control.py), which does not count
-                    entries = [x.strip() for x in f if x.strip() and not x.strip().startswith("#")
-                               and x.strip() != "https://dummy.mp3"]
-                break
-            except UnicodeDecodeError:
-                continue
-        web = [x for x in entries if "://" in x]
-        local = [x for x in entries if "://" not in x]
-        missing = [x for x in local if not os.path.isfile(os.path.join(music, x))]
-        # Report keys stay Dutch (the report is in Dutch)
-        r.update({"regels": len(entries), "webradio": len(web), "lokaal": len(local),
-                  "ontbreekt": missing[:10], "ontbreekt_aantal": len(missing)})
-        if not entries:
-            r["fout"] = "speellijst is leeg"
-        elif missing:
-            r["fout"] = "%d nummer(s) uit de speellijst ontbreken in Muziek" % len(missing)
-        elif not r["mpd_kent"]:
-            r["fout"] = "MPD kent de speellijst niet"
-    else:
-        r["fout"] = "geen map in Muziek en geen speellijst in Speellijsten met deze naam"
-    result[key] = r
-o["presets"] = result
-print(json.dumps(o, ensure_ascii=False))
-'''
+# Check the USB content on the Oradio: presets and files that .mpdignore excludes (on_oradio/usb_content.py)
+USB_CONTENT_PY = on_oradio.script("usb_content.py")
 
 
 def read_test_script(device: str, blocks: int, block_mb: int, per_block: int) -> str:
@@ -152,20 +47,8 @@ def read_test_script(device: str, blocks: int, block_mb: int, per_block: int) ->
     (O_DIRECT, 4 MiB at a time) within per_block seconds. Prints BLOCK=, dd's progress, RC= per
     block and KLAAR at the end; FOUT= when it cannot start."""
     count = block_mb // 4  # dd blocks of 4 MiB
-    return f'''
-export LC_ALL=C
-DEV={shlex.quote(device)}
-SIZE=$(sudo -n blockdev --getsize64 "$DEV") || {{ echo "FOUT=blockdev"; exit 0; }}
-TOTAL=$((SIZE / 4194304))
-[ "$TOTAL" -ge {count * blocks} ] || {{ echo "FOUT=stick kleiner dan {block_mb * blocks} MB"; exit 0; }}
-for I in $(seq 0 {blocks - 1}); do
-    OFFSET=$(( (TOTAL - {count}) * I / {max(blocks - 1, 1)} ))
-    echo "BLOCK=$I"
-    sudo -n timeout {per_block} dd if="$DEV" of=/dev/null bs=4M count={count} skip=$OFFSET iflag=direct,fullblock status=progress 2>&1
-    echo "RC=$?"
-done
-echo "KLAAR"
-'''
+    return on_oradio.with_values("usb_read_test.sh", DEV=device, BLOCKS=blocks, COUNT=count,
+                                 BLOCK_MB=block_mb, PER_BLOCK=per_block)
 
 
 def parse_read_test(out: str, blocks: int) -> tuple[list[dict], list[dict]]:
@@ -316,27 +199,7 @@ class Stick(Check):
         Oradio4 (also a Raspberry Pi 3A+) expects and a serial number of its own. Returns the device (/dev/sdX) for the read
         test, or None when it cannot be determined."""
         u = self.cfg["usb"]
-        script = r'''
-PART=$(findmnt -n -o SOURCE -M /media/oradio)
-echo "PARTITION=$PART"
-echo "FSTYPE=$(findmnt -n -o FSTYPE -M /media/oradio)"
-PARENT=$(lsblk -ndo PKNAME "$PART" 2>/dev/null)
-[ -n "$PARENT" ] || exit 0
-echo "DEVICE=/dev/$PARENT"
-echo "TRAN=$(lsblk -ndo TRAN "/dev/$PARENT")"
-echo "MODEL=$(lsblk -ndo MODEL "/dev/$PARENT" | sed 's/ *$//')"
-echo "SERIAL=$(lsblk -ndo SERIAL "/dev/$PARENT" | sed 's/ *$//')"
-echo "SIZE=$(lsblk -bndo SIZE "/dev/$PARENT")"
-echo "USAGE=$(df -P /media/oradio | awk 'NR==2{print $5}')"
-echo "MPD_SONGS=$(mpc stats 2>/dev/null | awk '/Songs:/{print $2}')"
-# The USB speed sits in the sysfs directory of the USB device, a few levels above the disk
-SYS=$(readlink -f "/sys/class/block/$PARENT/device")
-while [ -n "$SYS" ] && [ "$SYS" != "/" ]; do
-    if [ -f "$SYS/idVendor" ] && [ -f "$SYS/speed" ]; then echo "SPEED=$(cat "$SYS/speed")"; break; fi
-    SYS=$(dirname "$SYS")
-done
-true
-'''
+        script = on_oradio.script("usb_hardware.sh")
         with Ticker("USB-stick zelf controleren", 10):
             _, out = self.r(script, 10)
         info = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)

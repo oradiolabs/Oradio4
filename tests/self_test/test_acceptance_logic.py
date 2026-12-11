@@ -306,7 +306,7 @@ def test_blink_right_pins():
     assert f"\nP={','.join(map(str, pins))}\n" in blink
     assert "cat ~/Oradio4/Main/gpio_service.py" in ro.PROBE_SH
     # A stop file of its own per blink, and the script does not remove it before blinking
-    assert blink.startswith("\nF=/tmp/oradiotest_blink_stop_1234abcd\n")
+    assert blink.startswith("F=/tmp/oradiotest_blink_stop_1234abcd\n")
     assert blink.index('rm -f "$F"') > blink.index("done")
 
 
