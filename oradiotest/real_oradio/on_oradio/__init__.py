@@ -18,7 +18,8 @@ Created on December 11, 2026
 @summary:       The scripts that run on the Oradio under test, one file each: shell scripts (.sh) and
     Python scripts (.py). They are sent to the Oradio as text (bash -c, python3 -c), so nothing is
     installed there. Values go in as arguments (Python) or as variables at the top (shell,
-    with_values()), never by changing the text of a script.
+    with_values()), never by changing the text of a script. What a script prints as NAME=value
+    lines is read back with values().
 """
 
 import shlex
@@ -34,7 +35,13 @@ def script(name: str) -> str:
     return (FOLDER / name).read_text(encoding="utf-8")
 
 
-def with_values(name: str, **values: object) -> str:
+def with_values(name: str, **variables: object) -> str:
     """A shell script with its values as variables at the top, one NAME=value per line, each value
     quoted with shlex: a value can never change the script."""
-    return "".join(f"{key}={shlex.quote(str(value))}\n" for key, value in values.items()) + script(name)
+    return "".join(f"{key}={shlex.quote(str(value))}\n" for key, value in variables.items()) + script(name)
+
+
+def values(output: str) -> dict[str, str]:
+    """The NAME=value lines a script prints, as a dict; other lines are skipped. The value is all
+    after the first =, as printed."""
+    return dict(line.split("=", 1) for line in output.splitlines() if "=" in line)

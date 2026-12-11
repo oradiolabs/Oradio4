@@ -116,7 +116,7 @@ class Handover(RmsAccess):
         password = read_line(f">> Wachtwoord van '{ssid}' (leeg = open netwerk): ")
         script = on_oradio.with_values("customer_wifi.sh", S=ssid)
         _, out = self.r(script, 15, stdin=password + "\n")
-        d = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+        d = on_oradio.values(out)
         ssid_nm = d.get("SSID_OPGESLAGEN", "")
         evidence: dict[str, Any] = {"ssid": ssid, "ssid_opgeslagen": ssid_nm, "autoconnect": d.get("AUTOCONNECT"),
                                     "nmcli_rc": d.get("RC"), "wachtwoord_gelijk": d.get("PSK_OK"), "actief_netwerk": d.get("ACTIEF"),

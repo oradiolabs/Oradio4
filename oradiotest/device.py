@@ -70,7 +70,8 @@ def constants(source: str, names) -> dict:
     return found
 
 
-def _env(text: str) -> dict[str, str]:
+def env_values(text: str) -> dict[str, str]:
+    """The NAME=value lines of a file such as constants.env, without comments, spaces and quotes."""
     env = {}
     for line in text.splitlines():
         if "=" in line and not line.lstrip().startswith("#"):
@@ -81,7 +82,7 @@ def _env(text: str) -> dict[str, str]:
 
 def led_pins_from_source(gpio_source: str, env_text: str) -> list[int]:
     """The pins of LEDS in gpio_service.py; LED_STOP_PIN comes from constants.env, as in the Oradio code."""
-    env = _env(env_text)
+    env = env_values(env_text)
     for node in ast.walk(ast.parse(gpio_source)):
         if (isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "LEDS"
                 and isinstance(node.value, ast.Dict)):

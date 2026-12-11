@@ -111,7 +111,7 @@ class Identity(RmsAccess):
             self.record_outcome(OUTCOME_STILL_REACHABLE, REJECTED, reason=f"Oradio niet meer bereikbaar via SSH ({last})",
                                 uitvoer=out[-300:])
             raise Aborted("Oradio niet meer bereikbaar via SSH")
-        info = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+        info = on_oradio.values(out)
         self.findings.python_on_device = info.get("PYTHON", "").strip()
         self.active_wifi = info.get("WIFI_ACTIVE", "").strip()
         serial = info.get("SERIAL", "").strip()

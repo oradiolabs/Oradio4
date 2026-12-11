@@ -304,11 +304,7 @@ def test_tests_use_the_log_contract():
 @pytest.mark.check("TST-24")
 def test_the_log_as_a_whole():
     """Where the log is, how many old files there are and how a line looks, as in the contract."""
-    env = {}
-    for line in (REPO / "constants.env").read_text(encoding="utf-8").splitlines():
-        if "=" in line and not line.lstrip().startswith("#"):
-            key, value = line.split("=", 1)
-            env[key.strip()] = value.strip().strip('"')
+    env = device.env_values((REPO / "constants.env").read_text(encoding="utf-8"))
     assert log_contract.LOG_DIR == f"~/Oradio4/{env['LOG_DIR']}", "LOG_DIR in constants.env"
     assert log_contract.LOG_FILES == (f"{env['LOG_ORADIO']}.1", env["LOG_ORADIO"]), "LOG_ORADIO in constants.env"
     rotate = re.search(r"^\s*rotate (\d+)", (REPO / "install_resources" / "logrotate.conf.template")

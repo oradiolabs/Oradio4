@@ -202,7 +202,7 @@ class Stick(Check):
         script = on_oradio.script("usb_hardware.sh")
         with Ticker("USB-stick zelf controleren", 10):
             _, out = self.r(script, 10)
-        info = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+        info = on_oradio.values(out)
         self.run_data["usb_hardware"] = info
         device = info.get("DEVICE", "")
         if not device:

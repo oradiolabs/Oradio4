@@ -229,7 +229,7 @@ def sort_probes(probes: list[tuple[str, str, str, int, str]]) -> tuple[list[dict
     seen: dict[str, str] = {}
     for name, ip, method, code, out in probes:
         head = out.split(device.SEPARATOR, 1)[0]  # the source files after it are not key=value lines
-        info = dict(line.split("=", 1) for line in head.splitlines() if "=" in line)
+        info = on_oradio.values(head)
         entry: dict[str, Any] = {"naam": name, "ip": ip, "gevonden": method, "hostnaam": info.get("HOSTNAME"),
                                  "serienummer": info.get("SERIAL", "").strip() or None}
         if code == 255 or "ORADIO4=" not in out:
