@@ -4,6 +4,8 @@
 pytest
 pytest-cov
 pytest-playwright
+# Provides the base_url fixture; without it pytest-playwright uses its own, which pytest 10 refuses.
+pytest-base-url
 openpyxl
 pyyaml
 httpx
