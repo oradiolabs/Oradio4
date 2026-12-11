@@ -110,10 +110,11 @@ def _checks() -> dict[str, dict]:
 
 def _check_classes() -> dict[str, list[type]]:
     """Per check file in tests/real_oradio/: the classes in it that inherit from Check."""
-    from oradiotest import real_oradio as ro  # pylint: disable=import-outside-toplevel
+    from oradiotest.real_oradio.check import Check  # pylint: disable=import-outside-toplevel
+    from oradiotest.real_oradio.check_files import modules  # pylint: disable=import-outside-toplevel
     return {name: [k for k in vars(module).values()
-                   if isinstance(k, type) and k.__module__ == module.__name__ and issubclass(k, ro.Check)]
-            for name, module in ro.modules().items()}
+                   if isinstance(k, type) and k.__module__ == module.__name__ and issubclass(k, Check)]
+            for name, module in modules().items()}
 
 
 def _check_class(name: str) -> type | None:

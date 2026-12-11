@@ -122,7 +122,8 @@ def run_on_oradio(args) -> int:
     # pylint: disable=import-outside-toplevel
     try:
         from oradiotest.catalogue import InvalidCheck
-        from oradiotest.real_oradio import checks, start
+        from oradiotest.real_oradio.plan import checks
+        from oradiotest.real_oradio.run import start
         checks()   # loads and validates the catalogue, before the tester is asked anything
     except ModuleNotFoundError as e:
         package = {"yaml": "pyyaml"}.get(e.name or "", e.name)

@@ -32,11 +32,20 @@ from typing import cast
 import pytest
 
 from oradiotest import device
-from oradiotest import real_oradio as ro
 from oradiotest.interaction import ConsoleInteraction
-from oradiotest.real_oradio.config import merge_config
-from oradiotest.real_oradio.connection import Oradio
+from oradiotest.real_oradio import check_files
+from oradiotest.real_oradio import plan as plan_module
+from oradiotest.real_oradio.config import DEFAULT_CONFIG, merge_config
+from oradiotest.real_oradio.connection import (
+    PROBE_SH,
+    Aborted,
+    Oradio,
+    blink_script,
+    sort_probes,
+)
 from oradiotest.real_oradio.plan import after_passed_test
+from oradiotest.real_oradio.run import Run
+from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -61,15 +70,15 @@ class FakeOradio:
         return self.code, self.output
 
 
-def make_check(output: str = "", code: int = 0, **cfg_override) -> ro.Run:
-    cfg, unknown = merge_config(ro.DEFAULT_CONFIG, cfg_override)
+def make_check(output: str = "", code: int = 0, **cfg_override) -> Run:
+    cfg, unknown = merge_config(DEFAULT_CONFIG, cfg_override)
     assert not unknown, f"onbekende instelling in de test: {unknown}"
-    check = ro.Run(SimpleNamespace(), cfg)
+    check = Run(SimpleNamespace(), cfg)
     check.ctx.o = cast(Oradio, FakeOradio(output, code))
     return check
 
 
-def fake(check: ro.Run) -> FakeOradio:
+def fake(check: Run) -> FakeOradio:
     """The FakeOradio that make_check put in place of the SSH connection."""
     return cast(FakeOradio, check.ctx.o)
 
@@ -94,17 +103,17 @@ def read_test(*blocks: str, finished: bool = True) -> str:
 # ---------- USB read test (STK-04) ----------
 
 READ_TESTS = [
-    ("vijf snelle blokken", read_test(*(dd_block(i, 9.5) for i in range(5))), 0, ro.PASSED),
-    ("zonder tussenstanden", read_test(*(dd_block(i, 9.5, intermediate=False) for i in range(5))), 0, ro.PASSED),
-    ("te traag (10 MB/s)", read_test(*(dd_block(i, 26.8) for i in range(5))), 0, ro.REJECTED),
+    ("vijf snelle blokken", read_test(*(dd_block(i, 9.5) for i in range(5))), 0, PASSED),
+    ("zonder tussenstanden", read_test(*(dd_block(i, 9.5, intermediate=False) for i in range(5))), 0, PASSED),
+    ("te traag (10 MB/s)", read_test(*(dd_block(i, 26.8) for i in range(5))), 0, REJECTED),
     ("leesfout", read_test(dd_block(0, 9.5),
                            "BLOCK=1\ndd: error reading '/dev/sda': Input/output error\nRC=1",
-                           *(dd_block(i, 9.5) for i in range(2, 5))), 0, ro.REJECTED),
+                           *(dd_block(i, 9.5) for i in range(2, 5))), 0, REJECTED),
     ("time-out", read_test(dd_block(0, 9.5), dd_block(1, 9.5), finished=False) + "\ntime-out na 255s", 124,
-     ro.REJECTED),
+     REJECTED),
     ("blok te kort", read_test(*(dd_block(i, 9.5) for i in range(4)), dd_block(4, 9.5, read_ok=BLOCK // 2)), 0,
-     ro.REJECTED),
-    ("stick te klein", "FOUT=stick kleiner dan 1280 MB", 0, ro.INCOMPLETE),
+     REJECTED),
+    ("stick te klein", "FOUT=stick kleiner dan 1280 MB", 0, INCOMPLETE),
 ]
 
 
@@ -115,7 +124,7 @@ def test_usb_read_test(name, output, code, expected):  # pylint: disable=unused-
     check.check_objects["stick"].usb_read_test("/dev/sda")
     step = check.ctx.outcomes["USB leestest"]
     assert step["status"] == expected, step.get("reden")
-    if expected == ro.PASSED:
+    if expected == PASSED:
         # The final line per block counts, not the intermediate line of status=progress
         assert [m["bytes"] for m in step["meetpunten"]] == [BLOCK] * 5
         assert step["gemiddelde_MB_s"] == round(5 * BLOCK / (5 * 9.5) / 1e6, 1)
@@ -126,7 +135,7 @@ def test_usb_read_test(name, output, code, expected):  # pylint: disable=unused-
 def test_usb_read_test_off():
     check = make_check(usb={"read_test": False})
     check.check_objects["stick"].usb_read_test("/dev/sda")
-    assert check.ctx.outcomes["USB leestest"]["status"] == ro.SKIPPED
+    assert check.ctx.outcomes["USB leestest"]["status"] == SKIPPED
     assert not fake(check).scripts
 
 
@@ -143,12 +152,12 @@ def lsblk(**overrides) -> str:
 
 @pytest.mark.check("TST-06")
 @pytest.mark.parametrize("output, expected, in_reason", [
-    (lsblk(), ro.PASSED, ""),
-    (lsblk(FSTYPE="exfat"), ro.REJECTED, "bestandssysteem exfat"),
-    (lsblk(SPEED="12"), ro.REJECTED, "USB-snelheid 12"),
-    (lsblk(SERIAL=""), ro.REJECTED, "geen serienummer"),
-    (lsblk(TRAN="sata"), ro.REJECTED, "geen USB-apparaat"),
-    ("PARTITION=\nFSTYPE=", ro.INCOMPLETE, "niet als apparaat"),
+    (lsblk(), PASSED, ""),
+    (lsblk(FSTYPE="exfat"), REJECTED, "bestandssysteem exfat"),
+    (lsblk(SPEED="12"), REJECTED, "USB-snelheid 12"),
+    (lsblk(SERIAL=""), REJECTED, "geen serienummer"),
+    (lsblk(TRAN="sata"), REJECTED, "geen USB-apparaat"),
+    ("PARTITION=\nFSTYPE=", INCOMPLETE, "niet als apparaat"),
 ], ids=["goed", "exfat", "usb1-snelheid", "geen-serienummer", "geen-usb", "geen-apparaat"])
 def test_usb_hardware(output, expected, in_reason):
     check = make_check(output)
@@ -165,11 +174,11 @@ def test_usb_hardware(output, expected, in_reason):
 @pytest.mark.check("TST-07")
 @pytest.mark.parametrize("output, expected", [
     ("usb 1-1: new high-speed USB device number 2 using dwc_otg\nsd 0:0:0:0: [sda] Attached SCSI removable disk",
-     ro.PASSED),
-    ("usb 1-1: reset high-speed USB device number 2 using dwc_otg", ro.REJECTED),
-    ("usb 1-1: USB disconnect, device number 2", ro.REJECTED),
-    ("FAT-fs (sda1): Volume was not properly unmounted. Some data may be corrupt.", ro.REJECTED),
-    ("usb 1-1: RESET HIGH-SPEED USB device number 2", ro.REJECTED),  # case does not matter
+     PASSED),
+    ("usb 1-1: reset high-speed USB device number 2 using dwc_otg", REJECTED),
+    ("usb 1-1: USB disconnect, device number 2", REJECTED),
+    ("FAT-fs (sda1): Volume was not properly unmounted. Some data may be corrupt.", REJECTED),
+    ("usb 1-1: RESET HIGH-SPEED USB device number 2", REJECTED),  # case does not matter
 ], ids=["schoon", "reset", "ontkoppeld", "fat-waarschuwing", "hoofdletters"])
 def test_usb_communication(output, expected):
     check = make_check(output)
@@ -186,12 +195,12 @@ def test_log_judgement(monkeypatch):
     # A FAT error (level err) in the system log rejects, also in other case
     check = make_check()
     check.check_objects["logs"].classify_logs("Logs bij opstart", ["fat-fs (sda1): error, invalid access to FAT"], [])
-    assert check.ctx.outcomes["Logs bij opstart"]["status"] == ro.REJECTED
+    assert check.ctx.outcomes["Logs bij opstart"]["status"] == REJECTED
 
     # Every Oradio ERROR rejects, unless allowed
     check = make_check()
     check.check_objects["logs"].classify_logs("Logs tijdens test", [], ["ERROR - mpd_control: verbinding verbroken"])
-    assert check.ctx.outcomes["Logs tijdens test"]["status"] == ro.REJECTED
+    assert check.ctx.outcomes["Logs tijdens test"]["status"] == REJECTED
 
     # Known noise of Raspberry Pi OS (from the config) is ignored: passed without a question
     config = json.loads((REPO / "oradiotest" / "test_config.json").read_text(encoding="utf-8"))
@@ -199,13 +208,13 @@ def test_log_judgement(monkeypatch):
     check = make_check(log_lines={"system_allowed": noise})
     monkeypatch.setattr(check.ctx.tester, "judge", lambda ask: pytest.fail(f"onverwachte vraag: {ask}"))
     check.check_objects["logs"].classify_logs("Logs bij opstart", [f"brcmfmac: {noise[-1]} 13"], [])
-    assert check.ctx.outcomes["Logs bij opstart"]["status"] == ro.PASSED
+    assert check.ctx.outcomes["Logs bij opstart"]["status"] == PASSED
 
     # An unknown message goes to the tester; their 'no' rejects
     check = make_check()
     monkeypatch.setattr(check.ctx.tester, "judge", lambda ask: False)
     check.check_objects["logs"].classify_logs("Logs bij opstart", ["iets onbekends"], [])
-    assert check.ctx.outcomes["Logs bij opstart"]["status"] == ro.REJECTED
+    assert check.ctx.outcomes["Logs bij opstart"]["status"] == REJECTED
 
 
 @pytest.mark.check("TST-08")
@@ -220,7 +229,7 @@ def test_logs_during_test_from(start, since, remark):
     check.check_objects["logs"].check_logs_during_test()
     assert f"journalctl -p err {since} " in fake(check).scripts[0]
     outcome = check.ctx.outcomes["Logs tijdens test"]
-    assert outcome["status"] == ro.PASSED
+    assert outcome["status"] == PASSED
     assert (remark in outcome["opmerking"]) if remark else "opmerking" not in outcome
 
 
@@ -235,14 +244,14 @@ def test_logs_during_test_from(start, since, remark):
     ([(-1, -1)] * 20, False),                                         # no valid measurements
 ], ids=["goed", "nauwelijks-gedraaid", "volume-gelijk", "omgekeerd", "geen-metingen"])
 def test_volume_follows_knob(points, ok):
-    passed, reasons, _ = ro.check_classes()["volume"].volume_follows(points, volume_limits())
+    passed, reasons, _ = check_files.check_classes()["volume"].volume_follows(points, volume_limits())
     assert passed == ok, reasons
 
 
 def volume_limits() -> dict:
     """The limits as the acceptance test makes them: config + Main/ of this checkout + amixer max 207."""
-    v = ro.DEFAULT_CONFIG["volume"]
-    return {**v, **ro.check_classes()["volume"].limits_from_main(device.from_checkout()["volume"], 207, v)}
+    v = DEFAULT_CONFIG["volume"]
+    return {**v, **check_files.check_classes()["volume"].limits_from_main(device.from_checkout()["volume"], 207, v)}
 
 
 @pytest.mark.check("TST-09")
@@ -252,7 +261,7 @@ def test_volume_range_from_main():
     assert (g["mixer_min"], g["mixer_max"], g["min_range_mixer"]) == (104, 207, 30)
     # A volume below VOL_MIN rejects, also when it otherwise follows nicely
     points = [(1000 - 100 * i, 207 - 12 * i) for i in range(10)] + [(100 * i, 99 + 12 * i) for i in range(10)]
-    passed, reasons, _ = ro.check_classes()["volume"].volume_follows(points, g)
+    passed, reasons, _ = check_files.check_classes()["volume"].volume_follows(points, g)
     assert not passed and any("buiten het bereik uit Main/ (104–207)" in r for r in reasons)
 
 
@@ -272,7 +281,7 @@ def checkout_sources(**replace) -> dict:
 
 @pytest.mark.check("TST-10")
 def test_choose_oradio():
-    oradio4s, others, failed = ro.sort_probes([
+    oradio4s, others, failed = sort_probes([
         ("oradio.local", "192.168.1.20", "via Windows", 0, probe(sources=checkout_sources(
             **{"constants.env": "LED_STOP_PIN=8\n"}))),  # another Stop pin on this Oradio
         ("oradio-2.local", "192.168.1.21", "via Windows", 0, probe("Oradio3", "1234abcd")),
@@ -283,7 +292,7 @@ def test_choose_oradio():
     assert [(o["ip"], o["knipperen"]) for o in oradio4s] == [("192.168.1.20", True), ("192.168.1.24", False)]
     # Every Oradio blinks with the pins of its own software; unreadable = those of the checkout
     assert 8 in oradio4s[0]["led_pins"] and oradio4s[0]["led_pins_bron"] == "Oradio"
-    assert oradio4s[1]["led_pins"] == ro.device.led_pins() and oradio4s[1]["led_pins_bron"].startswith("checkout")
+    assert oradio4s[1]["led_pins"] == device.led_pins() and oradio4s[1]["led_pins_bron"].startswith("checkout")
     assert [a["resultaat"] for a in others] == ["geen Oradio4 (Oradio3)", "zelfde Oradio4 als oradio.local (192.168.1.20)"]
     assert failed[0]["resultaat"].startswith("SSH mislukt: Permission denied")
 
@@ -291,21 +300,21 @@ def test_choose_oradio():
 @pytest.mark.check("TST-10")
 def test_record_choice():
     # ID-01 is recorded when choosing: only an Oradio4 can be chosen, so identity does not check it again
-    [chosen], _, _ = ro.sort_probes([("oradio.local", "192.168.1.20", "via Windows", 0, probe())])
+    [chosen], _, _ = sort_probes([("oradio.local", "192.168.1.20", "via Windows", 0, probe())])
     check = make_check()
     check.ctx.run_data["zoeken"] = {}
     check.choosing.record_choice(chosen)
-    assert check.ctx.outcomes["Verbinding"]["status"] == ro.PASSED
-    assert check.ctx.outcomes["Oradio4"]["status"] == ro.PASSED and check.ctx.outcomes["Oradio4"]["hostnaam"] == "oradio"
+    assert check.ctx.outcomes["Verbinding"]["status"] == PASSED
+    assert check.ctx.outcomes["Oradio4"]["status"] == PASSED and check.ctx.outcomes["Oradio4"]["hostnaam"] == "oradio"
 
 
 @pytest.mark.check("TST-11")
 def test_blink_right_pins():
     pins = device.led_pins()
     assert len(pins) == 5
-    blink = ro.blink_script("/tmp/oradiotest_blink_stop_1234abcd", pins)
+    blink = blink_script("/tmp/oradiotest_blink_stop_1234abcd", pins)
     assert f"\nP={','.join(map(str, pins))}\n" in blink
-    assert "cat ~/Oradio4/Main/gpio_service.py" in ro.PROBE_SH
+    assert "cat ~/Oradio4/Main/gpio_service.py" in PROBE_SH
     # A stop file of its own per blink, and the script does not remove it before blinking
     assert blink.startswith("F=/tmp/oradiotest_blink_stop_1234abcd\n")
     assert blink.index('rm -f "$F"') > blink.index("done")
@@ -316,7 +325,7 @@ def test_blink_right_pins():
 @pytest.mark.check("TST-12")
 def test_config():
     config = json.loads((REPO / "oradiotest" / "test_config.json").read_text(encoding="utf-8"))
-    assert not merge_config(ro.DEFAULT_CONFIG, config)[1], "Onbekende instelling in test_config.json"
+    assert not merge_config(DEFAULT_CONFIG, config)[1], "Onbekende instelling in test_config.json"
 
 
 @pytest.mark.check("TST-12")
@@ -324,19 +333,19 @@ def test_defaults_command():
     """'python -m oradiotest defaults' shows exactly the default values, to copy a setting from."""
     out = subprocess.run([sys.executable, "-m", "oradiotest", "defaults"], cwd=REPO, capture_output=True,
                          text=True, timeout=60, check=True).stdout
-    assert json.loads(out) == ro.DEFAULT_CONFIG
+    assert json.loads(out) == DEFAULT_CONFIG
 
 
 @pytest.mark.check("TST-12")
 def test_config_merge():
     """A block is merged setting by setting; an unknown setting is named and not taken over."""
-    cfg, unknown = merge_config(ro.DEFAULT_CONFIG, {"_uitleg": "", "usb": {"read_test": False, "typo": 1},
+    cfg, unknown = merge_config(DEFAULT_CONFIG, {"_uitleg": "", "usb": {"read_test": False, "typo": 1},
                                                     "channel_to_speaker": {"1": "r"}, "onbekend": 2})
     assert unknown == ["usb.typo", "onbekend"]
-    assert cfg["usb"]["read_test"] is False and cfg["usb"]["read_blocks"] == ro.DEFAULT_CONFIG["usb"]["read_blocks"]
+    assert cfg["usb"]["read_test"] is False and cfg["usb"]["read_blocks"] == DEFAULT_CONFIG["usb"]["read_blocks"]
     assert "typo" not in cfg["usb"] and "onbekend" not in cfg
     assert cfg["channel_to_speaker"] == {"1": "r", "2": "r"}
-    assert ro.DEFAULT_CONFIG["usb"]["read_test"] is True, "de standaardwaarden blijven ongewijzigd"
+    assert DEFAULT_CONFIG["usb"]["read_test"] is True, "de standaardwaarden blijven ongewijzigd"
 
 
 # ---------- Software version and commit (SW-01) ----------
@@ -349,22 +358,22 @@ def test_config_merge():
     ("", ""),
 ], ids=["branch", "na-tag", "onbekende-tag", "leeg"])
 def test_software_commit(gitinfo, commit):
-    assert ro.module("identity").software_commit(gitinfo) == commit
+    assert check_files.module("identity").software_commit(gitinfo) == commit
 
 
 @pytest.mark.check("TST-15")
 @pytest.mark.parametrize("suite, gitinfo, checkout, expected", [
-    ("eindcontrole", "Release 'v4.0.0'", ("v4.0.0", True), ro.PASSED),
-    ("eindcontrole", "Branch 'main' @ 540c006", ("v4.0.0", True), ro.REJECTED),
-    ("eindcontrole", "Release 'v4.0.0-3-g540c006'", ("v4.0.0", True), ro.REJECTED),
-    ("eindcontrole", "Release 'v4.0.0'", ("", True), ro.INCOMPLETE),
-    ("eindcontrole", "Release 'v4.0.0'", ("v4.1.0", True), ro.INCOMPLETE),
-    ("eindcontrole", "Release 'v4.0.0'", ("v4.0.0", False), ro.INCOMPLETE),
-    ("functioneel", "Branch 'main' @ 540c006", ("", True), ro.PASSED),
+    ("eindcontrole", "Release 'v4.0.0'", ("v4.0.0", True), PASSED),
+    ("eindcontrole", "Branch 'main' @ 540c006", ("v4.0.0", True), REJECTED),
+    ("eindcontrole", "Release 'v4.0.0-3-g540c006'", ("v4.0.0", True), REJECTED),
+    ("eindcontrole", "Release 'v4.0.0'", ("", True), INCOMPLETE),
+    ("eindcontrole", "Release 'v4.0.0'", ("v4.1.0", True), INCOMPLETE),
+    ("eindcontrole", "Release 'v4.0.0'", ("v4.0.0", False), INCOMPLETE),
+    ("functioneel", "Branch 'main' @ 540c006", ("", True), PASSED),
 ], ids=["release", "branch", "na-tag", "tests-zonder-tag", "tests-andere-tag", "tests-gewijzigd",
         "functioneel-main"])
 def test_software_version(monkeypatch, suite, gitinfo, checkout, expected):
-    identity = ro.module("identity")
+    identity = check_files.module("identity")
     monkeypatch.setattr(identity, "git_info", lambda repo: {"versie": "main", "commit": "1234abc"})
     monkeypatch.setattr(identity, "checkout_tag", lambda repo: checkout)
     check = make_check()
@@ -387,7 +396,7 @@ def test_software_version_unreadable():
     check.ctx.suite = "functioneel"
     check.ctx.run_data["softwareversie"] = "ongeldig"
     check.check_objects["identity"].check_software_version()
-    assert check.ctx.outcomes["Softwareversie"]["status"] == ro.INCOMPLETE
+    assert check.ctx.outcomes["Softwareversie"]["status"] == INCOMPLETE
 
 
 @pytest.mark.check("TST-15")
@@ -401,7 +410,7 @@ def test_checkout_tag(tmp_path):
     git("add", "a.txt")
     git("commit", "-q", "-m", "1")
     git("tag", "v4.0.0")
-    checkout_tag = ro.module("identity").checkout_tag
+    checkout_tag = check_files.module("identity").checkout_tag
     assert checkout_tag(tmp_path) == ("v4.0.0", True)
     (tmp_path / "a.txt").write_text("2", encoding="utf-8")
     assert checkout_tag(tmp_path) == ("v4.0.0", False)    # local change
@@ -411,15 +420,15 @@ def test_checkout_tag(tmp_path):
 
 @pytest.mark.check("TST-29")
 @pytest.mark.parametrize("on_oradio, expected", [
-    (None, ro.INCOMPLETE),
-    ("{same}", ro.PASSED),
-    ("{minor}.99", ro.PASSED),
-    ("3.99.0", ro.REJECTED),
-    ("", ro.REJECTED),
+    (None, INCOMPLETE),
+    ("{same}", PASSED),
+    ("{minor}.99", PASSED),
+    ("3.99.0", REJECTED),
+    ("", REJECTED),
 ], ids=["niet-gelezen", "gelijk", "andere-patch", "andere-minor", "onleesbaar"])
 def test_python_version(on_oradio, expected):
     same = (REPO / ".python-version").read_text(encoding="utf-8").strip()
-    minor = ro.module("identity").minor_version(same)
+    minor = check_files.module("identity").minor_version(same)
     check = make_check()
     check.ctx.findings.python_on_device = None if on_oradio is None else on_oradio.format(same=same, minor=minor)
     check.check_objects["identity"].check_python()
@@ -429,11 +438,11 @@ def test_python_version(on_oradio, expected):
 
 @pytest.mark.check("TST-30")
 @pytest.mark.parametrize("ssid, remove, active, expected", [
-    ("Oradio", False, "Oradio", ro.PASSED),
-    ("Oradio", False, "Buren", ro.REJECTED),
-    ("Oradio", False, "", ro.REJECTED),
-    ("", False, "Oradio", ro.SKIPPED),
-    ("", True, "Oradio", ro.INCOMPLETE),
+    ("Oradio", False, "Oradio", PASSED),
+    ("Oradio", False, "Buren", REJECTED),
+    ("Oradio", False, "", REJECTED),
+    ("", False, "Oradio", SKIPPED),
+    ("", True, "Oradio", INCOMPLETE),
 ], ids=["testwifi", "ander-netwerk", "geen-netwerk", "niet-ingesteld", "verwijderen-zonder-ssid"])
 def test_test_wifi(ssid, remove, active, expected):
     check = make_check(test_wifi_ssid=ssid, remove_test_wifi=remove)
@@ -468,18 +477,18 @@ LIGHT = {"ALS_MIN": 52.5, "BACKLIGHT_MIN": 3800, "BACKLIGHT_MAX": 3000, "BACKLIG
 
 @pytest.mark.check("TST-22")
 @pytest.mark.parametrize("open_, closed, dac_open, dac_closed, seen, expected, in_reason", [
-    (400, 10, 3300, 3600, True, ro.PASSED, ""),
-    (40, 5, 4095, 4095, True, ro.INCOMPLETE, "onder ALS_MIN"),          # too dark in the room
-    (400, 60, 3300, 3600, True, ro.REJECTED, "de Oradio ziet geen donker"),
-    (400, 10, 3300, 3300, True, ro.REJECTED, "niet zwakker"),           # DAC did not move
-    (400, 10, 2500, 3600, True, ro.REJECTED, "buiten het bereik"),
-    (400, 10, None, 3600, True, ro.INCOMPLETE, "niet uitleesbaar"),
-    (400, 10, 3300, 3600, False, ro.REJECTED, "niet zichtbaar"),        # tester did not see it
-    (None, 10, 3300, 3600, True, ro.REJECTED, "sensor niet uitleesbaar"),
+    (400, 10, 3300, 3600, True, PASSED, ""),
+    (40, 5, 4095, 4095, True, INCOMPLETE, "onder ALS_MIN"),          # too dark in the room
+    (400, 60, 3300, 3600, True, REJECTED, "de Oradio ziet geen donker"),
+    (400, 10, 3300, 3300, True, REJECTED, "niet zwakker"),           # DAC did not move
+    (400, 10, 2500, 3600, True, REJECTED, "buiten het bereik"),
+    (400, 10, None, 3600, True, INCOMPLETE, "niet uitleesbaar"),
+    (400, 10, 3300, 3600, False, REJECTED, "niet zichtbaar"),        # tester did not see it
+    (None, 10, 3300, 3600, True, REJECTED, "sensor niet uitleesbaar"),
 ], ids=["goed", "te-donker", "ziet-geen-donker", "dac-gelijk", "dac-buiten-bereik", "dac-onleesbaar",
         "tester-nee", "sensor-onleesbaar"])
 def test_light_sensor(open_, closed, dac_open, dac_closed, seen, expected, in_reason):
-    light = ro.module("light")
+    light = check_files.module("light")
     status, reason = light.light_verdict(light.LightReadings(open_, closed, dac_open, dac_closed, seen), LIGHT)
     assert status == expected and in_reason in reason
 
@@ -487,7 +496,7 @@ def test_light_sensor(open_, closed, dac_open, dac_closed, seen, expected, in_re
 @pytest.mark.check("TST-26")
 @pytest.mark.parametrize("suite", ["functioneel", "eindcontrole"])
 def test_logs_after_all_checks(suite):
-    names = [w if kind == "code" else w["id"] for _, kind, w in ro.plan(suite)]
+    names = [w if kind == "code" else w["id"] for _, kind, w in plan_module.plan(suite)]
     at_end = {"check_logs_during_test", "check_no_crash", "check_system_after_test"}   # LOG-02, LOG-03, SYS-01
     logs = min(names.index(m) for m in at_end)
     after = [n for n in names[logs + 1:] if n not in after_passed_test() and n not in at_end]
@@ -498,20 +507,20 @@ def test_logs_after_all_checks(suite):
 
 @pytest.mark.check("TST-27")
 @pytest.mark.parametrize("situation, expected", [
-    ("gestopt", {"STK-01": ro.INCOMPLETE, "HND-01": ro.INCOMPLETE, "RUN-01": ro.INCOMPLETE}),
-    ("niet-geslaagd", {"STK-01": ro.INCOMPLETE, "HND-01": ro.SKIPPED, "RUN-01": ro.PASSED}),
+    ("gestopt", {"STK-01": INCOMPLETE, "HND-01": INCOMPLETE, "RUN-01": INCOMPLETE}),
+    ("niet-geslaagd", {"STK-01": INCOMPLETE, "HND-01": SKIPPED, "RUN-01": PASSED}),
 ])
 def test_report_complete(situation, expected):
     check = make_check()
     check.ctx.args = SimpleNamespace(only=None)
-    check.ctx.record_outcome("Oradio4", ro.REJECTED, reason="test")
+    check.ctx.record_outcome("Oradio4", REJECTED, reason="test")
     if situation == "gestopt":
         check.ctx.run_data["afgebroken"] = "door testpersoon (Ctrl-C of q)"
     else:
         check.ctx.run_data["alle_stappen_uitgevoerd"] = True   # the handover did not run
     checks = check.make_report("Testrobot").checks
-    assert {c["id"] for c in ro.expected_checks("eindcontrole")} <= set(checks)
-    assert checks["ID-01"]["status"] == ro.REJECTED   # what was recorded stays
+    assert {c["id"] for c in plan_module.expected_checks("eindcontrole")} <= set(checks)
+    assert checks["ID-01"]["status"] == REJECTED   # what was recorded stays
     for cid, status in expected.items():
         assert checks[cid]["status"] == status, f"{cid}: {checks[cid]}"
         assert cid == "RUN-01" or checks[cid]["opmerking"], f"{cid} zonder reden"
@@ -523,9 +532,9 @@ def test_report_complete(situation, expected):
 def test_identity_connection_lost():
     # Choosing just logged in (CON-01); losing the Oradio after that is CON-02 and stops the run
     check = make_check("ssh: connect to host 192.168.1.20 port 22: Connection refused", code=255)
-    with pytest.raises(ro.Aborted):
+    with pytest.raises(Aborted):
         check.check_objects["identity"].check_connection_identity()
-    assert check.ctx.outcomes["Verbinding tijdens test"]["status"] == ro.REJECTED
+    assert check.ctx.outcomes["Verbinding tijdens test"]["status"] == REJECTED
     assert "Verbinding" not in check.ctx.outcomes and "Oradio4" not in check.ctx.outcomes
 
 
@@ -535,14 +544,14 @@ def test_report_aborted_before_handover(monkeypatch):
     check = make_check(code=255)
     check.ctx.args = SimpleNamespace(only=None)
     monkeypatch.setattr(check, "run_code", lambda name: None)
-    with pytest.raises(ro.Aborted) as aborted:
+    with pytest.raises(Aborted) as aborted:
         check.run_plan([(0, "code", "check_identity"), (990, "code", "check_handover")])
     check.ctx.run_data["afgebroken"] = str(aborted.value)   # as run() does
     checks = check.make_report("Testrobot").checks
-    assert checks["CON-02"]["status"] == ro.REJECTED
-    assert checks["RUN-01"]["status"] == ro.INCOMPLETE, checks["RUN-01"]
+    assert checks["CON-02"]["status"] == REJECTED
+    assert checks["RUN-01"]["status"] == INCOMPLETE, checks["RUN-01"]
     for cid in ("HND-01", "HND-05"):
-        assert checks[cid]["status"] == ro.INCOMPLETE, f"{cid}: {checks[cid]}"
+        assert checks[cid]["status"] == INCOMPLETE, f"{cid}: {checks[cid]}"
         assert "niet meer bereikbaar" in checks[cid]["opmerking"]
 
 
@@ -557,18 +566,18 @@ def test_speakers_follow_up(monkeypatch):
     monkeypatch.setattr(check.ctx.tester, "ask", lambda text: "")
     check.check_objects["speakers"].check_speakers()
     step = check.ctx.outcomes["Luidsprekers"]
-    assert step["status"] == ro.REJECTED and step["opmerking"] == "Links bleef stil" and step["issue"] == "#61"
+    assert step["status"] == REJECTED and step["opmerking"] == "Links bleef stil" and step["issue"] == "#61"
     # Phase: n gives the same follow-up
     monkeypatch.setattr(check.check_objects["speakers"], "play_wav", lambda data, timeout: (0, ""))
     monkeypatch.setattr(check.ctx.tester, "ask", lambda text: "n")
-    monkeypatch.setattr(ro.module("speakers").time, "sleep", lambda s: None)
+    monkeypatch.setattr(check_files.module("speakers").time, "sleep", lambda s: None)
     check.check_objects["speakers"].check_phase()
     step = check.ctx.outcomes["Fase luidsprekers"]
-    assert step["status"] == ro.REJECTED and step["opmerking"] == "Klonk gelijk" and step["issue"] == "#62"
+    assert step["status"] == REJECTED and step["opmerking"] == "Klonk gelijk" and step["issue"] == "#62"
     # Off in the config: skipped, without a question
     check = make_check(phase_test=False)
     check.check_objects["speakers"].check_phase()
-    assert check.ctx.outcomes["Fase luidsprekers"]["status"] == ro.SKIPPED
+    assert check.ctx.outcomes["Fase luidsprekers"]["status"] == SKIPPED
 
 
 @pytest.mark.check("TST-33")
