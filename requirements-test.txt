@@ -1,5 +1,6 @@
 # For oradiotest: regression test (simulation), functional test and acceptance test.
-# The Oradio packages themselves are in .github/workflows/oradio_modules.txt.
+# The unit tests import the Oradio code, so its packages come along: one install for everything.
+-r .github/workflows/oradio_modules.txt
 pytest
 pytest-cov
 pytest-playwright

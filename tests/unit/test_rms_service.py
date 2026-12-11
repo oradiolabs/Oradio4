@@ -936,6 +936,14 @@ class TestRmsSender(RmsTestCase):
         self.post_patcher.start()
         self.addCleanup(self.post_patcher.stop)
 
+        # A SYS_INFO message reads the software version, the Pi model and the OS
+        # (lsb_release). Stand-ins, so the result does not depend on what this
+        # computer has: without lsb_release no SYS_INFO message would be posted.
+        for helper in ("_get_sw_version", "_get_rpi_version", "_get_os_version"):
+            helper_patcher = patch.object(rms_service, helper, return_value="test")
+            helper_patcher.start()
+            self.addCleanup(helper_patcher.stop)
+
         self.sender = _RmsSender("serial123", self.check_wifi)
         self.assertTrue(self.sender.safe_start())
         self.addCleanup(self.sender.stop)
