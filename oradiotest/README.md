@@ -96,7 +96,8 @@ Two words have one meaning each, in the catalogue and in the code:
   the field `uitslag` of a check is that name. The outcomes of a run are `outcomes`.
 
 `Report` (`oradiotest/report.py`) is the report; what the run collects for it on the way (serial
-number, address, handover) is `run_data`.
+number, address, handover) is `run_data`. Its keys are declared in `RunData`
+(`oradiotest/real_oradio/context.py`); a new one is added there, and mypy refuses a key that is not.
 
 The rules, guarded by regression test TST-03:
 

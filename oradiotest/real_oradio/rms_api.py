@@ -28,6 +28,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from oradiotest.real_oradio.check import Check
+from oradiotest.real_oradio.context import RmsRunDataKey
 
 
 def rms_call(base_url: str, key: str, path: str, body: dict | None = None) -> dict:
@@ -85,7 +86,7 @@ class RmsSetting:
 
     field: str
     outcome: str
-    run_data_key: str
+    run_data_key: RmsRunDataKey
     show: Callable[[str], str]
 
     @property

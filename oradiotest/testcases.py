@@ -28,14 +28,51 @@ Created on December 9, 2026
     filled in.
 """
 
-from typing import Any
+from typing import Any, Protocol
 
-from oradiotest.interaction import StopRequested
+from oradiotest.interaction import Answer, StopRequested
 from oradiotest.patterns import missing
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED
 
 LOG_WITHIN_S = 20
 RESTART_WITHIN_S = 180
+
+
+class StepInteraction(Protocol):
+    """What a test case needs from the tester (oradiotest.interaction.ConsoleInteraction)."""
+
+    def say(self, text: str = "") -> None:
+        """Show a text (what to do, what to expect)."""
+
+    def ask(self, text: str) -> str:
+        """An instruction; the answer (Enter). q stops the run (StopRequested)."""
+
+    def judge(self, text: str = "Klopt dit?") -> Answer:
+        """A verdict by the tester: j or n, with n what they saw and an issue."""
+
+    def status(self, status: str, check_id: str, title: str, reason: str = "", remark: str = "") -> None:
+        """Show the outcome of a test case."""
+
+
+class StepOradio(Protocol):
+    """What a step with log, actie or herstart needs from the Oradio (on a real Oradio:
+    oradiotest.real_oradio.run.TestcaseOradio). An Oradio may also have the attribute
+    clock_fallback: True when now() could not read the clock of the Oradio."""
+
+    def now(self) -> int:
+        """The clock of the Oradio (epoch): the log of a step counts from here."""
+
+    def action(self, script: str) -> tuple[int, str]:
+        """Run the command (actie) of a step on the Oradio: (exit code, output)."""
+
+    def wait_for_log(self, messages: list[str], since: Any, within: float) -> tuple[bool, list[str]]:
+        """Wait until all messages are in the Oradio log since then: (all found, the lines with one of them)."""
+
+    def boot_id(self) -> str:
+        """The boot ID of the Oradio; empty when not readable."""
+
+    def wait_for_restart(self, before: str, within: float) -> bool:
+        """Wait until the Oradio is back with another boot ID than before."""
 
 
 class _Values(dict):
@@ -52,7 +89,7 @@ def _indented(header: str, text: str) -> str:
     return header + text.replace("\n", "\n" + " " * len(header))
 
 
-def _step(step: dict, interaction, oradio, values: dict) -> dict:
+def _step(step: dict, interaction: StepInteraction, oradio: StepOradio | None, values: dict) -> dict:
     """One step: what the test checks itself (actie, log) and what the tester judges (vraag)."""
     do, expected = _fill_in(step["doe"], values), _fill_in(step["verwacht"], values)
     outcome: dict[str, Any] = {"doe": do, "verwacht": expected, "status": PASSED, "opmerking": "", "issue": "",
@@ -64,7 +101,7 @@ def _step(step: dict, interaction, oradio, values: dict) -> dict:
         outcome.update(status=INCOMPLETE, opmerking="geen Oradio: deze stap controleert de test zelf")
         return outcome
     reasons: list[str] = []
-    if automatic:
+    if automatic and oradio is not None:   # not None: checked above
         reasons += _automatic_part(step, interaction, oradio, values, outcome["bewijs"])
     if "vraag" in step or not automatic:
         answer = interaction.judge(_fill_in(step.get("vraag", "Klopt dit?"), values))
@@ -76,7 +113,7 @@ def _step(step: dict, interaction, oradio, values: dict) -> dict:
     return outcome
 
 
-def _automatic_part(step: dict, interaction, oradio, values: dict, evidence: dict) -> list[str]:
+def _automatic_part(step: dict, interaction: StepInteraction, oradio: StepOradio, values: dict, evidence: dict) -> list[str]:
     """What the test checks itself: the restart, the action and the log. Returns the reasons for
     rejection; the evidence goes into evidence."""
     reasons: list[str] = []
@@ -105,7 +142,7 @@ def _automatic_part(step: dict, interaction, oradio, values: dict, evidence: dic
     return reasons
 
 
-def _wait_for_restart(interaction, oradio) -> bool:
+def _wait_for_restart(interaction: StepInteraction, oradio: StepOradio) -> bool:
     """Wait until the Oradio has started again (the tester pulls the power)."""
     before = oradio.boot_id()
     interaction.say(f"   De test wacht tot de Oradio opnieuw is opgestart (hoogstens {RESTART_WITHIN_S} s);"
@@ -113,7 +150,7 @@ def _wait_for_restart(interaction, oradio) -> bool:
     return oradio.wait_for_restart(before, RESTART_WITHIN_S)
 
 
-def _check_log(step: dict, oradio, values: dict, since, evidence: dict) -> list[str]:
+def _check_log(step: dict, oradio: StepOradio, values: dict, since, evidence: dict) -> list[str]:
     """Wait for the log messages of the step; returns the reason when one did not come."""
     messages = [_fill_in(m, values) for m in (step["log"] if isinstance(step["log"], list) else [step["log"]])]
     within = float(step.get("binnen", LOG_WITHIN_S))
@@ -125,14 +162,12 @@ def _check_log(step: dict, oradio, values: dict, since, evidence: dict) -> list[
     return [f"niet in de log binnen {within:g} s: {', '.join(not_found)}"]
 
 
-def execute(cases: list[dict], interaction, oradio=None, values: dict | None = None,
+def execute(cases: list[dict], interaction: StepInteraction, oradio: StepOradio | None = None, values: dict | None = None,
             raise_on_stop: bool = False) -> list[dict]:
     """
-    Go through the test cases step by step. 'oradio' is needed for steps with log or actie
-    (methods now(), action(script) and wait_for_log(messages, since, within), and optionally the
-    attribute clock_fallback: True when now() could not read the clock of the Oradio; for 'herstart'
-    also boot_id() and wait_for_restart(before, within). since is a point in time, or "boot" for
-    the log of the current boot). Per test case (report keys):
+    Go through the test cases step by step. 'oradio' is needed for steps with log, actie or
+    herstart (StepOradio; since is a point in time, or "boot" for the log of the current boot).
+    Per test case (report keys):
     {id, titel, status, stappen, opmerking, issue}. q stops the run; the rest becomes incomplete.
     With raise_on_stop, q raises StopRequested after the stopped test case, with the results so
     far in StopRequested.results, so the caller stops as well.

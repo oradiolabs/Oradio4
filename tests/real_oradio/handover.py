@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from oradiotest.real_oradio import music_overview
+from oradiotest.real_oradio.context import RmsRunDataKey
 from oradiotest.real_oradio.music_overview import DEJAVU, fetch_tool
 from oradiotest.real_oradio.rms_api import RmsAccess, RmsSetting, http_error_text
 from oradiotest.real_oradio.terminal import read_line
@@ -153,7 +154,7 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
         """HND-04: the retention in RMS."""
         self.rms_option("retention", "Bewaartermijn", "rms_bewaartermijn", self.RETENTIONS)
 
-    def rms_option(self, field: str, label: str, run_data_key: str, options: dict):
+    def rms_option(self, field: str, label: str, run_data_key: RmsRunDataKey, options: dict):
         """A setting with fixed choices: asked by letter, stored as the RMS value."""
         names = dict(options.values())
         letters = " / ".join(f"{k}={name}" for k, (_, name) in options.items())
@@ -166,7 +167,7 @@ echo "ACTIEF=$(nmcli -t -f NAME connection show --active | head -1)"
 
         self.rms_setting(field, label, run_data_key, lambda v: names.get(v, v), ask)
 
-    def rms_setting(self, field: str, label: str, run_data_key: str, show, ask):
+    def rms_setting(self, field: str, label: str, run_data_key: RmsRunDataKey, show, ask):
         """A setting of this Oradio in RMS (Oradio Identifier, environment, retention).
 
         With RMS access the question shows the current value in RMS; a new value replaces it,

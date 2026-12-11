@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from oradiotest.real_oradio.connection import Oradio
-from oradiotest.real_oradio.context import Findings, RunContext
+from oradiotest.real_oradio.context import Findings, RunContext, RunData
 
 
 class Check:
@@ -57,7 +57,7 @@ class Check:
         return self.ctx.o
 
     @property
-    def run_data(self) -> dict:
+    def run_data(self) -> RunData:
         """What the run collects for the report besides the outcomes (serial number, address, ...)."""
         return self.ctx.run_data
 

@@ -28,7 +28,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, TypedDict
 
 from oradiotest import device
 from oradiotest.interaction import ConsoleInteraction
@@ -41,6 +41,45 @@ from oradiotest.real_oradio.terminal import read_line
 # found and logged in before the test, and still reachable before every piece of code during it
 OUTCOME_CONNECTION = "Verbinding"
 OUTCOME_STILL_REACHABLE = "Verbinding tijdens test"
+
+
+# The keys of run_data that the handover fills from a setting in RMS
+RmsRunDataKey = Literal["rms_id", "rms_omgeving", "rms_bewaartermijn"]
+# The keys of run_data for the parts of the handover; finish() fills them when it was skipped
+HandoverRunDataKey = Literal["klantwifi", "rms_id", "rms_omgeving", "rms_bewaartermijn", "muziekoverzicht"]
+
+
+class RunData(TypedDict, total=False):
+    """What the run collects for the report besides the outcomes; the report shows it under
+    'extra' (oradiotest.real_oradio.run.Run.make_report). The keys are Dutch, like the report."""
+    test_id: str  # set when the run starts
+    datum_tijd: str
+    host: str
+    zoeken: dict[str, Any]  # choosing: the names searched and what was found
+    adres: dict[str, Any]  # choosing: host, ip and how it was found
+    serienummer: str  # identity
+    softwareversie: str
+    boot_id: str | None
+    uptime_s: str | None
+    ssh_hostkey: str | None
+    testwifi: dict[str, Any]  # identity, handover: the test wifi and what happened to it
+    waarden_uit_main: dict[str, Any]  # read_main_values(): the limits from Main/, or {"fout": ...}
+    rms_api: dict[str, str]  # identity (RmsAccess): the RMS address and the check of the key
+    i2c_start: dict[str, Any]  # system: the I2C readout at the start (power)
+    logs_voor_test: str  # fresh start: the log archive
+    diensten_voor_verse_start: dict[str, Any]
+    usb_controle_duur_s: float  # stick
+    usb_hardware: dict[str, Any]
+    usb_leestest: dict[str, Any]
+    klantwifi: str  # handover
+    rms_id: str
+    rms_omgeving: str
+    rms_bewaartermijn: str
+    muziekoverzicht: str
+    nm_profielen_voor_oplevering: list[str]
+    alle_stappen_uitgevoerd: bool  # the run: RUN-01
+    afgebroken: str
+    duur_s: float
 
 
 # Findings lists in one place what one check writes and another reads; the usual limit on
@@ -110,7 +149,7 @@ class RunContext:
         self.start = time.monotonic()  # start of the test: the time of each outcome counts from here
         self.stamp = datetime.now()  # start of the test; the same for every file of this run
         self.outcomes: dict[str, dict] = {}
-        self.run_data = {
+        self.run_data: RunData = {
             "test_id": str(uuid.uuid4()),
             "datum_tijd": datetime.now().astimezone().isoformat(timespec="seconds"),
             "host": cfg["host"],

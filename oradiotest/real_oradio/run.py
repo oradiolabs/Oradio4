@@ -36,7 +36,11 @@ from oradiotest.real_oradio.check_files import check_objects, entry_points
 from oradiotest.real_oradio.choose import Choosing
 from oradiotest.real_oradio.config import DEFAULT_CONFIG, REPO, merge_config
 from oradiotest.real_oradio.connection import Aborted, NotChosen
-from oradiotest.real_oradio.context import OUTCOME_STILL_REACHABLE, RunContext
+from oradiotest.real_oradio.context import (
+    OUTCOME_STILL_REACHABLE,
+    HandoverRunDataKey,
+    RunContext,
+)
 from oradiotest.real_oradio.music_overview import prepare_music_overview
 from oradiotest.real_oradio.plan import (
     after_passed_test,
@@ -290,7 +294,8 @@ class Run:
         happened to the test wifi. They belong to the handover of a device that passed."""
         why = "de test is gestopt" if self.interrupted or "afgebroken" in self.ctx.run_data else "niet alle testen zijn geslaagd"
         print(f"\nOplevering overgeslagen (klantwifi, RMS-instellingen, muziekoverzicht, testwifi): {why}.")
-        for key in ("klantwifi", "rms_id", "rms_omgeving", "rms_bewaartermijn", "muziekoverzicht"):
+        keys: tuple[HandoverRunDataKey, ...] = ("klantwifi", "rms_id", "rms_omgeving", "rms_bewaartermijn", "muziekoverzicht")
+        for key in keys:
             self.ctx.run_data[key] = "overgeslagen: test niet volledig geslaagd"
         tw = self.ctx.run_data.setdefault("testwifi", {"test_wifi_ssid": self.ctx.cfg["test_wifi_ssid"],
                                                  "verwijderen_ingesteld": self.ctx.cfg["remove_test_wifi"]})
