@@ -149,12 +149,12 @@ class Volume(Check):
                     "gehoord": heard, "grenzen_uit_main": limits, **measured}
         if measured["metingen_geldig"] < 5:
             self.record_outcome(OUTCOME_VOLUME, INCOMPLETE, reason="te weinig metingen",
-                             uitvoer="".join(watch.raw)[-300:], **evidence)
+                                uitvoer="".join(watch.raw)[-300:], **evidence)
         elif not errors and followed and heard:
             self.record_outcome(OUTCOME_VOLUME, PASSED, **evidence)
         else:
             self.record_outcome(OUTCOME_VOLUME, REJECTED,
-                             reason="; ".join(errors) or "hoorbaar volume volgde de knop niet, of vervormd", **evidence)
+                                reason="; ".join(errors) or "hoorbaar volume volgde de knop niet, of vervormd", **evidence)
 
     def watch_knob(self, v: dict) -> tuple[KnobWatch, bool]:
         """Run VOLUME_PY on the Oradio and follow its lines live, until the volume followed the knob

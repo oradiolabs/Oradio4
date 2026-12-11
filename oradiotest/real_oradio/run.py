@@ -222,7 +222,7 @@ class Run:
             return
         skipped = ", ".join(w if s == "code" else w["id"] for _, s, w in remaining)
         self.ctx.record_outcome(OUTCOME_STILL_REACHABLE, REJECTED, reason="Oradio niet meer bereikbaar via SSH",
-                         niet_uitgevoerd=skipped)
+                                niet_uitgevoerd=skipped)
         raise Aborted(f"Oradio niet meer bereikbaar; niet uitgevoerd: {skipped}")
 
     def run_steps(self, case: dict) -> None:
@@ -250,7 +250,7 @@ class Run:
             for c in checks_of(name, self.ctx.suite):
                 if c.get("uitslag") and c["uitslag"] not in self.ctx.outcomes:
                     self.ctx.record_outcome(c["uitslag"], INCOMPLETE, reason=f"fout in het script: {type(e).__name__}: {e}",
-                                     traceback=trace)
+                                            traceback=trace)
 
     def cleanup_after_interrupt(self) -> bool:
         """After Ctrl-C or q: ask whether the data collected so far should go. Yes: remove the log archive
@@ -301,7 +301,7 @@ class Run:
         for key in keys:
             self.ctx.run_data[key] = "overgeslagen: test niet volledig geslaagd"
         tw = self.ctx.run_data.setdefault("testwifi", {"test_wifi_ssid": self.ctx.cfg["test_wifi_ssid"],
-                                                 "verwijderen_ingesteld": self.ctx.cfg["remove_test_wifi"]})
+                                                       "verwijderen_ingesteld": self.ctx.cfg["remove_test_wifi"]})
         if not self.ctx.cfg["remove_test_wifi"]:
             tw["resultaat"] = "niet verwijderd: remove_test_wifi staat uit"
         elif tw.get("resultaat", "niet verwijderd") == "niet verwijderd":

@@ -178,7 +178,7 @@ class RunContext:
         return folder / f"{self.suite}_{serial}_{self.stamp:%Y%m%d-%H%M%S}_{suffix}"
 
     def record_outcome(self, name: str, status: str, *, reason: str | None = None, remark: str | None = None,
-                    **evidence: Any) -> None:
+                       **evidence: Any) -> None:
         """Record an outcome under its name (uitslag in the catalogue). reason and remark go into the report as 'reden' and
         'opmerking'; every other keyword is evidence and goes into the report under its own name."""
         evidence = {**({"reden": reason} if reason is not None else {}),

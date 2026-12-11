@@ -134,8 +134,8 @@ class Rms(RmsAccess):
         received = received_at(status)
         if received is None or received < since - CLOCK_SKEW_S:
             self.record_outcome(OUTCOME_RMS, REJECTED,
-                             reason=f"geen SYS_INFO in RMS sinds de start (gewacht {self.cfg['rms']['timeout_s']} s)",
-                             **evidence)
+                                reason=f"geen SYS_INFO in RMS sinds de start (gewacht {self.cfg['rms']['timeout_s']} s)",
+                                **evidence)
         elif info.get("sw_version") != self.run_data.get("softwareversie"):
             self.record_outcome(OUTCOME_RMS, REJECTED, reason="softwareversie in RMS wijkt af", **evidence)
         elif failed:

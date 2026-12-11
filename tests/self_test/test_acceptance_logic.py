@@ -340,7 +340,7 @@ def test_defaults_command():
 def test_config_merge():
     """A block is merged setting by setting; an unknown setting is named and not taken over."""
     cfg, unknown = merge_config(DEFAULT_CONFIG, {"_uitleg": "", "usb": {"read_test": False, "typo": 1},
-                                                    "channel_to_speaker": {"1": "r"}, "onbekend": 2})
+                                                 "channel_to_speaker": {"1": "r"}, "onbekend": 2})
     assert unknown == ["usb.typo", "onbekend"]
     assert cfg["usb"]["read_test"] is False and cfg["usb"]["read_blocks"] == DEFAULT_CONFIG["usb"]["read_blocks"]
     assert "typo" not in cfg["usb"] and "onbekend" not in cfg

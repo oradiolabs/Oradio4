@@ -186,11 +186,11 @@ class Stick(Check):
                     "extra_mpdignore": o.get("extra_mpdignore", [])}
         if not o.get("mpdignore"):
             self.record_outcome(OUTCOME_USB_INVALID_FILES, REJECTED,
-                             reason=f"Muziek/.mpdignore niet leesbaar: {o.get('mpdignore_fout')}", **evidence)
+                                reason=f"Muziek/.mpdignore niet leesbaar: {o.get('mpdignore_fout')}", **evidence)
         elif o.get("ongeldig_aantal"):
             self.record_outcome(OUTCOME_USB_INVALID_FILES, REJECTED,
-                             reason=f"{o['ongeldig_aantal']} ongeldig(e) bestand(en), bv. {', '.join(o['ongeldig'][:5])}",
-                             **evidence)
+                                reason=f"{o['ongeldig_aantal']} ongeldig(e) bestand(en), bv. {', '.join(o['ongeldig'][:5])}",
+                                **evidence)
         else:
             self.record_outcome(OUTCOME_USB_INVALID_FILES, PASSED, **evidence)
 
@@ -207,7 +207,7 @@ class Stick(Check):
         device = info.get("DEVICE", "")
         if not device:
             self.record_outcome(OUTCOME_USB_HARDWARE, INCOMPLETE, reason="USB-stick niet als apparaat te vinden",
-                             uitvoer=out[-300:], **info)
+                                uitvoer=out[-300:], **info)
             return None
         problems = []
         if info.get("TRAN") != "usb":
@@ -268,12 +268,12 @@ class Stick(Check):
         code, out = self.r(f"sudo -n journalctl -k -p warning..debug {since} -o cat --no-pager", 10)
         if code != 0:
             self.record_outcome(OUTCOME_USB_COMMUNICATION, INCOMPLETE, reason="kernelmeldingen niet leesbaar",
-                             uitvoer=out[-300:])
+                                uitvoer=out[-300:])
             return
         patterns = self.cfg["usb"]["kernel_patterns"]
         found = list(dict.fromkeys(line for line in out.splitlines() if matches(line, patterns)))
         if found:
             self.record_outcome(OUTCOME_USB_COMMUNICATION, REJECTED, reason=f"{len(found)} verdachte kernelmelding(en)",
-                             meldingen=found[:20])
+                                meldingen=found[:20])
         else:
             self.record_outcome(OUTCOME_USB_COMMUNICATION, PASSED, vanaf="verse start" if self.findings.start_epoch else "boot")

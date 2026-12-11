@@ -61,7 +61,7 @@ class System(Check):
         log_ok = any(matches(r, [POWER_SUPPLY.filled(volt=want)]) for r in pwr)
         log_error = any(matches(r, [POWER_PROFILE_ERROR.text]) for r in pwr)
         evidence: dict[str, Any] = {"logregels": pwr[-2:], "pd_contract": f"{volt}V @ {amp}A", "get_throttled": thr.strip(),
-                    "pd_fout": i2c.get("pd_status0_fout"), "uptime_s": self.run_data.get("uptime_s")}
+                                    "pd_fout": i2c.get("pd_status0_fout"), "uptime_s": self.run_data.get("uptime_s")}
         # The PD register is the primary source: it gives the current contract. The start-up line
         # is extra evidence, but log rotation may have removed it when the Oradio has been on for
         # longer. A missing log line is then not an error.
@@ -80,15 +80,15 @@ class System(Check):
         """SVC-01: Oradio, MPD and NetworkManager active, no restarts, no StateError, no failed units."""
         lines = self.log_lines_since(self.findings.start_epoch)
         _, out = self.r("for s in oradio mpd NetworkManager; do echo \"$s=$(systemctl is-active $s)\"; done;"
-                           " echo NRESTART=$(systemctl show oradio -p NRestarts --value)", 8)
+                        " echo NRESTART=$(systemctl show oradio -p NRestarts --value)", 8)
         d = on_oradio.values(out)
         not_ok = [k for k in ("oradio", "mpd", "NetworkManager") if d.get(k) != "active"]
         state_err = [r for r in lines if matches(r, [STATE_ERROR.text])]
         failed = self.failed_units()
         if not_ok or state_err or failed or d.get("NRESTART", "0") not in ("0", ""):
             self.record_outcome(OUTCOME_SERVICES, REJECTED, reason=f"niet actief: {not_ok}, mislukt: {failed}, "
-                             f"StateError: {len(state_err)}, herstarts: {d.get('NRESTART')}", diensten=d,
-                             mislukte_diensten=failed)
+                                f"StateError: {len(state_err)}, herstarts: {d.get('NRESTART')}", diensten=d,
+                                mislukte_diensten=failed)
         else:
             self.record_outcome(OUTCOME_SERVICES, PASSED, diensten=d)
 

@@ -116,7 +116,7 @@ class Identity(RmsAccess):
         self.active_wifi = info.get("WIFI_ACTIVE", "").strip()
         serial = info.get("SERIAL", "").strip()
         self.run_data.update({"serienummer": serial, "boot_id": info.get("BOOT_ID"),
-                            "uptime_s": info.get("UPTIME"), "ssh_hostkey": info.get("HOSTKEY")})
+                              "uptime_s": info.get("UPTIME"), "ssh_hostkey": info.get("HOSTKEY")})
         try:
             v = json.loads(info.get("VERSIE") or "{}")
             version = f'{v.get("dtstamp", "?")} ({v.get("gitinfo", "?")})'
@@ -149,7 +149,7 @@ class Identity(RmsAccess):
             self.record_outcome(OUTCOME_PYTHON, PASSED, **evidence)
         else:
             self.record_outcome(OUTCOME_PYTHON, REJECTED, reason=f"Python {self.findings.python_on_device or '?'} op de Oradio,"
-                             f" {minor_version(expected)}.x verwacht", **evidence)
+                                f" {minor_version(expected)}.x verwacht", **evidence)
 
     def check_software_version(self):
         """SW-01, with the version check_connection_identity read.
@@ -180,12 +180,12 @@ class Identity(RmsAccess):
         evidence.update(release=release or None, tests_tag=tag or None, tests_zonder_wijzigingen=clean)
         if not release:
             self.record_outcome(OUTCOME_SOFTWARE_VERSION, REJECTED,
-                             reason="de Oradio draait geen release (alleen een release-tag is goedgekeurd)", **evidence)
+                                reason="de Oradio draait geen release (alleen een release-tag is goedgekeurd)", **evidence)
         elif tag != release or not clean:
             self.record_outcome(OUTCOME_SOFTWARE_VERSION, INCOMPLETE,
-                             reason=f"de tests komen niet van release {release}: draai de eindcontrole vanuit "
-                             f"een checkout van die tag zonder lokale wijzigingen (git checkout {release})",
-                             **evidence)
+                                reason=f"de tests komen niet van release {release}: draai de eindcontrole vanuit "
+                                f"een checkout van die tag zonder lokale wijzigingen (git checkout {release})",
+                                **evidence)
         else:
             self.record_outcome(OUTCOME_SOFTWARE_VERSION, PASSED, **evidence)
 
@@ -204,12 +204,12 @@ class Identity(RmsAccess):
         ssid = self.cfg["test_wifi_ssid"]
         remove = self.cfg["remove_test_wifi"]
         self.run_data["testwifi"] = {"test_wifi_ssid": ssid, "verwijderen_ingesteld": remove,
-                                   "actief_netwerk": active or None, "resultaat": "niet verwijderd"}
+                                     "actief_netwerk": active or None, "resultaat": "niet verwijderd"}
         if not remove:
             self.run_data["testwifi"]["resultaat"] = "niet verwijderd: remove_test_wifi staat uit"
         if not ssid and not remove:
             self.record_outcome(OUTCOME_TEST_WIFI, SKIPPED, reason="test_wifi_ssid is leeg in de config",
-                             actief_netwerk=active or None)
+                                actief_netwerk=active or None)
             return
         if not ssid:
             reason = "remove_test_wifi staat aan, maar test_wifi_ssid is leeg"

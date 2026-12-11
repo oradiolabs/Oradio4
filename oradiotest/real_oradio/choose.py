@@ -67,7 +67,7 @@ class Choosing:
         names, addresses, not_found = found
         candidates, others, failed = self.probe_addresses(addresses, password)
         self.ctx.run_data["zoeken"] = {"namen": f"{names[0]} t/m {names[-1]}",
-                                 "gevonden": [e for e, _ in candidates] + others + failed}
+                                       "gevonden": [e for e, _ in candidates] + others + failed}
         for e in others + failed:
             print(f"  overgeslagen: {e['naam']} ({e['ip']}): {e['resultaat']}")
         if not candidates:
@@ -90,7 +90,7 @@ class Choosing:
             if ip is None:
                 self.ctx.run_data["adres"] = {"host": host, "ip": None, "gevonden": method}
                 self.ctx.record_outcome(OUTCOME_CONNECTION, REJECTED, reason="Oradio niet bereikbaar",
-                                 remark=f"{method}\n{TIP_NOT_FOUND}")
+                                        remark=f"{method}\n{TIP_NOT_FOUND}")
                 return None
             if ip != host:
                 print(f"{host} = {ip} ({method})")
@@ -179,10 +179,10 @@ class Choosing:
         # see, so the check is incomplete (and the handover does not happen).
         if chosen["knipperen"]:
             self.ctx.record_outcome(OUTCOME_LEDS_BLINKING, PASSED, gekozen=self.ctx.run_data["zoeken"]["gekozen"],
-                             led_pins=chosen["led_pins"], led_pins_bron=chosen["led_pins_bron"])
+                                    led_pins=chosen["led_pins"], led_pins_bron=chosen["led_pins_bron"])
         else:
             self.ctx.record_outcome(OUTCOME_LEDS_BLINKING, INCOMPLETE, reason="knipperen niet mogelijk (pinctrl werkt niet)",
-                             gekozen=self.ctx.run_data["zoeken"]["gekozen"])
+                                    gekozen=self.ctx.run_data["zoeken"]["gekozen"])
 
     def blink_until_answer(self, o: Oradio, question: str, pins: list[int]) -> bool:
         """Blink all LEDs of this Oradio while the tester answers j/n."""

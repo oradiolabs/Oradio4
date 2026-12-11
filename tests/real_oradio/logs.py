@@ -90,11 +90,11 @@ class Logs(Check):
                         '[ -s "$f" ] && { echo "== $f"; tail -n 5 "$f"; }; done; true', 8)
         if out.strip() and self.findings.start_epoch:
             self.record_outcome(OUTCOME_NO_CRASH, REJECTED, reason="traceback- of crashlog niet leeg",
-                             inhoud=out.splitlines()[-20:])
+                                inhoud=out.splitlines()[-20:])
         elif out.strip():
             self.record_outcome(OUTCOME_NO_CRASH, INCOMPLETE,
-                             reason="traceback- of crashlog niet leeg (geen verse start, kan oud zijn)",
-                             inhoud=out.splitlines()[-20:])
+                                reason="traceback- of crashlog niet leeg (geen verse start, kan oud zijn)",
+                                inhoud=out.splitlines()[-20:])
         else:
             self.record_outcome(OUTCOME_NO_CRASH, PASSED)
 
@@ -113,7 +113,7 @@ class Logs(Check):
         evidence: dict[str, Any] = {"get_throttled": thr.strip(), "temperatuur_c": celsius, "mislukte_diensten": failed}
         if throttled is not None and throttled & 0xF000F:
             self.record_outcome(OUTCOME_SYSTEM_AFTER_TEST, REJECTED, reason="onderspanning of throttling (nu of eerder)",
-                             **evidence)
+                                **evidence)
         elif celsius is not None and celsius >= limit:
             self.record_outcome(OUTCOME_SYSTEM_AFTER_TEST, REJECTED, reason=f"temperatuur {celsius} °C (grens {limit})", **evidence)
         elif failed:

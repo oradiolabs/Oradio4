@@ -57,12 +57,12 @@ class Web(Check):
         back_s = round(time.monotonic() - wait_start, 1)
         if not back:
             self.record_outcome(OUTCOME_WEB_INTERFACE, REJECTED, reason=f"Oradio niet binnen {limit} s terug op testwifi",
-                             gehoord=heard)
+                                gehoord=heard)
             return
         ok, evidence = self.wait_for_log(list(WAITED_FOR), t0, 5)
         if ok and heard:
             self.record_outcome(OUTCOME_WEB_INTERFACE, PASSED, log=evidence, terug_op_testwifi_s=back_s)
         else:
             self.record_outcome(OUTCOME_WEB_INTERFACE, REJECTED,
-                             reason="niet gehoord" if not heard else "verwachte logmelding niet gezien",
-                             log=evidence, gehoord=heard, terug_op_testwifi_s=back_s)
+                                reason="niet gehoord" if not heard else "verwachte logmelding niet gezien",
+                                log=evidence, gehoord=heard, terug_op_testwifi_s=back_s)

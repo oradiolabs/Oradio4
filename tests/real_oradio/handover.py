@@ -111,7 +111,7 @@ class Handover(RmsAccess):
         if not ssid:
             self.run_data["klantwifi"] = "niet ingesteld (geen SSID opgegeven)"
             self.record_outcome(OUTCOME_CUSTOMER_WIFI, SKIPPED,
-                             reason="geen SSID opgegeven; de klant stelt de wifi zelf in via OradioAP")
+                                reason="geen SSID opgegeven; de klant stelt de wifi zelf in via OradioAP")
             return
         password = read_line(f">> Wachtwoord van '{ssid}' (leeg = open netwerk): ")
         script = on_oradio.with_values("customer_wifi.sh", S=ssid)
@@ -201,10 +201,10 @@ class Handover(RmsAccess):
             self.record_outcome(setting.outcome, INCOMPLETE, reason=problem, ingevuld=entered)
         elif entered:
             self.record_outcome(setting.outcome, SKIPPED, reason="geen RMS-toegang: alleen in het rapport, niet in RMS",
-                             ingevuld=entered)
+                                ingevuld=entered)
         else:
             self.record_outcome(setting.outcome, SKIPPED, reason=f"geen {setting.noun} opgegeven"
-                             + (f"; {problem}" if problem else ""))
+                                + (f"; {problem}" if problem else ""))
 
     def store_setting(self, setting: RmsSetting, in_rms: str, entered: str):
         """Store a new value in RMS and check what RMS gives back. No answer from RMS: not
@@ -231,7 +231,7 @@ class Handover(RmsAccess):
             self.record_outcome(setting.outcome, INCOMPLETE, reason=reason, **evidence)
         else:
             self.record_outcome(setting.outcome, REJECTED, reason="RMS bevestigt de waarde niet", in_rms_na=stored or None,
-                             **evidence)
+                                **evidence)
 
     def handover_music_overview(self):
         """Muziek_overzicht.pdf on the stick, made with tools/USB_Muziek2pdf.sh without installing
@@ -256,7 +256,7 @@ class Handover(RmsAccess):
         except (urllib.error.URLError, OSError) as e:
             self.run_data["muziekoverzicht"] = "niet gemaakt: script niet op te halen"
             self.record_outcome(name, INCOMPLETE, reason=f"USB_Muziek2pdf.sh niet op te halen: {getattr(e, 'reason', e)}",
-                             bron=source)
+                                bron=source)
             return
         names = self.music_names()
         if names is None:
@@ -285,7 +285,7 @@ class Handover(RmsAccess):
         if p.returncode != 0:
             self.run_data["muziekoverzicht"] = "niet gemaakt: map Muziek niet leesbaar"
             self.record_outcome(OUTCOME_MUSIC_OVERVIEW, INCOMPLETE, reason="map Muziek op de stick niet leesbaar",
-                             uitvoer=p.stderr.decode(errors="replace")[-300:])
+                                uitvoer=p.stderr.decode(errors="replace")[-300:])
             return None
         return p.stdout
 
@@ -311,7 +311,7 @@ class Handover(RmsAccess):
         else:
             self.run_data["muziekoverzicht"] = "gemaakt, maar niet op de stick gezet"
             self.record_outcome(OUTCOME_MUSIC_OVERVIEW, INCOMPLETE, reason="PDF niet op de stick gezet",
-                             uitvoer=put.stderr.decode(errors="replace")[-300:], **evidence)
+                                uitvoer=put.stderr.decode(errors="replace")[-300:], **evidence)
 
     def check_handover(self):
         """Only after a passed test: customer wifi (optional), Oradio Identifier, environment and

@@ -141,7 +141,7 @@ class Speakers(Check):
             self.record_outcome(OUTCOME_SPEAKER_PHASE, PASSED, **evidence)
         else:
             self.record_outcome(OUTCOME_SPEAKER_PHASE, REJECTED, reason="luidsprekers mogelijk in tegenfase aangesloten",
-                             **evidence)
+                                **evidence)
 
     def play_wav(self, data: bytes, timeout: float) -> tuple[int, str]:
         """Play a WAV file from the test computer on the Oradio, via aplay's stdin."""

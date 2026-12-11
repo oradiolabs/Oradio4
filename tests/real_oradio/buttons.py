@@ -64,7 +64,7 @@ class Buttons(Check):
         evidence: dict[str, Any] = {"knoppen": per_button, "mpc_na_stop": mpc.splitlines()[:2], "leds_bevestigd": led}
         if missing:
             self.record_outcome(OUTCOME_BUTTONS, REJECTED,
-                             reason=f"geen knopdruk of toestand in de log voor: {', '.join(missing)}", **evidence)
+                                reason=f"geen knopdruk of toestand in de log voor: {', '.join(missing)}", **evidence)
         elif not silent:
             self.record_outcome(OUTCOME_BUTTONS, REJECTED, reason="muziek speelt nog na Stop", **evidence)
         elif not led:

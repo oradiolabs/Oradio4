@@ -44,7 +44,7 @@ class FreshStart(Check):
         Everything first goes as an archive to the test computer; if that fails, nothing is erased."""
         if not self.cfg["fresh_start"]:
             self.record_outcome(OUTCOME_FRESH_START, SKIPPED,
-                             reason="fresh_start staat uit in de config; de checks lezen de logs sinds de boot")
+                                reason="fresh_start staat uit in de config; de checks lezen de logs sinds de boot")
             return
         # 1. Archive of all logs to the test computer
         code, out = self.r("cd ~/Oradio4/logging && tar czf - --ignore-failed-read *.log *.log.* 2>/dev/null"
