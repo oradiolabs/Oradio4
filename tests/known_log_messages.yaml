@@ -15,18 +15,18 @@
 
 systeem:
   - patroon: "reserved mem: Skipping dt linux,cma-default"
-    reden: Kernel bij het opstarten, over het geheugen dat de device tree voor CMA reserveert; overgenomen uit test_config.json
+    reden: Kernel slaat het CMA-gebied uit de device tree over omdat cma= op de kernelregel voorgaat
   - patroon: "fchmod() of /sys/kernel/debug failed"
-    reden: Opstartmelding over de rechten van debugfs, dat de Oradio niet gebruikt; overgenomen uit test_config.json
+    reden: Opstartmelding (systemd) over de rechten van debugfs, dat de Oradio niet gebruikt
   - patroon: "90-alsa-restore.rules"
-    reden: Udev-regel die bij het opstarten de geluidsinstellingen terugzet; overgenomen uit test_config.json
+    reden: Udev-regel van alsa-utils die bij elke geluidskaart (dus bij het opstarten) de geluidsinstellingen terugzet
   - patroon: "nl80211: kernel reports: Registration to specific type not supported"
-    reden: Wifi (wpa_supplicant met de brcmfmac-driver), een functie die de driver niet heeft; overgenomen uit test_config.json
+    reden: Wifi (wpa_supplicant met de brcmfmac-driver), aanmelden voor management-frames dat de driver niet ondersteunt
   - patroon: "bgscan simple: Failed to enable signal strength monitoring"
-    reden: Wifi (wpa_supplicant), signaalbewaking die de brcmfmac-driver niet ondersteunt; overgenomen uit test_config.json
+    reden: Wifi (wpa_supplicant), signaalbewaking die de brcmfmac-driver niet ondersteunt
   - patroon: "brcmf_vif_set_mgmt_ie: vndr ie set error : -52"
-    reden: Wifi-firmware (brcmfmac) bij het opzetten van de verbinding; overgenomen uit test_config.json
+    reden: Wifi-driver (brcmfmac), firmware weigert vendor-IE's voor probe requests, vooral bij het scannen
   - patroon: "brcmf_p2p_send_action_frame: Unknown Frame"
-    reden: Wifi-firmware (brcmfmac), Wi-Fi Direct, dat de Oradio niet gebruikt; overgenomen uit test_config.json
+    reden: Wifi-driver (brcmfmac) stuurt elk action frame via de P2P-code en meldt dit bij frames die geen P2P-frame zijn, ook in normale clientmodus
 
 oradio: []
