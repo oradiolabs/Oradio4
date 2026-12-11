@@ -1,0 +1,9 @@
+id: BTN-02
+titel: Play lang ingedrukt geeft een long-press-bericht
+herkomst: "Herkomst onbekend"
+verwacht: >-
+  Na 6 s ingedrukt houden stuurt de knop een long-press-bericht op de bus.
+
+suites: [regressie]
+
+uitvoering: tests/simulated_oradio/test_buttons_and_leds.py::test_play_long

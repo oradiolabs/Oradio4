@@ -1,0 +1,11 @@
+# For oradiotest: regression test (simulation), functional test and acceptance test.
+# The unit tests import the Oradio code, so its packages come along: one install for everything.
+-r .github/workflows/oradio_modules.txt
+pytest
+pytest-cov
+pytest-playwright
+# Provides the base_url fixture; without it pytest-playwright uses its own, which pytest 10 refuses.
+pytest-base-url
+openpyxl
+pyyaml
+httpx

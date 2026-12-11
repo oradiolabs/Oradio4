@@ -1,0 +1,11 @@
+id: SPK-01
+titel: Beide luidsprekers aangesloten, juiste kant
+herkomst: "eindcontrole Oradio3, stap 08"
+verwacht: >-
+  Links speelt links en rechts speelt rechts, hoorbaar en zonder vervorming.
+
+suites: [eindcontrole, functioneel]
+volgorde: 80
+
+uitvoering: tests/real_oradio/speakers.py::check_speakers
+uitslag: Luidsprekers

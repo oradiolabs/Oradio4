@@ -1,0 +1,11 @@
+id: STK-02
+titel: Geen ongeldige bestanden op de stick
+herkomst: "eindcontrole Oradio3, stap 04"
+verwacht: >-
+  Op de stick staan geen bestanden die de Oradio niet kan afspelen.
+
+suites: [eindcontrole, functioneel]
+volgorde: 40
+
+uitvoering: tests/real_oradio/stick.py::check_usb_content
+uitslag: USB ongeldige bestanden

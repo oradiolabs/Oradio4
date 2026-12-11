@@ -1,0 +1,11 @@
+id: CON-02
+titel: Oradio bleef bereikbaar tijdens de test
+herkomst: "Herkomst onbekend"
+verwacht: >-
+  Tussen de stappen blijft de Oradio bereikbaar via SSH.
+
+suites: [eindcontrole, functioneel]
+volgorde: 0
+
+uitvoering: oradiotest/real_oradio/run.py::run
+uitslag: Verbinding tijdens test

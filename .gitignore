@@ -169,3 +169,7 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+# oradiotest: reports of test runs. They hold serial numbers, addresses and data of the
+# handover (customer wifi), so they never go into a commit. Use --reports to write them elsewhere.
+reports/

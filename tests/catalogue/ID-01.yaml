@@ -1,0 +1,11 @@
+id: ID-01
+titel: Apparaat is een Oradio4
+herkomst: "eindcontrole Oradio3, stap 01"
+verwacht: >-
+  Op het apparaat staat ~/Oradio4.
+
+suites: [eindcontrole, functioneel]
+volgorde: 0
+
+uitvoering: oradiotest/real_oradio/choose.py::choose_oradio
+uitslag: Oradio4

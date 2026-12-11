@@ -1,0 +1,12 @@
+id: ID-02
+titel: Leds knipperen op de Oradio voor de tester
+herkomst: "eindcontrole Oradio3, stap 01"
+verwacht: >-
+  Alle leds van de gevonden Oradio4 knipperen; de tester bevestigt dat het de Oradio voor hem is.
+  Een andere Oradio-versie wordt overgeslagen.
+
+suites: [eindcontrole, functioneel]
+volgorde: 0
+
+uitvoering: oradiotest/real_oradio/choose.py::choose_oradio
+uitslag: Leds knipperen

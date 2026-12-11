@@ -36,7 +36,7 @@ import types
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "Main"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Main"))
 
 
 def _stub_log_service() -> None:

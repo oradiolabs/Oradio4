@@ -19,8 +19,9 @@
     Incidents bus are all patched, so the suite is safe to run on a
     developer machine and on a Pi alike.
 
-    Run with:
-        python3 -m unittest test_rms_service -v
+    Runs in the regression test (python -m oradiotest run --suite regressie), in a process
+    of its own. Alone, from the root of the repo:
+        python -m pytest -p oradiotest.pytest_plugin tests/unit/test_rms_service.py
 """
 import os
 import sys
@@ -934,6 +935,14 @@ class TestRmsSender(RmsTestCase):
         )
         self.post_patcher.start()
         self.addCleanup(self.post_patcher.stop)
+
+        # A SYS_INFO message reads the software version, the Pi model and the OS
+        # (lsb_release). Stand-ins, so the result does not depend on what this
+        # computer has: without lsb_release no SYS_INFO message would be posted.
+        for helper in ("_get_sw_version", "_get_rpi_version", "_get_os_version"):
+            helper_patcher = patch.object(rms_service, helper, return_value="test")
+            helper_patcher.start()
+            self.addCleanup(helper_patcher.stop)
 
         self.sender = _RmsSender("serial123", self.check_wifi)
         self.assertTrue(self.sender.safe_start())

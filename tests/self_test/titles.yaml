@@ -1,0 +1,37 @@
+# Titles of the checks of the test library itself (TST-), in Dutch like the report.
+# A test in tests/self_test/ has only the ID: @pytest.mark.check("TST-04"); the title comes from
+# here, as the title of a check of the Oradio comes from tests/catalogue/<ID>.yaml.
+# TST-03 checks that every TST ID in a marker is here, and every ID here is used.
+# TST-02, TST-13 and TST-16 are not in use.
+TST-01: De catalogus (tests/catalogue/) is geldig
+TST-03: Catalogus, code en README's horen bij elkaar
+TST-04: 'Eindcontrole: de USB-leestest leest dd-uitvoer juist en oordeelt juist'
+TST-05: 'Eindcontrole: leestest staat uit = overgeslagen, zonder commando'
+TST-06: 'Op de Oradio: USB hardware keurt bestandssysteem, snelheid en serienummer'
+TST-07: 'Op de Oradio: USB communicatie leest alleen kernelmeldingen onder niveau err'
+TST-08: 'Op de Oradio: logregels krijgen het juiste oordeel (afkeur, ruis, tester)'
+TST-09: 'Op de Oradio: volumeknop wordt beoordeeld op bereik en meebewegen'
+TST-10: 'Op de Oradio: alleen Oradio4''s komen in aanmerking, elk apparaat één keer'
+TST-11: 'Op de Oradio: knipperen gebruikt de leds uit de code op de Oradio en een eigen stopbestand'
+TST-12: 'Instellingen: gedeeld voor iedere tester, eigen alleen testwifi, adres, gebruiker en rapportmap; --config telt als afwijking'
+TST-14: 'Op de Oradio: de commit van de software komt uit het versiebestand van de Oradio'
+TST-15: 'Eindcontrole: SW-01 eist een release-tag, met de tests van dezelfde tag'
+TST-17: 'Stappen: dezelfde vragen als de checks in code, j/n/q, met opmerking en issue'
+TST-18: 'Stappen: log, actie en herstart worden op de Oradio gecontroleerd'
+TST-19: 'Catalogus: onbekende velden, losse regressie-ID''s en uitvoering buiten de testmappen geweigerd, volgorde telt'
+TST-20: Het rapport maskeert wachtwoorden, tokens en wifinamen
+TST-21: 'Op de Oradio: de grenzen uit Main/ bestaan en worden juist gelezen'
+TST-22: 'Op de Oradio: de lichtsensor wordt beoordeeld met de grenzen uit Main/'
+TST-23: 'Op de Oradio: een volledige run tegen een nep-Oradio, zonder fout in het script'
+TST-24: 'Logcontract: Main/ schrijft elke melding op het afgesproken niveau, en de tests gebruiken alleen het contract'
+TST-25: 'Stappen: na een herstart telt alleen de log van die opstart, ook met een achterlopende klok'
+TST-26: 'Op de Oradio: logs en systeem na de test, en de oplevering, komen na alle andere checks'
+TST-27: 'Op de Oradio: elke check van de run staat in het rapport, met een reden als hij niet draaide'
+TST-28: 'Op de Oradio: een fout antwoord bij luidsprekers en fase vraagt door, zoals bij n'
+TST-29: 'Op de Oradio: SYS-02 vergelijkt alleen major.minor van de Python-versie'
+TST-30: 'Op de Oradio: NET-01 keurt een ander netwerk af; zonder instelling onvolledig'
+TST-31: 'Regressie: een fout in de testomgeving (fixture van een geïnstalleerde plugin) is onvolledig, geen afkeur'
+TST-32: 'Op de Oradio: checks gebruiken alleen de helpers van Check en self.findings, niet self.ctx'
+TST-33: 'Op de Oradio: alleen een gewone hostnaam gaat naar de opzoeking via Windows (PowerShell, ping)'
+TST-34: 'De suites: elke suite in oradiotest/suites.py heeft een runner en checks, één suite op de simulatie'
+TST-35: 'Logs: elk patroon (afkeuren of bekend) heeft een reden en staat er één keer; het rapport telt de bekende die voorkwamen'

@@ -1,0 +1,21 @@
+id: USB-03
+titel: USB-stick zonder ORADIO-label
+herkomst: "VR_Oradio3_V2.0.0.xlsx"
+verwacht: >-
+  Met een stick zonder ORADIO-label meldt de Oradio na het opstarten dat de USB-stick ontbreekt, en
+  knippert de Stop-led.
+
+suites: [functioneel]
+volgorde: 900                  # at the end: restarts the Oradio and swaps the stick
+
+voorwaarde: "Testschijf USB #2, schoongemaakt volgens PREP-03"
+testdata: usb/zonder-label
+stappen:
+  - doe: |
+      Haal de voeding los, vervang de stick door testschijf USB #2 en sluit de voeding weer aan.
+      De test ziet zelf wanneer de Oradio weer is opgestart; Enter is niet nodig.
+    verwacht: Aankondiging dat de USB-stick ontbreekt; de Stop-led knippert.
+    log: "blocked (USB absent)"
+    herstart: true
+    binnen: 60
+    vraag: Hoorde je dat de stick ontbreekt, en knippert de Stop-led?

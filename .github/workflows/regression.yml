@@ -1,0 +1,92 @@
+name: Regression
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write          # when main turns red, the workflow opens an issue
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04-arm          # 64-bit ARM, like the Oradio4 (Raspberry Pi OS 64-bit)
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Python, the same version as on the Oradio
+        uses: actions/setup-python@v6
+        with:
+          python-version-file: .python-version
+
+      - name: Cache pip
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          key: pip-arm-${{ hashFiles('.github/workflows/oradio_modules.txt', 'requirements-test.txt') }}
+
+      - name: Packages
+        run: |
+          pip install --upgrade pip
+          pip install -r .github/workflows/oradio_modules.txt -r requirements-test.txt
+
+      - name: Browser for the web tests
+        run: playwright install --with-deps chromium
+
+      - name: Regression test on the simulated Oradio
+        run: python -m oradiotest run --suite regressie
+
+      - name: Summary
+        if: always()
+        run: |
+          echo '### Regression test' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat reports/regressie_*.txt >> "$GITHUB_STEP_SUMMARY" || echo "No report" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          if [ -f reports/coverage.md ]; then
+            echo '<details><summary>Coverage per module (lowest first)</summary>' >> "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+            cat reports/coverage.md >> "$GITHUB_STEP_SUMMARY"
+            echo '</details>' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Keep the report (JSON, txt, Excel, coverage)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: regression-report
+          path: |
+            reports/*.json
+            reports/*.txt
+            reports/*.xlsx
+            reports/coverage.xml
+            reports/coverage.md
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Issue when main is red
+        if: failure() && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "The regression test on \`main\` is red after commit ${GITHUB_SHA::7}."
+            echo
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo
+            echo '```'
+            cat reports/regressie_*.txt 2>/dev/null || echo "No report"
+            echo '```'
+          } > issue.md
+          # One open issue for a red main: add to it while it is open, instead of opening another
+          open_issue=$(gh issue list --state open --search 'in:title "Regression test red on main"' \
+                         --json number --jq '.[0].number // empty')
+          if [ -n "$open_issue" ]; then
+            gh issue comment "$open_issue" --body-file issue.md
+          else
+            gh issue create --title "Regression test red on main (since ${GITHUB_SHA::7})" --body-file issue.md
+          fi

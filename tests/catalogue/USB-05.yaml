@@ -1,0 +1,27 @@
+# Last of the run: puts the original stick back.
+id: USB-05
+titel: Opstarten zonder USB-stick
+herkomst: "VS Oradio.xlsm (TC USB Disk)"
+verwacht: >-
+  Zonder stick meldt de Oradio na het opstarten dat de USB-stick ontbreekt en knippert de Stop-led;
+  met de originele stick erin meldt hij dat de stick er is, zonder muziek te spelen, en stopt het
+  knipperen.
+
+suites: [functioneel]
+volgorde: 903                  # last of all: ends with the original stick
+
+voorwaarde: De originele Oradio-stick ligt klaar
+stappen:
+  - doe: |
+      Haal de voeding los, haal de stick eruit en sluit de voeding weer aan.
+      De test ziet zelf wanneer de Oradio weer is opgestart; Enter is niet nodig.
+    verwacht: Aankondiging dat de USB-stick ontbreekt; de Stop-led knippert.
+    log: "blocked (USB absent)"
+    herstart: true
+    binnen: 60
+    vraag: Hoorde je dat de stick ontbreekt, en knippert de Stop-led?
+  - doe: Steek de originele Oradio-stick erin.
+    verwacht: Na korte tijd een aankondiging dat de stick er is; er speelt geen muziek; de Stop-led knippert niet meer.
+    log: "USB present acknowledged"
+    binnen: 30
+    vraag: Hoorde je dat de stick er is, en knippert de Stop-led niet meer?

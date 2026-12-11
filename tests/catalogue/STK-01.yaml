@@ -1,0 +1,11 @@
+id: STK-01
+titel: Presets op de stick wijzen naar muziek
+herkomst: "eindcontrole Oradio3, stap 04"
+verwacht: >-
+  Elke preset wijst naar een speellijst of map met muziek.
+
+suites: [eindcontrole, functioneel]
+volgorde: 40
+
+uitvoering: tests/real_oradio/stick.py::check_usb_content
+uitslag: USB presets

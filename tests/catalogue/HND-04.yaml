@@ -1,0 +1,12 @@
+id: HND-04
+titel: Bewaartermijn in RMS
+herkomst: "eindcontrole Oradio3, stap 13"
+verwacht: >-
+  De bewaartermijn staat in RMS.
+
+suites: [eindcontrole]
+volgorde: 990
+
+uitvoering: tests/real_oradio/handover.py::check_handover
+uitslag: Bewaartermijn
+na_geslaagde_test: true          # the handover: only after a test that passed completely

@@ -1,0 +1,20 @@
+id: USB-02
+titel: USB-stick zonder muziekbestanden
+herkomst: "VS Oradio.xlsm (TC USB Disk); de verwachting komt van de Oradio3"
+verwacht: >-
+  Met een stick zonder muziekbestanden meldt de Oradio na het opstarten dat de USB-stick ontbreekt,
+  en knippert de Stop-led.
+
+suites: [functioneel]
+volgorde: 901                  # at the end: restarts the Oradio and swaps the stick
+
+voorwaarde: "Een schone stick zonder muziekbestanden (PREP-03); geen preset met een webradio"
+stappen:
+  - doe: |
+      Haal de voeding los, vervang de stick door de stick zonder muziek en sluit de voeding weer aan.
+      De test ziet zelf wanneer de Oradio weer is opgestart; Enter is niet nodig.
+    verwacht: Aankondiging dat de USB-stick ontbreekt; de Stop-led knippert.
+    log: "blocked (USB absent)"
+    herstart: true
+    binnen: 60
+    vraag: Hoorde je dat de stick ontbreekt, en knippert de Stop-led?

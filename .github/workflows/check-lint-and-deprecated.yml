@@ -19,12 +19,13 @@ jobs:
         uses: actions/checkout@v7
 
       # -----------------------------------------------------------------------
-      # 2. Pin Python version for reproducible results
+      # 2. Pin Python version for reproducible results: the version of the Oradio
+      #    (.python-version), the same as the regression workflow
       # -----------------------------------------------------------------------
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
-          python-version: "3.13"
+          python-version-file: .python-version
 
       # -----------------------------------------------------------------------
       # 3. Cache pip downloads (keyed on the requirements file)
@@ -33,7 +34,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/pip
-          key: pip-${{ runner.os }}-${{ hashFiles('.github/workflows/oradio_modules.txt') }}
+          key: pip-${{ runner.os }}-${{ hashFiles('.github/workflows/oradio_modules.txt', 'requirements-test.txt') }}
           restore-keys: |
             pip-${{ runner.os }}-
 
@@ -56,8 +57,10 @@ jobs:
           source ~/.venv/bin/activate
           pip install --upgrade pip
           pip install -r .github/workflows/oradio_modules.txt
+          # The test library imports pytest, pyyaml and openpyxl: pylint and mypy need them
+          pip install -r requirements-test.txt
           # Linting / analysis tools
-          pip install pylint ruff mypy
+          pip install pylint ruff mypy pycodestyle
 
       # -----------------------------------------------------------------------
       # 6. Run all checks
@@ -65,7 +68,7 @@ jobs:
       - name: Run Linters and Deprecated Checks
         run: |
           source ~/.venv/bin/activate
-          export PYTHONPATH="$GITHUB_WORKSPACE/Main:$GITHUB_WORKSPACE/module_test"
+          export PYTHONPATH="$GITHUB_WORKSPACE/Main:$GITHUB_WORKSPACE/module_test:$GITHUB_WORKSPACE/tests/unit"
 
           # Collect all output into a single result file
           RESULT_FILE=lint_deprecated_result.txt
@@ -75,11 +78,11 @@ jobs:
           set +e
 
           # -----------------------------------------------------------------
-          # Pylint – covers Main/ and module_test/
+          # Pylint – covers Main/, module_test/ and tests/unit/
           # -----------------------------------------------------------------
           echo "### 🧹 Pylint analysis results" >> "$RESULT_FILE"
-          pylint Main/*.py module_test/*.py \
-            --rcfile=.github/workflows/.pylintrc \
+          pylint Main/*.py module_test/*.py tests/unit/*.py \
+            --rcfile=.pylintrc \
             --output-format=text >> "$RESULT_FILE" 2>&1
           pylint_count=$(grep -Ec '^[^:]+:[0-9]+:[0-9]+: [A-Z][0-9]{4}:' "$RESULT_FILE" || true)
           if [ "$pylint_count" -eq 0 ]; then
@@ -90,10 +93,11 @@ jobs:
           # -----------------------------------------------------------------
           # Ruff – static deprecation check via UP (pyupgrade) ruleset.
           # UP, fix diff flags deprecated builtins, stdlib aliases, and typing constructs.
-          # Covers both Main/ and module_test/.
+          # Covers Main/, module_test/ and tests/unit/. --isolated: the settings of the test library
+          # in pyproject.toml do not apply here.
           # -----------------------------------------------------------------
           echo "### 🧹 Ruff static deprecation analysis results" >> "$RESULT_FILE"
-          ruff check Main/*.py module_test/*.py \
+          ruff check Main/*.py module_test/*.py tests/unit/*.py --isolated \
             --select UP \
             --output-format=concise >> "$RESULT_FILE" 2>&1
           count_ruff=$(grep -Ec '^[^:]+:[0-9]+:[0-9]+: UP[0-9]{3,4}' "$RESULT_FILE" || true)
@@ -103,10 +107,43 @@ jobs:
           echo >> "$RESULT_FILE"
 
           # -----------------------------------------------------------------
-          # Mypy – static type checking (deprecated typed APIs surfaced here)
+          # Ruff – the test library (oradiotest/ and the checks in tests/), with the rules in
+          # pyproject.toml, so a local 'ruff check' gives the same result. Fix locally with --fix.
+          # Pylint and mypy cover the library and the checks on a real Oradio further down.
+          # -----------------------------------------------------------------
+          echo "### 🧹 Ruff analysis results (test library)" >> "$RESULT_FILE"
+          ruff_tests=$(ruff check oradiotest tests/real_oradio tests/self_test tests/simulated_oradio \
+            --output-format=concise 2>&1)
+          echo "$ruff_tests" >> "$RESULT_FILE"
+          # Every finding is one line file:line:col: ...; with --preview ruff names the rule
+          # (unsorted-imports) instead of its code (I001), so count the lines, not the codes.
+          count_ruff_tests=$(printf '%s\n' "$ruff_tests" | grep -Ec '^[^:]+:[0-9]+:[0-9]+: ' || true)
+          if [ "$count_ruff_tests" -eq 0 ]; then
+            echo "Ruff found no issues in the test library." >> "$RESULT_FILE"
+          fi
+          echo >> "$RESULT_FILE"
+
+          # -----------------------------------------------------------------
+          # Pycodestyle – continuation lines of the test library line up with their opening
+          # bracket (E127 over-indented, E128 under-indented). Ruff has no rules for this.
+          # Fix locally with: autopep8 --in-place --select=E127,E128 <file>
+          # -----------------------------------------------------------------
+          echo "### 🧹 Pycodestyle continuation lines (test library)" >> "$RESULT_FILE"
+          pycodestyle_tests=$(pycodestyle --select=E127,E128 \
+            oradiotest tests/real_oradio tests/self_test tests/simulated_oradio 2>&1)
+          echo "$pycodestyle_tests" >> "$RESULT_FILE"
+          count_pycodestyle_tests=$(printf '%s\n' "$pycodestyle_tests" | grep -Ec '^[^:]+:[0-9]+:[0-9]+: E12[78]' || true)
+          if [ "$count_pycodestyle_tests" -eq 0 ]; then
+            echo "Pycodestyle found no misaligned continuation lines in the test library." >> "$RESULT_FILE"
+          fi
+          echo >> "$RESULT_FILE"
+
+          # -----------------------------------------------------------------
+          # Mypy – static type checking (deprecated typed APIs surfaced here). --config-file= (empty):
+          # the settings of the test library in pyproject.toml do not apply here.
           # -----------------------------------------------------------------
           echo "### 🧹 Mypy type-check results" >> "$RESULT_FILE"
-          mypy Main/*.py module_test/*.py \
+          mypy Main/*.py module_test/*.py tests/unit/*.py --config-file= \
             --ignore-missing-imports \
             --enable-error-code=deprecated --report-deprecated-as-note \
             --no-error-summary >> "$RESULT_FILE" 2>&1
@@ -117,12 +154,64 @@ jobs:
           echo >> "$RESULT_FILE"
 
           # -----------------------------------------------------------------
+          # Pylint and mypy – the test library (oradiotest/), the checks on a real Oradio
+          # (tests/real_oradio/) and the tests of the tests (tests/self_test/,
+          # tests/simulated_oradio/). Every check class inherits from Check, so pylint and mypy
+          # know what a check may use.
+          # For the tests of the tests, pylint leaves out what pytest asks for: test functions
+          # whose name says what they test (C0116), fixtures passed in under their own name
+          # (W0621) and parametrized tests with many arguments (R0913, R0917). The repository
+          # root is on PYTHONPATH there, so they import oradiotest as pytest does.
+          # -----------------------------------------------------------------
+          echo "### 🧹 Pylint analysis results (test library)" >> "$RESULT_FILE"
+          pylint_tests=$(pylint oradiotest tests/real_oradio \
+            --rcfile=.pylintrc \
+            --output-format=text 2>&1)
+          pylint_tests="$pylint_tests"$'\n'$(PYTHONPATH="$GITHUB_WORKSPACE:$PYTHONPATH" \
+            pylint tests/self_test tests/simulated_oradio \
+            --rcfile=.pylintrc \
+            --disable=C0116,W0621,R0913,R0917 \
+            --output-format=text 2>&1)
+          echo "$pylint_tests" >> "$RESULT_FILE"
+          count_pylint_tests=$(printf '%s\n' "$pylint_tests" | grep -Ec '^[^:]+:[0-9]+:[0-9]+: [A-Z][0-9]{4}:' || true)
+          if [ "$count_pylint_tests" -eq 0 ]; then
+            echo "Pylint found no issues in the test library." >> "$RESULT_FILE"
+          fi
+          echo >> "$RESULT_FILE"
+
+          echo "### 🧹 Mypy type-check results (test library)" >> "$RESULT_FILE"
+          # The settings are in pyproject.toml (check_untyped_defs: the check methods and the
+          # tests have no annotations; without it mypy skips their bodies).
+          mypy_tests=$(mypy oradiotest tests/real_oradio tests/self_test tests/simulated_oradio \
+            --no-error-summary 2>&1)
+          echo "$mypy_tests" >> "$RESULT_FILE"
+          count_mypy_tests=$(printf '%s\n' "$mypy_tests" | grep -c ': error:' || true)
+          if [ "$count_mypy_tests" -eq 0 ]; then
+            echo "Mypy found no errors in the test library." >> "$RESULT_FILE"
+          fi
+          echo >> "$RESULT_FILE"
+
+          # -----------------------------------------------------------------
+          # Shellcheck – the shell scripts the test library runs on the Oradio
+          # (oradiotest/real_oradio/on_oradio/). They are sent as text to bash -c and have no
+          # shebang, hence -s bash. Shellcheck is on the GitHub runners (ubuntu-latest).
+          # -----------------------------------------------------------------
+          echo "### 🐚 Shellcheck results (scripts on the Oradio)" >> "$RESULT_FILE"
+          shellcheck_tests=$(shellcheck -s bash -f gcc oradiotest/real_oradio/on_oradio/*.sh 2>&1)
+          echo "$shellcheck_tests" >> "$RESULT_FILE"
+          count_shellcheck_tests=$(printf '%s\n' "$shellcheck_tests" | grep -Ec '^[^:]+:[0-9]+:[0-9]+: ' || true)
+          if [ "$count_shellcheck_tests" -eq 0 ]; then
+            echo "Shellcheck found no issues in the scripts on the Oradio." >> "$RESULT_FILE"
+          fi
+          echo >> "$RESULT_FILE"
+
+          # -----------------------------------------------------------------
           # Runtime deprecation check – imports every module under Main/ and
           # module_test/ and flushes queued DeprecationWarnings.
           # The script exits 1 when any deprecations are found.
           # -----------------------------------------------------------------
           echo "### 🧹 Runtime deprecation analysis results" >> "$RESULT_FILE"
-          python3 module_test/deprecation_check.py Main/*.py module_test/*.py >> "$RESULT_FILE" 2>&1
+          python3 module_test/deprecation_check.py Main/*.py module_test/*.py tests/unit/*.py >> "$RESULT_FILE" 2>&1
           runtime_exit=$?
           count_runtime=$(grep -Ec '^DEPRECATION \(' "$RESULT_FILE" || true)
           if [ "$count_runtime" -eq 0 ] && [ "$runtime_exit" -eq 0 ]; then
@@ -137,7 +226,12 @@ jobs:
           # -----------------------------------------------------------------
           pylint_status=$( [ "$pylint_count"  -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
           ruff_status=$(   [ "$count_ruff"    -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
+          ruff_tests_status=$([ "$count_ruff_tests" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
           mypy_status=$(   [ "$count_mypy"    -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
+          pylint_tests_status=$([ "$count_pylint_tests" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
+          mypy_tests_status=$([ "$count_mypy_tests" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
+          pycodestyle_tests_status=$([ "$count_pycodestyle_tests" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
+          shellcheck_tests_status=$([ "$count_shellcheck_tests" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
           runtime_status=$([ "$count_runtime" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
 
           cat >> "$GITHUB_STEP_SUMMARY" << EOF
@@ -147,14 +241,19 @@ jobs:
           |---|---|---|
           | Pylint (lint)              | $pylint_count  | $pylint_status  |
           | Ruff UP (static deprec.)   | $count_ruff    | $ruff_status    |
+          | Ruff (test library)        | $count_ruff_tests | $ruff_tests_status |
+          | Pycodestyle (test library) | $count_pycodestyle_tests | $pycodestyle_tests_status |
           | Mypy (type errors)         | $count_mypy    | $mypy_status    |
+          | Pylint (test library)      | $count_pylint_tests | $pylint_tests_status |
+          | Mypy (test library)        | $count_mypy_tests | $mypy_tests_status |
+          | Shellcheck (on the Oradio) | $count_shellcheck_tests | $shellcheck_tests_status |
           | Runtime deprecations       | $count_runtime | $runtime_status |
           EOF
 
           # -----------------------------------------------------------------
           # Fail the job only when there are real "❌ Fail" issues
           # -----------------------------------------------------------------
-          total=$((pylint_count + count_ruff + count_mypy + count_runtime))
+          total=$((pylint_count + count_ruff + count_ruff_tests + count_mypy + count_pylint_tests + count_mypy_tests + count_pycodestyle_tests + count_shellcheck_tests + count_runtime))
           if [ "$total" -eq 0 ] && [ "$runtime_exit" -eq 0 ]; then
             echo "All checks passed." >> "$GITHUB_STEP_SUMMARY"
             exit 0

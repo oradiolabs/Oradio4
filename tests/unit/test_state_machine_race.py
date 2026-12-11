@@ -33,9 +33,9 @@ Created on October 13, 2026
       - concurrent transitions and timers raise nothing
       - a song started in the web interface plays without the Play tune
 
-    Run:
-        python3 -m unittest state_machine_race_test -v
-        python3 state_machine_race_test.py
+    Runs in the regression test (python -m oradiotest run --suite regressie), in a process
+    of its own. Alone, from the root of the repo:
+        python -m pytest -p oradiotest.pytest_plugin tests/unit/test_state_machine_race.py
 """
 import ast
 import threading
@@ -46,7 +46,7 @@ from pathlib import Path
 from typing import Any
 
 # The code under test; found relative to this file so the test runs from anywhere.
-SOURCE = Path(__file__).resolve().parent.parent / "Main" / "oradio_control.py"
+SOURCE = Path(__file__).resolve().parents[2] / "Main" / "oradio_control.py"
 
 # All timers run this much faster than in production.
 SCALE = 0.05
