@@ -31,7 +31,7 @@ python -m oradiotest compare reports/*.json --format xlsx --out comparison.xlsx
 | `oradiotest/testcases.py` | Carries out the `stappen` (steps) of a check on a real Oradio |
 | `oradiotest/real_oradio/config.py` | The settings on a real Oradio: the technical defaults of the framework (`FRAMEWORK_DEFAULTS`: I2C bus, RMS, music overview), merging them with the test settings into the shared ones (`DEFAULT_CONFIG`; `python -m oradiotest defaults` shows them), and which are the tester's own (`PERSONAL`, in `~/.config/oradiotest/tester.json`) |
 | `tests/test_settings.yaml` | The test settings: limits, waiting times and what is switched on, the same for every tester |
-| `tests/known_log_messages.yaml` | The known log messages the log checks ignore, each with its reason; the report counts which ones occurred |
+| `tests/log_messages.yaml` | How the log checks judge a line: the patterns that reject and the known messages they ignore, each with its reason; the report counts which known ones occurred |
 | `oradiotest/device.py` | What is derived from the Oradio4 code, read on the Oradio itself: the led pins, the volume range (VOL-01) and the limits of the light sensor and the backlight (LGT-01) |
 | `oradiotest/log_contract.py` | The log contract: what the tests rely on in the log of the Oradio, and every message they wait for or reject on, with its level and file in `Main/` |
 | `oradiotest/patterns.py` | How a text is found in a log line: anywhere, capitals and lower case alike; one rule for the steps, the code on the Oradio and the config |
@@ -348,9 +348,9 @@ Every tester tests the same: the settings are shared and in the repo, so a relea
 together with the tests.
 
 - **Shared:** what the Oradio must achieve and how the checks behave (limits, waiting times,
-  what is switched on, rejecting log patterns) in `tests/test_settings.yaml`, the known log
-  messages in `tests/known_log_messages.yaml`, and the technical defaults of the framework (I2C
-  bus, RMS, music overview) in `oradiotest/real_oradio/config.py`. `python -m oradiotest defaults`
+  what is switched on) in `tests/test_settings.yaml`, how the log checks judge a line in
+  `tests/log_messages.yaml`, and the technical defaults of the framework (I2C bus, RMS, music
+  overview) in `oradiotest/real_oradio/config.py`. `python -m oradiotest defaults`
   shows every shared setting. A change is a commit, and from the next release on the acceptance
   test uses it.
 - **The tester's own:** only the test wifi, the address of the Oradio, the SSH user and the
@@ -363,14 +363,20 @@ together with the tests.
 `--host`, `--user` and `--reports` on the command line go over all of these. Regression test
 TST-12 guards the split.
 
-### Known log messages
+### Log messages
 
-What the log checks (LOG-01, LOG-02) ignore is in `tests/known_log_messages.yaml`: per message a
-pattern and the reason why it is harmless (TST-35 refuses one without a reason). The report counts
-per pattern how many lines it ignored (`bekende_meldingen`): a pattern that no longer shows in the
-reports can go, and when one turns out not to be harmless, `python -m oradiotest compare` shows
-which devices had it. To reject a message, remove it from the list or add it to
-`log_lines.system_reject`.
+How the log checks (LOG-01, LOG-02) judge a line is in `tests/log_messages.yaml`, per pattern
+with its reason (TST-35 refuses one without a reason, or a pattern that is there twice):
+
+- `afkeuren`: system messages that reject the run, such as `Undervoltage detected`;
+- `systeem`: system messages that are known and harmless, ignored;
+- `oradio`: ERROR or CRITICAL lines from `oradio.log` that are not a rejection after all. Any
+  other one rejects.
+
+A system message in none of these goes to the tester. The report counts per known pattern how
+many lines it ignored (`bekende_meldingen`): a pattern that no longer shows in the reports can go,
+and when one turns out not to be harmless, it moves to `afkeuren` and `python -m oradiotest
+compare` shows which devices had it.
 
 ### Limits from `Main/`
 

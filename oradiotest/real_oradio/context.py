@@ -155,7 +155,7 @@ class RunContext:  # pylint: disable=too-many-instance-attributes
         self.start = time.monotonic()  # start of the test: the time of each outcome counts from here
         self.stamp = datetime.now()  # start of the test; the same for every file of this run
         self.outcomes: dict[str, dict] = {}
-        self.known_messages = catalogue.known_log_messages()  # what the log checks ignore, and why
+        self.log_messages = catalogue.log_messages()  # how the log checks judge a line, and why
         self.run_data: RunData = {
             "test_id": str(uuid.uuid4()),
             "datum_tijd": datetime.now().astimezone().isoformat(timespec="seconds"),

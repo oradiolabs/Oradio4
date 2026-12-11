@@ -50,7 +50,7 @@ ANSI = r"\x1b\[[0-9;]*m"
 
 # What a level means for the tests. A message a test waits for is written at INFO or higher (the
 # Oradio is meant to run at INFO), and not at ERROR or CRITICAL: every line at those levels rejects
-# the run (LOG-01, LOG-02), unless it is a known message (tests/known_log_messages.yaml).
+# the run (LOG-01, LOG-02), unless it is a known message (tests/log_messages.yaml).
 LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 REJECTING_LEVELS = ("ERROR", "CRITICAL")
 REJECTING_LINE = r" - (" + "|".join(REJECTING_LEVELS) + r") - "

@@ -53,9 +53,9 @@ class Check:  # pylint: disable=too-many-public-methods
         return self.ctx.cfg
 
     @property
-    def known_messages(self) -> dict[str, list[dict]]:
-        """The log messages the log checks ignore, per kind: tests/known_log_messages.yaml."""
-        return self.ctx.known_messages
+    def log_messages(self) -> dict[str, list[dict]]:
+        """How the log checks judge a line, per kind (afkeuren, systeem, oradio): tests/log_messages.yaml."""
+        return self.ctx.log_messages
 
     @property
     def o(self) -> Oradio:

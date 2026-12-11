@@ -1,5 +1,5 @@
 # Test settings: the limits and behaviour of the checks on a real Oradio, the same for every
-# tester. They are part of the release: the acceptance test of a release judges with the settings
+# tester. How the log checks judge a line is in tests/log_messages.yaml. They are part of the release: the acceptance test of a release judges with the settings
 # of that release. The technical defaults of the framework (I2C bus, RMS, music overview) are in
 # oradiotest/real_oradio/config.py; 'python -m oradiotest defaults' shows both together.
 # A config given with --config may change these for one run; the report names what differs.
@@ -22,7 +22,8 @@ min_free_disk_mb: 500
 # (it takes about 40 s). kernel_patterns: kernel messages since the fresh start, below priority
 # err, that point to a stick or USB problem (a reset, a disconnect, a FAT warning); each one found
 # makes "USB communicatie" incomplete. Messages of priority err and higher (I/O and FAT errors)
-# are judged by the log checks (LOG-01, LOG-02) only (log_lines), so one line never gets two verdicts.
+# are judged by the log checks (LOG-01, LOG-02) only (tests/log_messages.yaml), so one line never
+# gets two verdicts.
 usb:
   timeout_s: 10
   filesystem: vfat
@@ -60,20 +61,3 @@ fresh_start: true
 fresh_start_timeout_s: 30
 # Maximum waiting time (s) until the Oradio is back on the test wifi after the web interface test.
 test_wifi_return_timeout_s: 30
-
-# Logs. Oradio (oradio.log): every ERROR or CRITICAL line is a rejection, unless it is a known
-# message. System and kernel (journald, priority err and higher): a pattern in system_reject is a
-# rejection, a known message is ignored, anything else the tester assesses. The known messages,
-# each with its reason, are in tests/known_log_messages.yaml. Like every log pattern (also
-# usb.kernel_patterns) they match anywhere in a line, without telling capitals from lower case.
-log_lines:
-  system_reject:
-    - Undervoltage detected
-    - FAT-fs
-    - I/O error
-    - Out of memory
-    - EXT4-fs error
-    - Remounting filesystem read-only
-    - "mmc0: Timeout"
-    - rejecting I/O
-    - device descriptor read

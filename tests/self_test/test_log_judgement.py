@@ -17,7 +17,7 @@ Created on December 11, 2026
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
 @summary:       Self tests of how the log checks judge (LOG-01, LOG-02): rejecting, known and unknown
-    messages, and the file of known messages.
+    messages, and the file of log messages.
 """
 
 
@@ -30,7 +30,8 @@ from oradiotest.report import PASSED, REJECTED
 
 @pytest.mark.check("TST-08")
 def test_log_judgement(monkeypatch):
-    # A FAT error (level err) in the system log rejects, also in other case
+    # A FAT error (level err) in the system log rejects, also in other case (afkeuren in
+    # tests/log_messages.yaml)
     check = make_check()
     check.check_objects["logs"].classify_logs("Logs bij opstart", ["fat-fs (sda1): error, invalid access to FAT"], [])
     assert check.ctx.outcomes["Logs bij opstart"]["status"] == REJECTED
@@ -40,9 +41,9 @@ def test_log_judgement(monkeypatch):
     check.check_objects["logs"].classify_logs("Logs tijdens test", [], ["ERROR - mpd_control: verbinding verbroken"])
     assert check.ctx.outcomes["Logs tijdens test"]["status"] == REJECTED
 
-    # Known noise of Raspberry Pi OS (tests/known_log_messages.yaml) is ignored: passed without a
+    # Known noise of Raspberry Pi OS (tests/log_messages.yaml) is ignored: passed without a
     # question, and the report counts per pattern how many lines it ignored
-    noise = [m["patroon"] for m in catalogue.known_log_messages()["systeem"]]
+    noise = [m["patroon"] for m in catalogue.log_messages()["systeem"]]
     check = make_check()
     monkeypatch.setattr(check.ctx.tester, "judge", lambda ask: pytest.fail(f"onverwachte vraag: {ask}"))
     check.check_objects["logs"].classify_logs("Logs bij opstart", [f"brcmfmac: {noise[-1]} 13", f"brcmfmac: {noise[-1]} 14",
@@ -53,7 +54,8 @@ def test_log_judgement(monkeypatch):
 
     # A known Oradio message does not reject; it is counted the same way
     check = make_check()
-    check.ctx.known_messages = {"systeem": [], "oradio": [{"patroon": "mpd_control: herstart", "reden": "test"}]}
+    check.ctx.log_messages = {"afkeuren": [], "systeem": [],
+                              "oradio": [{"patroon": "mpd_control: herstart", "reden": "test"}]}
     check.check_objects["logs"].classify_logs("Logs bij opstart", [], ["ERROR - mpd_control: herstart na update"])
     outcome = check.ctx.outcomes["Logs bij opstart"]
     assert outcome["status"] == PASSED and outcome["bekende_meldingen"] == {"mpd_control: herstart": 1}
@@ -82,22 +84,24 @@ def test_logs_during_test_from(start, since, remark):
 
 
 @pytest.mark.check("TST-35")
-def test_known_log_messages_valid():
-    """Every known message has a pattern and a reason, and every pattern is there once."""
-    known = catalogue.known_log_messages()
-    assert known["systeem"], "geen bekende systeemmeldingen"
+def test_log_messages_valid():
+    """Every log message has a pattern and a reason, and every pattern is in the file once."""
+    messages = catalogue.log_messages()
+    assert messages["afkeuren"], "geen afkeurpatronen"
+    assert messages["systeem"], "geen bekende systeemmeldingen"
 
 
 @pytest.mark.check("TST-35")
 @pytest.mark.parametrize("text, error", [
-    ("systeem: []\n", "precies de blokken"),
-    ("systeem:\n  - patroon: x\noradio: []\n", "precies patroon en reden"),
-    ("systeem:\n  - {patroon: x, reden: ' '}\noradio: []\n", "niet leeg"),
-    ("systeem:\n  - {patroon: x, reden: a, waarom: b}\noradio: []\n", "precies patroon en reden"),
-    ("systeem:\n  - {patroon: Abc, reden: a}\noradio:\n  - {patroon: abc, reden: b}\n", "staat er al"),
-], ids=["blok-ontbreekt", "geen-reden", "lege-reden", "onbekend-veld", "dubbel"])
-def test_known_log_messages_invalid(tmp_path, text, error):
-    path = tmp_path / "known.yaml"
+    ("systeem: []\noradio: []\n", "precies de blokken"),
+    ("afkeuren: []\nsysteem:\n  - patroon: x\noradio: []\n", "precies patroon en reden"),
+    ("afkeuren: []\nsysteem:\n  - {patroon: x, reden: ' '}\noradio: []\n", "niet leeg"),
+    ("afkeuren: []\nsysteem:\n  - {patroon: x, reden: a, waarom: b}\noradio: []\n", "precies patroon en reden"),
+    ("afkeuren: []\nsysteem:\n  - {patroon: Abc, reden: a}\noradio:\n  - {patroon: abc, reden: b}\n", "staat er al"),
+    ("afkeuren:\n  - {patroon: FAT-fs, reden: a}\nsysteem:\n  - {patroon: fat-fs, reden: b}\noradio: []\n", "staat er al"),
+], ids=["blok-ontbreekt", "geen-reden", "lege-reden", "onbekend-veld", "dubbel", "afkeuren-en-bekend"])
+def test_log_messages_invalid(tmp_path, text, error):
+    path = tmp_path / "messages.yaml"
     path.write_text(text, encoding="utf-8")
     with pytest.raises(catalogue.InvalidCheck, match=error):
-        catalogue.known_log_messages(path)
+        catalogue.log_messages(path)

@@ -34,4 +34,4 @@ TST-31: 'Regressie: een fout in de testomgeving (fixture van een geïnstalleerde
 TST-32: 'Op de Oradio: checks gebruiken alleen de helpers van Check en self.findings, niet self.ctx'
 TST-33: 'Op de Oradio: alleen een gewone hostnaam gaat naar de opzoeking via Windows (PowerShell, ping)'
 TST-34: 'De suites: elke suite in oradiotest/suites.py heeft een runner en checks, één suite op de simulatie'
-TST-35: 'Logs: elke bekende melding heeft een patroon en een reden, en het rapport telt welke voorkwamen'
+TST-35: 'Logs: elk patroon (afkeuren of bekend) heeft een reden en staat er één keer; het rapport telt de bekende die voorkwamen'

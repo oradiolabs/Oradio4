@@ -48,15 +48,16 @@ class Logs(Check):
     def classify_logs(self, name: str, system: list[str], oradio: list[str], remark: str | None = None):
         """Oradio ERROR/CRITICAL = rejection, unless it is a known message.
         System messages: rejection pattern = rejection, known message = ignore, rest = the tester assesses.
-        The known messages (tests/known_log_messages.yaml) that were ignored go into the report, per
+        The patterns are in tests/log_messages.yaml. The known messages that were ignored go into the report, per
         pattern the number of lines, so it shows which ones still occur.
         remark goes into the report with the outcome (for example which part of the log was read)."""
         system = list(dict.fromkeys(system))  # remove duplicate lines, keep the order
         oradio = list(dict.fromkeys(oradio))
-        known_oradio = [m["patroon"] for m in self.known_messages["oradio"]]
-        known_system = [m["patroon"] for m in self.known_messages["systeem"]]
+        known_oradio = [m["patroon"] for m in self.log_messages["oradio"]]
+        known_system = [m["patroon"] for m in self.log_messages["systeem"]]
+        rejecting = [m["patroon"] for m in self.log_messages["afkeuren"]]
         rejected = [r for r in oradio if not matches(r, known_oradio)]
-        rejected += [r for r in system if matches(r, self.cfg["log_lines"]["system_reject"])]
+        rejected += [r for r in system if matches(r, rejecting)]
         rest = [r for r in system if r not in rejected and not matches(r, known_system)]
         ignored = [(r, known_oradio) for r in oradio if r not in rejected]
         ignored += [(r, known_system) for r in system if r not in rejected and r not in rest]
