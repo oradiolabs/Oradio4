@@ -27,14 +27,9 @@ Created on December 9, 2026
                    to oradiotest/real_oradio/)
       stappen      steps on a real Oradio, carried out by oradiotest.testcases
 
-    The fields of a check and of a step are described in tests/catalogue/README.md; FIELDS and
-    STEP_FIELDS below are the ones accepted.
-
-    Rules (guarded by regression test TST-03):
-      - regressie in suites  <=> a pytest test in uitvoering, with @pytest.mark.check("<id>")
-      - functioneel or eindcontrole in suites  =>  steps, or code on the Oradio in uitvoering
-      - checks of the test library itself (self test) have an ID starting with TST-, no YAML file,
-        and live in tests/self_test/; tests against the simulation live in tests/simulated_oradio/
+    The fields of a check and of a step, and the rules that link the catalogue and the code
+    (guarded by regression test TST-03), are in tests/catalogue/README.md; FIELDS and STEP_FIELDS
+    below are the ones accepted.
 """
 
 import re

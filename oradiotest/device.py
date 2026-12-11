@@ -17,7 +17,7 @@ Created on December 9, 2026
 @status:        Development
 @summary:       What the test derives from the Oradio4 code.
 
-    The acceptance test tests against the values the Oradio itself uses: the led pins, the range of
+    The tests on a real Oradio test against the values the Oradio itself uses: the led pins, the range of
     the volume knob and the limits of the light sensor and the backlight. They are read from the
     source code, without importing the modules (those need RPi.GPIO and smbus2):
       - on the Oradio itself, from ~/Oradio4 (read_sources_sh + values_from_main), so the test

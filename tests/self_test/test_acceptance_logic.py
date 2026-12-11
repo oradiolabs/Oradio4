@@ -24,6 +24,7 @@ Created on December 9, 2026
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -314,11 +315,16 @@ def test_blink_right_pins():
 
 @pytest.mark.check("TST-12")
 def test_config():
-    folder = REPO / "oradiotest"
-    template = json.loads((folder / "test_config.json.template").read_text(encoding="utf-8"))
-    assert template == ro.DEFAULT_CONFIG, "Template wijkt af van DEFAULT_CONFIG in oradiotest/real_oradio/config.py"
-    config = json.loads((folder / "test_config.json").read_text(encoding="utf-8"))
+    config = json.loads((REPO / "oradiotest" / "test_config.json").read_text(encoding="utf-8"))
     assert not merge_config(ro.DEFAULT_CONFIG, config)[1], "Onbekende instelling in test_config.json"
+
+
+@pytest.mark.check("TST-12")
+def test_defaults_command():
+    """'python -m oradiotest defaults' shows exactly the default values, to copy a setting from."""
+    out = subprocess.run([sys.executable, "-m", "oradiotest", "defaults"], cwd=REPO, capture_output=True,
+                         text=True, timeout=60, check=True).stdout
+    assert json.loads(out) == ro.DEFAULT_CONFIG
 
 
 @pytest.mark.check("TST-12")

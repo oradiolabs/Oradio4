@@ -175,6 +175,28 @@ the power cut. See USB-02 to USB-05.
 In all texts, `{serienummer}`, `{softwareversie}` and `{testwifi}` are filled in. Unknown fields
 are refused. In YAML, a `#` after a space starts a comment: put such a text in quotes.
 
+## Rules
+
+The link between the catalogue and the code, guarded by regression test TST-03:
+
+- **A check of the Oradio has a YAML file.** The regression test uses only the ID:
+  `@pytest.mark.check("VOL-01")`; the title comes from the YAML.
+- **A check of the test library itself** has an ID starting with `TST-`, no YAML, and lives in
+  `tests/self_test/`. Its marker has only the ID, `@pytest.mark.check("TST-04")`; the title is in
+  `tests/self_test/titles.yaml`.
+- `regressie` in suites goes with a pytest test in `uitvoering`, and that test has the marker
+  with the same ID. Forget a YAML or mistype an ID, and the regression test turns red.
+- `functioneel` or `eindcontrole` in suites needs `stappen` or code on the Oradio.
+- Every `uitvoering` in `tests/real_oradio/` or `oradiotest/real_oradio/` exists: the file, with the
+  method in a class.
+- Every outcome the code in those two folders records belongs to a check (its `uitslag`), and the
+  other way round.
+- The order on the Oradio is `volgorde`, nothing else. A starting point from the catalogue in
+  `tests/real_oradio/` is named `check_<subject>` (`check_volume`); helper methods are not.
+
+Unit tests in `tests/unit/` are outside these rules; they go into the report per file as
+UNIT-<module>.
+
 ## Prefixes
 
 | Prefix | Subject |

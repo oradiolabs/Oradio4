@@ -155,7 +155,7 @@ def compare(args) -> int:
 
 
 def main() -> int:
-    """The command line: run or compare."""
+    """The command line: run, compare or defaults."""
     # Windows console: no crash on characters the code page does not know
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -179,9 +179,15 @@ def main() -> int:
     cmp_.add_argument("--format", choices=["md", "xlsx"], default="md")
     cmp_.add_argument("--out", help="Write to this file")
 
+    sub.add_parser("defaults", help="Show every setting with its default value, to copy one into test_config.json")
+
     args = parser.parse_args()
     if args.command == "compare":
         return compare(args)
+    if args.command == "defaults":
+        from oradiotest.real_oradio.config import DEFAULT_CONFIG  # pylint: disable=import-outside-toplevel
+        print(json.dumps(DEFAULT_CONFIG, indent=2, ensure_ascii=False))
+        return 0
 
     return run_regression(args) if args.suite == "regressie" else run_on_oradio(args)
 

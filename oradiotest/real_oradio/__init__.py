@@ -21,38 +21,11 @@ Created on December 9, 2026
         python -m oradiotest run --suite eindcontrole [--host oradio.local]
         python -m oradiotest run --suite functioneel  [--host oradio.local]
 
-    Runs on the test computer: Linux, macOS or Windows with WSL (Python 3.11+ and ssh); not in a
-    plain Windows command prompt. Checks an Oradio4 over SSH with only what is already on the
-    Oradio: oradio.log, journalctl, systemctl, vcgencmd, findmnt, lsblk, df, dd, amixer, mpc, nmcli,
-    speaker-test, aplay, pinctrl and the smbus2 from the Oradio venv (read-only on I2C). Nothing is
-    installed and no Oradio code is changed.
-
-    The address comes from the config or --host (default oradio.local). With a plain .local name
-    the script searches the network for all Oradios (oradio.local, oradio-2.local ...) and keeps
-    the Oradio4s; other Oradios are named and skipped. With an IP address or another name, only
-    that device is used. Either way the leds of every Oradio4 found blink, and the tester answers j
-    for the Oradio to test (ID-02). Stopping is always possible with Ctrl-C, or with q as the
-    answer to a question.
-
-    Which checks run in which suite, and in which order, is in the catalogue
-    (tests/catalogue/<id>.yaml), where the field herkomst says where each check comes from. Every
-    outcome has a fixed check ID; the report is the common oradiotest format (JSON, txt, Excel).
-    Report, log archive and music overview of a run start with the same name:
-    <suite>_<serial number>_<start time>. The led pins are read on the Oradio itself
-    (~/Oradio4/Main/gpio_service.py and constants.env), with this checkout as a fallback. The
-    music overview uses tools/USB_Muziek2pdf.sh from this repo.
-
-    Layout:
-      oradiotest/real_oradio/   the framework: connection, choosing the Oradio, the context of the
-                              run (context.py: outcomes, the tester, what checks share), commands
-                              and logs on the Oradio (shell.py), the scripts that run on the Oradio
-                              (on_oradio/), the base class of the checks (check.py), the plan from
-                              the catalogue, the run, the report and start()
-      tests/real_oradio/        the checks themselves, one file per subject; every file has one
-                              class that inherits from Check, with methods check_<subject> the
-                              catalogue points to with uitvoering: tests/real_oradio/<file>.py::<method>
-    The run makes one object per check file, with the context of the run as self.ctx. A check does
-    not call a method of another check file; what checks share is in self.findings.
+    It checks an Oradio4 over SSH with only what is already on the Oradio; nothing is installed and
+    no Oradio code is changed. What runs, in which order and why is in the catalogue
+    (tests/catalogue/); how the framework is built (the context of a run, the checks, the scripts on
+    the Oradio, the report) is in oradiotest/README.md. This package exports what the run and the
+    self tests use.
 """
 
 from oradiotest import device  # noqa: F401  (the self tests use ro.device)

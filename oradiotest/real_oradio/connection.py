@@ -262,7 +262,7 @@ TIP_NOT_FOUND = ("Staat de Oradio aan en op het testnetwerk? Geef anders het IP-
 
 
 class NotChosen(Exception):
-    """Several Oradios found and the tester chose none of them: nothing is tested, no report."""
+    """The tester chose none of the Oradios found (also when there was one): nothing is tested, no report."""
 
 
 class Aborted(Exception):

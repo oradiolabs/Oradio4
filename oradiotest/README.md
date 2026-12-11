@@ -28,8 +28,7 @@ python -m oradiotest compare reports/*.json --format xlsx --out comparison.xlsx
 | `oradiotest/catalogue.py` | Reads and validates the catalogue |
 | `oradiotest/real_oradio/` | The framework for the acceptance test and the functional test on a real Oradio4 over SSH: connection and choosing the Oradio (`connection.py`, `choose.py`), the context of a run: outcomes, the tester and what checks share (`context.py`), commands and logs on the Oradio (`shell.py`), the scripts that run on the Oradio, one file each (`on_oradio/`; values go in as arguments or variables, never into the text), the base class of the checks (`check.py`) and loading them (`check_files.py`), the plan from the catalogue (`plan.py`), the run and the report (`run.py`), default settings (`config.py`). The checks themselves are in `tests/real_oradio/` |
 | `oradiotest/testcases.py` | Carries out the `stappen` (steps) of a check on a real Oradio |
-| `oradiotest/test_config.json` | Settings of the functional test and the acceptance test (not the regression test), only those that differ from the default: test wifi, known system messages |
-| `oradiotest/test_config.json.template` | All settings with their default value, to copy one from |
+| `oradiotest/test_config.json` | Settings of the functional test and the acceptance test (not the regression test), only those that differ from the default: test wifi, known system messages. `python -m oradiotest defaults` shows every setting with its default |
 | `oradiotest/device.py` | What is derived from the Oradio4 code, read on the Oradio itself: the led pins, the volume range (VOL-01) and the limits of the light sensor and the backlight (LGT-01) |
 | `oradiotest/log_contract.py` | The log contract: what the tests rely on in the log of the Oradio, and every message they wait for or reject on, with its level and file in `Main/` |
 | `oradiotest/patterns.py` | How a text is found in a log line: anywhere, capitals and lower case alike; one rule for the steps, the code on the Oradio and the config |
@@ -99,44 +98,14 @@ Two words have one meaning each, in the catalogue and in the code:
 number, address, handover) is `run_data`. Its keys are declared in `RunData`
 (`oradiotest/real_oradio/context.py`); a new one is added there, and mypy refuses a key that is not.
 
-The rules, guarded by regression test TST-03:
-
-- **A check of the Oradio has a YAML file.** The regression test uses only the ID:
-  `@pytest.mark.check("VOL-01")`; the title comes from the YAML.
-- **A check of the test library itself** has an ID starting with `TST-`, no YAML, and lives in
-  `tests/self_test/`. Its marker has only the ID, `@pytest.mark.check("TST-04")`; the title is in
-  `tests/self_test/titles.yaml`.
-- `regressie` in suites goes with a pytest test in `uitvoering`, and that test has the marker
-  with the same ID. Forget a YAML or mistype an ID, and the regression test turns red.
-- `functioneel` or `eindcontrole` in suites needs `stappen` or code on the Oradio.
-- Every `uitvoering` in `tests/real_oradio/` or `oradiotest/real_oradio/` exists: the file, with the
-  method in a class.
-- Every outcome the code in those two folders records belongs to a check (its `uitslag`), and the
-  other way round.
-- The order on the Oradio is `volgorde`, nothing else. A starting point from the catalogue in
-  `tests/real_oradio/` is named `check_<subject>` (`check_volume`); helper methods are not.
-
-Unit tests in `tests/unit/` are outside these rules; they go into the report per file as
-UNIT-<module>.
+The rules that link the catalogue and the code, guarded by regression test TST-03, are in
+[`tests/catalogue/README.md`](../tests/catalogue/README.md#rules).
 
 ## Code on a real Oradio: `tests/real_oradio/`
 
-A check that needs code is a method in a file per subject:
-
-| File | Checks |
-|---|---|
-| `identity.py` | ID-03, SW-01, SYS-02, NET-01 |
-| `fresh_start.py` | FRS-01 |
-| `system.py` | PWR-01, SVC-01, STO-01 |
-| `stick.py` | STK-01 to STK-05 |
-| `logs.py` | LOG-01, LOG-02, LOG-03, SYS-01 |
-| `buttons.py` | BTN-01 |
-| `volume.py` | VOL-01 |
-| `speakers.py` | SPK-01, SPK-02 |
-| `light.py` | LGT-01 |
-| `web.py` | WEB-01 |
-| `rms.py` | RMS-01 |
-| `handover.py` | HND-01 to HND-05 (acceptance test only, after a test that passed completely) |
+A check that needs code is a method in a file per subject (`volume.py`, `stick.py`, ...). Which
+checks a file holds is in the catalogue: the field `uitvoering` of a check names the file and the
+method (`grep -l "real_oradio/stick.py" tests/catalogue/*.yaml`).
 
 Every file has one class with the methods of that subject, and that class inherits from `Check`
 (`oradiotest/real_oradio/check.py`); helper classes in the same file (such as `KnobWatch` in
@@ -351,38 +320,39 @@ pip install -r requirements-test.txt
 `requirements-test.txt` covers all suites; for the functional test and the acceptance test only,
 `pip install openpyxl pyyaml` is enough.
 
+### Settings
+
+`test_config.json` holds only what differs from the default. When another setting must change,
+take it from `python -m oradiotest defaults`, which shows every setting with its default value (of
+a block such as `log_lines`, only the parts you change). Regression test TST-12 guards that
+`test_config.json` holds only known settings.
+
+### Limits from `Main/`
+
 Limits the Oradio itself uses are not in the config but come from `Main/` on the Oradio (over
 SSH from `~/Oradio4`), so the test uses the version that is really on it: the led pins (ID-02),
 `VOL_MIN`/`VOL_MAX`/`ADC_MIN`/`ADC_MAX` (VOL-01) and `ALS_MIN`/`BACKLIGHT_*` (LGT-01). They are
 in the report with the check (`grenzen_uit_main`). When they cannot be read, the check is
 incomplete. TST-21 guards that the names keep existing in `Main/`.
 
-Settings: `test_config.json` holds only what differs from the default.
+### Approved versions
 
-Approved versions: a release tag (`vX.Y.Z`) is the approval of a version; there is no separate
+A release tag (`vX.Y.Z`) is the approval of a version; there is no separate
 list. The acceptance test runs from the tag of the release: check out that tag without local
 changes (`git checkout v4.0.0`) and start it there. SW-01 then passes only when the Oradio runs
 exactly that release (`Release 'v4.0.0'` in `/var/log/oradio_sw_version.log`, not a branch and no
 commits after the tag) and the tests come from the same tag. The Oradio not on a release is
 rejected; tests from another tag or with local changes make SW-01 incomplete. The functional test
 requires no approval: it also verifies a fresh build of main. It records the version and the
-commit of the software on the Oradio, with a remark when the tests come from another commit. When
-another setting must change, copy it from `test_config.json.template` (of a block such as
-`log_lines`, only the parts you change). Regression test TST-12 guards that the template stays
-equal to the default values in `oradiotest/real_oradio/config.py`.
+commit of the software on the Oradio, with a remark when the tests come from another commit.
+
+## Self tests
 
 The tooling has regression tests of its own, so a bug in it cannot wrongly pass or reject every
-device unnoticed:
-
-| File | Checks |
-|---|---|
-| `tests/self_test/test_test_library.py` | TST-01 (catalogue valid), TST-03 (catalogue and code match), TST-20 (masking) |
-| `tests/self_test/test_acceptance_logic.py` | TST-04 to TST-12, TST-14, TST-15, TST-21, TST-22, TST-26 to TST-30: the decision logic of the acceptance test (read test, USB, judging logs, volume knob, choosing the Oradio, values from `Main/`, order, complete report, follow-up questions) |
-| `tests/self_test/test_run_testcases.py` | TST-17 to TST-19: carrying out steps |
-| `tests/self_test/test_full_run.py` | TST-23: a full run against a fake Oradio |
-| `tests/self_test/test_log_messages.py` | TST-24, TST-25: the log messages the checks wait for |
-
-TST-02, TST-13 and TST-16 are not in use.
+device unnoticed. They are in `tests/self_test/`, each with a `TST-` ID in its marker
+(`grep -rn 'check("TST-12")' tests/self_test` finds the tests of one); the titles are in
+`tests/self_test/titles.yaml`, and the report of the regression test lists every one. Three of
+them need more explanation:
 
 TST-23 (`tests/self_test/test_full_run.py`) runs the functional test and the acceptance test all the
 way through against a fake Oradio (`tests/self_test/fake_oradio/`: a fake ssh that runs the
@@ -393,7 +363,7 @@ because of a bug in the script, or when code from the plan did not run. Whether 
 good is not tested.
 
 TST-24 (`tests/self_test/test_log_messages.py`) guards the log contract (see "The log contract"
-below): every message of the contract is written by its file in `Main/` at its level, and a message
+above): every message of the contract is written by its file in `Main/` at its level, and a message
 a test waits for is at INFO or WARNING; every `log` of a step in the catalogue is a message of the
 contract, and every message of the contract is used; the place of the log, the old files and the
 form of a line are as `constants.env`, the logrotate settings and `Main/log_service.py` have them.

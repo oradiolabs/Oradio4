@@ -13,7 +13,7 @@ TST-08: 'Eindcontrole: logregels krijgen het juiste oordeel (afkeur, ruis, teste
 TST-09: 'Eindcontrole: volumeknop wordt beoordeeld op bereik en meebewegen'
 TST-10: 'Eindcontrole: alleen Oradio4''s komen in aanmerking, elk apparaat één keer'
 TST-11: 'Eindcontrole: knipperen gebruikt de leds uit de code op de Oradio en een eigen stopbestand'
-TST-12: 'Eindcontrole: template = standaardwaarden; config bevat alleen bekende instellingen'
+TST-12: 'Eindcontrole: "defaults" toont de standaardwaarden; config bevat alleen bekende instellingen'
 TST-14: 'Eindcontrole: de commit van de software komt uit het versiebestand van de Oradio'
 TST-15: 'Eindcontrole: SW-01 eist een release-tag, met de tests van dezelfde tag'
 TST-17: 'Stappen: zelfde vragen als de eindcontrole, j/n/q, met opmerking en issue'

@@ -15,7 +15,8 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       Settings of the acceptance test: the default values (DEFAULT_CONFIG) and the statuses.
+@summary:       Settings of the tests on a real Oradio (functional test and acceptance test): the default
+    values (DEFAULT_CONFIG), and merging test_config.json over them.
 """
 
 from __future__ import annotations
@@ -27,8 +28,8 @@ from typing import Any
 REPO = Path(__file__).resolve().parents[2]
 
 # Every setting with its default. test_config.json holds only what differs from these
-# (test wifi, allowed system messages); test_config.json.template lists
-# all of them with these same values, to copy a setting from when it needs another value.
+# (test wifi, allowed system messages); 'python -m oradiotest defaults' shows all of them as JSON,
+# to copy a setting from when it needs another value.
 DEFAULT_CONFIG: dict[str, Any] = {
     "host": "oradio.local",         # address of the Oradio under test
     "ssh_user": "pi",

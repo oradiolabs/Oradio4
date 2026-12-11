@@ -139,7 +139,7 @@ class Identity(RmsAccess):
         """SYS-02: the Oradio runs the same Python as the regression (.python-version in the repo).
         Only major.minor counts: a minor version changes behaviour and removes what was deprecated,
         so the regression must test that one; a patch version only fixes bugs, and an update of the
-        OS must not reject the acceptance test."""
+        OS must not reject a test on a real Oradio."""
         if self.findings.python_on_device is None:
             self.record_outcome(OUTCOME_PYTHON, INCOMPLETE, reason="niet gelezen: 01 Oradio4 is niet afgerond")
             return

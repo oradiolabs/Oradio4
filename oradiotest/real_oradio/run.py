@@ -239,7 +239,7 @@ class Run:
         self.step_results.append(result)
 
     def run_code(self, name: str) -> None:
-        """One method of the acceptance test. An unexpected error does not stop the rest: every
+        """One method of the code on a real Oradio. An unexpected error does not stop the rest: every
         check of this method without a result yet becomes incomplete."""
         try:
             self.entry_points[name]()

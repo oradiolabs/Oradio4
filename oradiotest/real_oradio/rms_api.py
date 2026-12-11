@@ -101,7 +101,7 @@ class RmsSetting:
 
 
 class RmsAccess(Check):
-    """The RMS access of the acceptance test: set up by the identity check, used by the RMS
+    """The RMS access of the checks on a real Oradio: set up by the identity check, used by the RMS
     check (RMS-01) and the handover."""
 
     def rms_setup(self, info: dict):

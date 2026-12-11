@@ -27,9 +27,8 @@ from them. The tooling that runs the tests is in `oradiotest/` (see `oradiotest/
 - **A bug or new feature in `oradiotest`** → a `TST-` test in `self_test/`.
 - **One module from `Main/` tested on its own, with stubs** → `unit/`.
 
-Regression test TST-03 guards the rules: a test in `simulated_oradio/` belongs to a check in
-`catalogue/`, a test in `self_test/` has a `TST-` ID, and every `uitvoering` exists (also the
-methods in `real_oradio/`).
+The rules that link a test to its check are in [`catalogue/README.md`](catalogue/README.md#rules);
+regression test TST-03 guards them.
 
 The manual module tests on a real Pi are still in `module_test/` in the root folder. They run in
 no suite.

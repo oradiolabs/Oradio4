@@ -68,8 +68,8 @@ def after_passed_test() -> frozenset[str]:
 
 def plan(suite: str, only: list[str] | None = None) -> list[tuple[int, str, Any]]:
     """What runs on the Oradio in this suite, in order: (volgorde, "code", method name) once per
-    method of the acceptance test, and (volgorde, "stappen", check) per check with steps. With
-    only, only those checks with steps run (the code of the acceptance test always runs)."""
+    method of the code on a real Oradio, and (volgorde, "stappen", check) per check with steps. With
+    only, only those checks with steps run (the code on a real Oradio always runs)."""
     code: dict[str, int] = {}
     steps: list[tuple[int, str, Any]] = []
     for c in catalogue.for_suite(checks(), suite):
@@ -95,7 +95,7 @@ def expected_checks(suite: str, only: list[str] | None = None) -> list[dict]:
 
 
 def checks_of(method: str, suite: str) -> list[dict]:
-    """The checks that one method of the acceptance test records in this suite."""
+    """The checks that one method of the code on a real Oradio records in this suite."""
     return [c for c in catalogue.for_suite(checks(), suite) if method in catalogue.code_on_oradio(c)]
 
 
