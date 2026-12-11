@@ -195,6 +195,10 @@ The link between the catalogue and the code, guarded by regression test TST-03:
   other way round.
 - The order on the Oradio is `volgorde`, nothing else. A starting point from the catalogue in
   `tests/real_oradio/` is named `check_<subject>` (`check_volume`); helper methods are not.
+- The READMEs that explain how to add a test (`tests/README.md`, this file and
+  `oradiotest/README.md`) stay true: every relative link leads to a file and heading, every path
+  between backquotes exists, every check ID outside an example exists, and the tables in
+  `tests/README.md` name every folder in `tests/` and every suite of `oradiotest/suites.py`.
 
 Unit tests in `tests/unit/` are outside these rules; they go into the report per file as
 UNIT-<module>.

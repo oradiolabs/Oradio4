@@ -27,7 +27,7 @@ python -m oradiotest compare reports/*.json --format xlsx --out comparison.xlsx
 | `tests/catalogue/` | **The catalogue: every check of the Oradio**, one YAML file per check with ID, title, suites, order, and how the check is tested (see below) |
 | `oradiotest/suites.py` | The suites and what makes each one different: title, where it runs (simulation or real Oradio), who answers the questions, whether a release is required |
 | `oradiotest/catalogue.py` | Reads and validates the catalogue |
-| `oradiotest/real_oradio/` | The framework for the acceptance test and the functional test on a real Oradio4 over SSH: connection and choosing the Oradio (`connection.py`, `choose.py`), the context of a run: outcomes, the tester and what checks share (`context.py`), commands and logs on the Oradio (`shell.py`), the scripts that run on the Oradio, one file each (`on_oradio/`; values go in as arguments or variables, never into the text), the base class of the checks (`check.py`) and loading them (`check_files.py`), the plan from the catalogue (`plan.py`), the run and the report (`run.py`), default settings (`config.py`). The checks themselves are in `tests/real_oradio/` |
+| `oradiotest/real_oradio/` | The framework for the acceptance test and the functional test on a real Oradio4 over SSH: connection and choosing the Oradio (`connection.py`, `choose.py`), the context of a run: outcomes, the tester and what checks share (`context.py`), commands and logs on the Oradio (`shell.py`), the scripts that run on the Oradio, one file each (`oradiotest/real_oradio/on_oradio/`; values go in as arguments or variables, never into the text), the base class of the checks (`check.py`) and loading them (`check_files.py`), the plan from the catalogue (`plan.py`), the run and the report (`run.py`), default settings (`config.py`). The checks themselves are in `tests/real_oradio/` |
 | `oradiotest/testcases.py` | Carries out the `stappen` (steps) of a check on a real Oradio |
 | `oradiotest/test_config.json` | Settings of the functional test and the acceptance test (not the regression test), only those that differ from the default: test wifi, known system messages. `python -m oradiotest defaults` shows every setting with its default |
 | `oradiotest/device.py` | What is derived from the Oradio4 code, read on the Oradio itself: the led pins, the volume range (VOL-01) and the limits of the light sensor and the backlight (LGT-01) |
@@ -187,8 +187,9 @@ def test_knob_sets_volume(i2c, probe, commands):
 
 ### A new suite
 
-A suite is one line in `SUITES` in `oradiotest/suites.py`, plus its name in `suites` of the
-checks that belong to it:
+A suite is one line in `SUITES` in `oradiotest/suites.py`, its name in `suites` of the checks
+that belong to it, and a row in the suite table of `tests/README.md` (when it runs, how to start
+it; TST-03 checks that the row is there):
 
 ```python
 "servicetest": Suite("Servicetest", REAL_ORADIO, role="monteur"),

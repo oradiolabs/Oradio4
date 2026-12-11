@@ -234,6 +234,77 @@ def test_starting_points():
     assert not errors, "\n".join(errors)
 
 
+# The READMEs a person reads to add a test: their links, paths and IDs must exist.
+READMES = (REPO / "tests" / "README.md", REPO / "tests" / "catalogue" / "README.md", REPO / "oradiotest" / "README.md")
+CHECK_ID = re.compile(r"\b(?:[A-Z]{2,4}|TST)-\d{2}\b")
+
+
+def _prose(path: Path) -> str:
+    """The text of a README without its code blocks (examples and templates)."""
+    return re.sub(r"```.*?```", "", path.read_text(encoding="utf-8"), flags=re.DOTALL)
+
+
+def _anchors(path: Path) -> set[str]:
+    """The anchors of the headings of a Markdown file, as GitHub makes them."""
+    return {re.sub(r"[^\w\- ]", "", m.group(1).strip().lower()).replace(" ", "-")
+            for m in re.finditer(r"^#+\s+(.*)$", _prose(path), re.MULTILINE)}
+
+
+def _ignored() -> set[str]:
+    """The folders in .gitignore: made by a run, so a README may name them."""
+    lines = (REPO / ".gitignore").read_text(encoding="utf-8").splitlines()
+    return {line.strip().rstrip("/") for line in lines if line.strip() and not line.startswith("#")}
+
+
+@pytest.mark.check("TST-03")
+def test_readme_links_and_paths():
+    """Every relative link in the READMEs leads to a file and, with #, to a heading in it; every
+    path between backquotes exists, from the folder of the README or from the repo."""
+    errors, ignored = [], _ignored()
+    for readme in READMES:
+        name, text = readme.relative_to(REPO).as_posix(), _prose(readme)
+        for target in re.findall(r"\]\(([^)\s]+)\)", text):
+            if re.match(r"https?:", target):
+                continue
+            file, _, anchor = target.partition("#")
+            path = (readme.parent / file).resolve() if file else readme
+            if not path.exists():
+                errors.append(f"{name}: link {target}: {file} bestaat niet")
+            elif anchor and path.suffix == ".md" and anchor not in _anchors(path):
+                errors.append(f"{name}: link {target}: geen kop #{anchor} in {path.relative_to(REPO).as_posix()}")
+        for token in re.findall(r"`([^`\s]+)`", text):
+            if "/" not in token or any(c in token for c in "<*:~") or token.startswith("/"):
+                continue   # not a path, a placeholder, a pattern, a test ID or a path on the Oradio
+            if token.split("/")[0] not in ignored and not any((base / token).exists() for base in (readme.parent, REPO)):
+                errors.append(f"{name}: pad `{token}` bestaat niet")
+    assert not errors, "\n".join(errors)
+
+
+@pytest.mark.check("TST-03")
+def test_readme_check_ids():
+    """Every check ID the READMEs name outside an example exists: a YAML in the catalogue or a TST title."""
+    known = set(_checks()) | set(catalogue.self_test_titles())
+    errors = [f"{readme.relative_to(REPO).as_posix()}: {i} bestaat niet"
+              for readme in READMES for i in sorted(set(CHECK_ID.findall(_prose(readme))) - known)]
+    assert not errors, "\n".join(errors)
+
+
+@pytest.mark.check("TST-03")
+def test_tests_readme_tables():
+    """The folder table of tests/README.md names every folder in tests/, and the suite table every
+    suite of oradiotest/suites.py: a new folder or suite is explained where a test is added."""
+    from oradiotest.suites import SUITES  # pylint: disable=import-outside-toplevel
+    text = _prose(REPO / "tests" / "README.md")
+    folders = {p.name for p in (REPO / "tests").iterdir() if p.is_dir() and not p.name.startswith((".", "__"))}
+    in_table = set(re.findall(r"^\| `([^`/]+)/` \|", text, re.MULTILINE))
+    suites = set(re.findall(r"--suite (\w+)", text))
+    errors = [f"tests/{f}/ staat niet in de mappentabel van tests/README.md" for f in sorted(folders - in_table)]
+    errors += [f"tests/README.md noemt map {f}/, maar die bestaat niet" for f in sorted(in_table - folders)]
+    errors += [f"suite {s} staat niet in de suitetabel van tests/README.md" for s in sorted(set(SUITES) - suites)]
+    errors += [f"tests/README.md noemt suite {s}, maar die staat niet in oradiotest/suites.py" for s in sorted(suites - set(SUITES))]
+    assert not errors, "\n".join(errors)
+
+
 @pytest.mark.check("TST-32")
 def test_checks_use_helpers_and_findings():
     # A check reaches the run only through the helpers of Check and self.findings; self.ctx directly

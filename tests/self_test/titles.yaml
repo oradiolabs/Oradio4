@@ -4,7 +4,7 @@
 # TST-03 checks that every TST ID in a marker is here, and every ID here is used.
 # TST-02, TST-13 and TST-16 are not in use.
 TST-01: De catalogus (tests/catalogue/) is geldig
-TST-03: Catalogus en code horen bij elkaar
+TST-03: Catalogus, code en README's horen bij elkaar
 TST-04: 'Eindcontrole: de USB-leestest leest dd-uitvoer juist en oordeelt juist'
 TST-05: 'Eindcontrole: leestest staat uit = overgeslagen, zonder commando'
 TST-06: 'Eindcontrole: USB hardware keurt bestandssysteem, snelheid en serienummer'

@@ -13,8 +13,9 @@ from them. The tooling that runs the tests is in `oradiotest/` (see `oradiotest/
 
 ## The suites
 
-The suites and what makes each one different are in `oradiotest/suites.py`; a new suite is one
-line there (see "A new suite" in `oradiotest/README.md`).
+The suites and what makes each one different are in `oradiotest/suites.py`. A new suite is one
+line there and a row here (see "A new suite" in
+[`oradiotest/README.md`](../oradiotest/README.md#a-new-suite)).
 
 | Suite | What runs | When | Start |
 |---|---|---|---|
@@ -22,16 +23,52 @@ line there (see "A new suite" in `oradiotest/README.md`).
 | Functional test (`functioneel`) | The checks from `catalogue/` with `functioneel` in `suites`, on a real Oradio | After a merge on main (verification), or by the author before the PR | `python -m oradiotest run --suite functioneel --host <ip>` |
 | Acceptance test (`eindcontrole`) | The checks from `catalogue/` with `eindcontrole` in `suites`, on a real Oradio | Per device produced, from a checkout of the release tag | `python -m oradiotest run --suite eindcontrole --host <ip>` |
 
-## Where does a new test go?
+## Adding a test
 
-- **Behaviour of the Oradio** → always a check in `catalogue/` first. Test it in the simulation
-  with a test in `simulated_oradio/` (put `regressie` in `suites`), on a real Oradio with `stappen` or
-  code in `real_oradio/` (put `functioneel` and/or `eindcontrole` in `suites`), or both.
-- **A bug or new feature in `oradiotest`** → a `TST-` test in `self_test/`.
-- **One module from `Main/` tested on its own, with stubs** → `unit/`.
+First choose what the test is about; that decides the folder.
 
-The rules that link a test to its check are in [`catalogue/README.md`](catalogue/README.md#rules);
-regression test TST-03 guards them.
+| The test is about | Folder | ID |
+|---|---|---|
+| Behaviour of the Oradio | A check in `catalogue/`, tested in `simulated_oradio/`, with `stappen`, and/or in `real_oradio/` | The prefix of the subject with the next free number |
+| A bug or a new feature in `oradiotest` | `self_test/` | `TST-`, the next free number |
+| One module from `Main/` on its own, with stubs | `unit/` | None: the report names it `UNIT-<module>` |
+
+### A check of the Oradio
+
+1. Add `catalogue/<ID>.yaml`, following "A new check in five steps" in
+   [`catalogue/README.md`](catalogue/README.md#a-new-check-in-five-steps). The template you copy
+   decides how the check is tested; a check can be tested in more ways.
+2. Then, per way of testing:
+   - **Steps on a real Oradio:** the YAML is all; `stappen` holds what the tester does and what
+     the log must show.
+   - **Against the simulation:** a test function in `simulated_oradio/test_<subject>.py` with
+     `@pytest.mark.check("<ID>")`, named under `uitvoering`, and `regressie` in `suites`. The
+     fixtures `gpio`, `i2c`, `commands` and `probe` give the fake hardware (see "A regression
+     test" in [`oradiotest/README.md`](../oradiotest/README.md#a-regression-test)).
+   - **Code on a real Oradio:** a method `check_<subject>` in the class of
+     `real_oradio/<subject>.py` (a new subject is a new file with one class that inherits from
+     `Check`), named under `uitvoering`. It records its result with an `OUTCOME_` constant equal
+     to `uitslag` in the YAML, and uses only the helpers of `Check` and `self.findings` (see
+     [`oradiotest/README.md`](../oradiotest/README.md#code-on-a-real-oradio-testsreal_oradio)).
+     A command on the Oradio that the fake Oradio of TST-23 does not know yet gets a fake in
+     `oradiotest/simulated_oradio/bin/`.
+
+### A test of `oradiotest` itself
+
+A test function in `self_test/test_<subject>.py` with `@pytest.mark.check("TST-<nn>")`, and its
+title in `self_test/titles.yaml`. Several tests may share one `TST-` ID; the report counts them
+under that ID.
+
+### A unit test
+
+A file `unit/test_<module>.py`. It runs in a process of its own, so it may put stubs in
+`sys.modules`, and needs no marker or ID.
+
+### Then
+
+Run the regression test: `python -m oradiotest run --suite regressie`. TST-01 and TST-03 report a
+wrong field, a missing test, a wrong link between catalogue and code, and a path, link or ID in
+this README that no longer exists. The rules are in [`catalogue/README.md`](catalogue/README.md#rules).
 
 The manual module tests on a real Pi are still in `module_test/` in the root folder. They run in
 no suite.
