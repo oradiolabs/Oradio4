@@ -60,7 +60,7 @@ jobs:
           # The test library imports pytest, pyyaml and openpyxl: pylint and mypy need them
           pip install -r requirements-test.txt
           # Linting / analysis tools
-          pip install pylint ruff mypy
+          pip install pylint ruff mypy pycodestyle
 
       # -----------------------------------------------------------------------
       # 6. Run all checks
@@ -128,6 +128,21 @@ jobs:
           count_ruff_tests=$(printf '%s\n' "$ruff_tests" | grep -Ec '^[^:]+:[0-9]+:[0-9]+: ' || true)
           if [ "$count_ruff_tests" -eq 0 ]; then
             echo "Ruff found no issues in the test library." >> "$RESULT_FILE"
+          fi
+          echo >> "$RESULT_FILE"
+
+          # -----------------------------------------------------------------
+          # Pycodestyle – continuation lines of the test library line up with their opening
+          # bracket (E127 over-indented, E128 under-indented). Ruff has no rules for this.
+          # Fix locally with: autopep8 --in-place --select=E127,E128 <file>
+          # -----------------------------------------------------------------
+          echo "### 🧹 Pycodestyle continuation lines (test library)" >> "$RESULT_FILE"
+          pycodestyle_tests=$(pycodestyle --select=E127,E128 \
+            oradiotest tests/real_oradio tests/self_test tests/simulated_oradio 2>&1)
+          echo "$pycodestyle_tests" >> "$RESULT_FILE"
+          count_pycodestyle_tests=$(printf '%s\n' "$pycodestyle_tests" | grep -Ec '^[^:]+:[0-9]+:[0-9]+: E12[78]' || true)
+          if [ "$count_pycodestyle_tests" -eq 0 ]; then
+            echo "Pycodestyle found no misaligned continuation lines in the test library." >> "$RESULT_FILE"
           fi
           echo >> "$RESULT_FILE"
 
@@ -224,6 +239,7 @@ jobs:
           mypy_status=$(   [ "$count_mypy"    -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
           pylint_tests_status=$([ "$count_pylint_tests" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
           mypy_tests_status=$([ "$count_mypy_tests" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
+          pycodestyle_tests_status=$([ "$count_pycodestyle_tests" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
           shellcheck_tests_status=$([ "$count_shellcheck_tests" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
           runtime_status=$([ "$count_runtime" -eq 0 ] && echo "✅ Pass" || echo "❌ Fail")
 
@@ -235,6 +251,7 @@ jobs:
           | Pylint (lint)              | $pylint_count  | $pylint_status  |
           | Ruff UP (static deprec.)   | $count_ruff    | $ruff_status    |
           | Ruff (test library)        | $count_ruff_tests | $ruff_tests_status |
+          | Pycodestyle (test library) | $count_pycodestyle_tests | $pycodestyle_tests_status |
           | Mypy (type errors)         | $count_mypy    | $mypy_status    |
           | Pylint (test library)      | $count_pylint_tests | $pylint_tests_status |
           | Mypy (test library)        | $count_mypy_tests | $mypy_tests_status |
@@ -245,7 +262,7 @@ jobs:
           # -----------------------------------------------------------------
           # Fail the job only when there are real "❌ Fail" issues
           # -----------------------------------------------------------------
-          total=$((pylint_count + count_ruff + count_ruff_tests + count_mypy + count_pylint_tests + count_mypy_tests + count_shellcheck_tests + count_runtime))
+          total=$((pylint_count + count_ruff + count_ruff_tests + count_mypy + count_pylint_tests + count_mypy_tests + count_pycodestyle_tests + count_shellcheck_tests + count_runtime))
           if [ "$total" -eq 0 ] && [ "$runtime_exit" -eq 0 ]; then
             echo "All checks passed." >> "$GITHUB_STEP_SUMMARY"
             exit 0
