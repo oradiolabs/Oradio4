@@ -31,11 +31,16 @@ from typing import cast
 
 import pytest
 
-from oradiotest import device
+from oradiotest import catalogue, device
 from oradiotest.interaction import ConsoleInteraction
 from oradiotest.real_oradio import check_files
 from oradiotest.real_oradio import plan as plan_module
-from oradiotest.real_oradio.config import DEFAULT_CONFIG, merge_config
+from oradiotest.real_oradio import run as run_module
+from oradiotest.real_oradio.config import (
+    DEFAULT_CONFIG,
+    load_tester_config,
+    merge_config,
+)
 from oradiotest.real_oradio.connection import (
     PROBE_SH,
     Aborted,
@@ -202,13 +207,23 @@ def test_log_judgement(monkeypatch):
     check.check_objects["logs"].classify_logs("Logs tijdens test", [], ["ERROR - mpd_control: verbinding verbroken"])
     assert check.ctx.outcomes["Logs tijdens test"]["status"] == REJECTED
 
-    # Known noise of Raspberry Pi OS (from the config) is ignored: passed without a question
-    config = json.loads((REPO / "oradiotest" / "test_config.json").read_text(encoding="utf-8"))
-    noise = config["log_lines"]["system_allowed"]
-    check = make_check(log_lines={"system_allowed": noise})
+    # Known noise of Raspberry Pi OS (tests/known_log_messages.yaml) is ignored: passed without a
+    # question, and the report counts per pattern how many lines it ignored
+    noise = [m["patroon"] for m in catalogue.known_log_messages()["systeem"]]
+    check = make_check()
     monkeypatch.setattr(check.ctx.tester, "judge", lambda ask: pytest.fail(f"onverwachte vraag: {ask}"))
-    check.check_objects["logs"].classify_logs("Logs bij opstart", [f"brcmfmac: {noise[-1]} 13"], [])
-    assert check.ctx.outcomes["Logs bij opstart"]["status"] == PASSED
+    check.check_objects["logs"].classify_logs("Logs bij opstart", [f"brcmfmac: {noise[-1]} 13", f"brcmfmac: {noise[-1]} 14",
+                                                                   f"x {noise[0]}"], [])
+    outcome = check.ctx.outcomes["Logs bij opstart"]
+    assert outcome["status"] == PASSED
+    assert outcome["bekende_meldingen"] == {noise[-1]: 2, noise[0]: 1}
+
+    # A known Oradio message does not reject; it is counted the same way
+    check = make_check()
+    check.ctx.known_messages = {"systeem": [], "oradio": [{"patroon": "mpd_control: herstart", "reden": "test"}]}
+    check.check_objects["logs"].classify_logs("Logs bij opstart", [], ["ERROR - mpd_control: herstart na update"])
+    outcome = check.ctx.outcomes["Logs bij opstart"]
+    assert outcome["status"] == PASSED and outcome["bekende_meldingen"] == {"mpd_control: herstart": 1}
 
     # An unknown message goes to the tester; their 'no' rejects
     check = make_check()
@@ -323,9 +338,74 @@ def test_blink_right_pins():
 # ---------- Config and step IDs ----------
 
 @pytest.mark.check("TST-12")
-def test_config():
-    config = json.loads((REPO / "oradiotest" / "test_config.json").read_text(encoding="utf-8"))
-    assert not merge_config(DEFAULT_CONFIG, config)[1], "Onbekende instelling in test_config.json"
+def test_tester_config_only_personal(tmp_path):
+    """tester.json holds only the tester's own settings: another one would make this tester test
+    something else than the others."""
+    path = tmp_path / "tester.json"
+    assert load_tester_config(path) is None
+    path.write_text(json.dumps({"_uitleg": "", "test_wifi_ssid": "Thuis", "host": "oradio-2.local"}), encoding="utf-8")
+    assert load_tester_config(path) == {"_uitleg": "", "test_wifi_ssid": "Thuis", "host": "oradio-2.local"}
+    path.write_text(json.dumps({"test_wifi_ssid": "Thuis", "usb": {"read_test": False}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="niet usb"):
+        load_tester_config(path)
+
+
+@pytest.mark.check("TST-12")
+def test_load_config(tmp_path, monkeypatch):
+    """Shared settings, the tester's own over them, --config over those, and --host and --user over
+    everything; only the shared settings --config changes count as a deviation."""
+    personal = tmp_path / "tester.json"
+    personal.write_text(json.dumps({"test_wifi_ssid": "Thuis", "host": "oradio-2.local", "report_folder": "mijn"}),
+                        encoding="utf-8")
+    deviating = tmp_path / "anders.json"
+    deviating.write_text(json.dumps({"test_wifi_ssid": "Lab", "usb": {"read_test": False, "read_blocks": 5},
+                                     "volume": {"timeout_s": 20}}), encoding="utf-8")
+    monkeypatch.setenv("ORADIOTEST_TESTER_CONFIG", str(personal))
+    args = SimpleNamespace(config=None, host=None, user=None, reports=None)
+    cfg, changed = run_module.load_config(args)
+    assert (cfg["test_wifi_ssid"], cfg["host"], cfg["report_folder"], changed) == ("Thuis", "oradio-2.local", "mijn", [])
+    args = SimpleNamespace(config=str(deviating), host="192.0.2.7", user="test", reports="elders")
+    cfg, changed = run_module.load_config(args)
+    assert (cfg["test_wifi_ssid"], cfg["host"], cfg["ssh_user"], cfg["report_folder"]) == ("Lab", "192.0.2.7", "test", "elders")
+    assert cfg["usb"]["read_test"] is False and changed == ["usb.read_test"]   # read_blocks and timeout_s: the default
+
+
+@pytest.mark.check("TST-12")
+def test_first_run_asks_test_wifi(tmp_path, monkeypatch):
+    """No tester.json: the test wifi is asked, and kept only when the tester says so."""
+    path = tmp_path / "sub" / "tester.json"
+    monkeypatch.setenv("ORADIOTEST_TESTER_CONFIG", str(path))
+    args = SimpleNamespace(config=None, host=None, user=None, reports=None)
+    answers = iter(["Werkplaats", "n"])
+    monkeypatch.setattr(run_module, "read_line", lambda prompt: next(answers))
+    assert run_module.load_config(args)[0]["test_wifi_ssid"] == "Werkplaats" and not path.exists()
+    answers = iter(["Werkplaats", "j"])
+    assert run_module.load_config(args)[0]["test_wifi_ssid"] == "Werkplaats"
+    assert json.loads(path.read_text(encoding="utf-8")) == {"test_wifi_ssid": "Werkplaats"}
+    monkeypatch.setattr(run_module, "read_line", lambda prompt: pytest.fail(f"onverwachte vraag: {prompt}"))
+    assert run_module.load_config(args)[0]["test_wifi_ssid"] == "Werkplaats"   # kept: not asked again
+
+
+@pytest.mark.check("TST-35")
+def test_known_log_messages_valid():
+    """Every known message has a pattern and a reason, and every pattern is there once."""
+    known = catalogue.known_log_messages()
+    assert known["systeem"], "geen bekende systeemmeldingen"
+
+
+@pytest.mark.check("TST-35")
+@pytest.mark.parametrize("text, error", [
+    ("systeem: []\n", "precies de blokken"),
+    ("systeem:\n  - patroon: x\noradio: []\n", "precies patroon en reden"),
+    ("systeem:\n  - {patroon: x, reden: ' '}\noradio: []\n", "niet leeg"),
+    ("systeem:\n  - {patroon: x, reden: a, waarom: b}\noradio: []\n", "precies patroon en reden"),
+    ("systeem:\n  - {patroon: Abc, reden: a}\noradio:\n  - {patroon: abc, reden: b}\n", "staat er al"),
+], ids=["blok-ontbreekt", "geen-reden", "lege-reden", "onbekend-veld", "dubbel"])
+def test_known_log_messages_invalid(tmp_path, text, error):
+    path = tmp_path / "known.yaml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(catalogue.InvalidCheck, match=error):
+        catalogue.known_log_messages(path)
 
 
 @pytest.mark.check("TST-12")
@@ -388,6 +468,27 @@ def test_software_version(monkeypatch, suite, gitinfo, checkout, expected):
     if suite == "functioneel":
         # Tests of another commit than the software: in the report, does not reject
         assert "tests van commit 1234abc" in step["opmerking"]
+
+
+@pytest.mark.check("TST-15")
+@pytest.mark.parametrize("suite, expected", [("eindcontrole", INCOMPLETE), ("functioneel", PASSED)])
+def test_software_version_deviating_settings(monkeypatch, suite, expected):
+    """Settings changed with --config: a suite that requires a release is incomplete, another
+    suite names them in the report."""
+    identity = check_files.module("identity")
+    monkeypatch.setattr(identity, "git_info", lambda repo: {"versie": "main", "commit": "540c006"})
+    monkeypatch.setattr(identity, "checkout_tag", lambda repo: ("v4.0.0", True))
+    check = make_check()
+    check.ctx.suite = suite
+    check.ctx.run_data["softwareversie"] = "2026-12-06 (Release 'v4.0.0')"
+    check.ctx.run_data["afwijkende_instellingen"] = ["usb.read_test"]
+    check.check_objects["identity"].software_gitinfo = "Release 'v4.0.0'"
+    check.ctx.findings.software_commit = "540c006"
+    check.check_objects["identity"].check_software_version()
+    step = check.ctx.outcomes["Softwareversie"]
+    assert step["status"] == expected, step.get("reden")
+    assert step["afwijkende_instellingen"] == ["usb.read_test"]
+    assert "usb.read_test" in str(step.get("reden") if suite == "eindcontrole" else step["opmerking"])
 
 
 @pytest.mark.check("TST-15")

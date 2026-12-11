@@ -15,21 +15,28 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       Settings of the tests on a real Oradio (functional test and acceptance test): the default
-    values (DEFAULT_CONFIG), and merging test_config.json over them.
+@summary:       Settings of the tests on a real Oradio: the shared settings (DEFAULT_CONFIG), the same
+    for every tester and part of the release, and the tester's own (PERSONAL, in tester.json in
+    the home folder: test wifi, address, user, report folder). A config given with --config
+    deviates from the shared settings on purpose; the report names what differs.
 """
 
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
 
-# Every setting with its default. test_config.json holds only what differs from these
-# (test wifi, allowed system messages); 'python -m oradiotest defaults' shows all of them as JSON,
-# to copy a setting from when it needs another value.
+# The settings that differ per tester or place: in tester.json, outside the repo. Every other
+# setting is shared: it is here, so every tester tests the same and a release tag fixes it.
+PERSONAL = ("test_wifi_ssid", "host", "ssh_user", "report_folder")
+# Where tester.json is; ORADIOTEST_TESTER_CONFIG points elsewhere (the self tests use it).
+TESTER_CONFIG = Path.home() / ".config" / "oradiotest" / "tester.json"
+
+# Every shared setting with its value; 'python -m oradiotest defaults' shows them as JSON.
 DEFAULT_CONFIG: dict[str, Any] = {
     "host": "oradio.local",         # address of the Oradio under test
     "ssh_user": "pi",
@@ -77,15 +84,14 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "fresh_start_timeout_s": 30,     # maximum waiting time until the Oradio has booted after the restart
     "test_wifi_return_timeout_s": 30,  # maximum waiting time until the Oradio is back after the web interface
     "log_lines": {
-        # Oradio (oradio.log): every ERROR or CRITICAL line is a rejection, unless it is listed here.
-        "oradio_allowed": [],
-        # System and kernel (journald, priority err and higher): lots of noise from Raspberry Pi OS.
-        # Pattern in 'system_reject' -> rejection; in 'system_allowed' -> ignored; otherwise the tester assesses it.
+        # Oradio (oradio.log): every ERROR or CRITICAL line is a rejection, unless it is a known
+        # message. System and kernel (journald, priority err and higher): a pattern in
+        # 'system_reject' -> rejection; a known message -> ignored; otherwise the tester assesses it.
+        # The known messages, each with its reason, are in tests/known_log_messages.yaml.
         # Like all log patterns (also usb.kernel_patterns) they match anywhere in a line, case-insensitively.
         "system_reject": ["Undervoltage detected", "FAT-fs", "I/O error", "Out of memory",
                           "EXT4-fs error", "Remounting filesystem read-only", "mmc0: Timeout",
                           "rejecting I/O", "device descriptor read"],
-        "system_allowed": [],
     },
     # RMS: checked automatically via GET <url>/serials/<serial>/status; Oradio Identifier, environment
     # and retention are read from and stored in RMS. url and key empty = taken from the Oradio itself
@@ -106,6 +112,49 @@ DEFAULT_CONFIG: dict[str, Any] = {
     },
     "report_folder": "reports",
 }
+
+
+def tester_config_path() -> Path:
+    """Where the tester's own settings are."""
+    return Path(os.environ.get("ORADIOTEST_TESTER_CONFIG") or TESTER_CONFIG)
+
+
+def load_tester_config(path: Path) -> dict | None:
+    """The tester's own settings, or None when there is no tester.json yet. Only the settings in
+    PERSONAL are allowed: a shared setting there would make this tester test something else than
+    the others (ValueError)."""
+    if not path.exists():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: verwacht een JSON-object")
+    other = sorted(k for k in data if not k.startswith("_") and k not in PERSONAL)
+    if other:
+        raise ValueError(f"{path} mag alleen {', '.join(PERSONAL)} bevatten, niet {', '.join(other)}. De andere "
+                         "instellingen zijn voor iedere tester gelijk en staan in de repo "
+                         "(python -m oradiotest defaults).")
+    return data
+
+
+def save_tester_config(path: Path, settings: dict) -> None:
+    """Write the tester's own settings to tester.json."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def deviations(user: dict, defaults: dict | None = None, prefix: str = "") -> list[str]:
+    """The shared settings that a config given with --config changes: their names, as in the
+    config (usb.read_test). Personal settings and comments (_...) are not a deviation."""
+    defaults = DEFAULT_CONFIG if defaults is None else defaults
+    found: list[str] = []
+    for key, value in user.items():
+        if key.startswith("_") or (not prefix and key in PERSONAL) or key not in defaults:
+            continue
+        if isinstance(value, dict) and isinstance(defaults[key], dict):
+            found += deviations(value, defaults[key], f"{prefix}{key}.")
+        elif value != defaults[key]:
+            found.append(prefix + key)
+    return found
 
 
 def merge_config(defaults: dict, user: dict, prefix: str = "") -> tuple[dict, list[str]]:

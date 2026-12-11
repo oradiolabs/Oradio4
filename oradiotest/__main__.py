@@ -49,7 +49,7 @@ def run_regression(args) -> int:
     """
     from oradiotest.report import PASSED  # pylint: disable=import-outside-toplevel
 
-    reports = Path(args.reports)
+    reports = Path(args.reports or "reports")
     parts_folder = reports / ".parts"
     parts_folder.mkdir(parents=True, exist_ok=True)
     for old in parts_folder.glob("*.json"):
@@ -170,11 +170,13 @@ def main() -> int:
     run.add_argument("--suite", required=True, choices=list(suites.SUITES),
                      help=f"{', '.join(suites.ON_SIMULATION)} runs on the simulation, "
                           f"{' and '.join(suites.ON_ORADIO)} on a real Oradio")
-    run.add_argument("--host", help="Address of the Oradio (default from the config: oradio.local)")
-    run.add_argument("--user", help="SSH user (default from the config: pi)")
-    run.add_argument("--config", help="Config for the suites on a real Oradio"
-                                      " (default oradiotest/test_config.json)")
-    run.add_argument("--reports", default="reports", help="Folder for the reports")
+    run.add_argument("--host", help="Address of the Oradio (default: host from tester.json, else oradio.local)")
+    run.add_argument("--user", help="SSH user (default: ssh_user from tester.json, else pi)")
+    run.add_argument("--config", help="On a real Oradio: settings that deviate on purpose from the shared"
+                                      " ones; the report names them, and a suite that requires a release"
+                                      " is then incomplete")
+    run.add_argument("--reports", help="Folder for the reports (default: report_folder from tester.json,"
+                                       " else reports)")
     run.add_argument("--only", nargs="*", help="On a real Oradio: of the checks with steps, only these IDs")
     run.add_argument("--verbose", action="store_true", help="On the simulation: show every test")
 
@@ -183,7 +185,7 @@ def main() -> int:
     cmp_.add_argument("--format", choices=["md", "xlsx"], default="md")
     cmp_.add_argument("--out", help="Write to this file")
 
-    sub.add_parser("defaults", help="Show every setting with its default value, to copy one into test_config.json")
+    sub.add_parser("defaults", help="Show every shared setting with its value")
 
     args = parser.parse_args()
     if args.command == "compare":

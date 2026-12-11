@@ -46,26 +46,35 @@ class Logs(Check):
         self.classify_logs(OUTCOME_LOGS_AT_START, sysout.splitlines(), ora)
 
     def classify_logs(self, name: str, system: list[str], oradio: list[str], remark: str | None = None):
-        """Oradio ERROR/CRITICAL = rejection, unless explicitly allowed.
-        System messages: rejection pattern = rejection, allowed = ignore, rest = the tester assesses.
+        """Oradio ERROR/CRITICAL = rejection, unless it is a known message.
+        System messages: rejection pattern = rejection, known message = ignore, rest = the tester assesses.
+        The known messages (tests/known_log_messages.yaml) that were ignored go into the report, per
+        pattern the number of lines, so it shows which ones still occur.
         remark goes into the report with the outcome (for example which part of the log was read)."""
-        lr = self.cfg["log_lines"]
         system = list(dict.fromkeys(system))  # remove duplicate lines, keep the order
         oradio = list(dict.fromkeys(oradio))
-        rejected = [r for r in oradio if not matches(r, lr["oradio_allowed"])]
-        rejected += [r for r in system if matches(r, lr["system_reject"])]
-        rest = [r for r in system if r not in rejected and not matches(r, lr["system_allowed"])]
+        known_oradio = [m["patroon"] for m in self.known_messages["oradio"]]
+        known_system = [m["patroon"] for m in self.known_messages["systeem"]]
+        rejected = [r for r in oradio if not matches(r, known_oradio)]
+        rejected += [r for r in system if matches(r, self.cfg["log_lines"]["system_reject"])]
+        rest = [r for r in system if r not in rejected and not matches(r, known_system)]
+        ignored = [(r, known_oradio) for r in oradio if r not in rejected]
+        ignored += [(r, known_system) for r in system if r not in rejected and r not in rest]
+        evidence: dict[str, Any] = {}
+        counts = {p: sum(matches(r, [p]) for r, kind in ignored if p in kind) for p in known_oradio + known_system}
+        if any(counts.values()):
+            evidence["bekende_meldingen"] = {p: n for p, n in counts.items() if n}
         if rejected:
             self.record_outcome(name, REJECTED, reason=f"{len(rejected)} afkeurmelding(en)", remark=remark,
-                                afkeur=rejected[:20], te_beoordelen=rest[:20])
+                                afkeur=rejected[:20], te_beoordelen=rest[:20], **evidence)
         elif rest:
             print("\n".join("     | " + r[:160] for r in rest[:15]))
             verdict = self.judge(f"{len(rest)} onbekende foutmelding(en) hierboven. Zijn deze bekend en onschuldig?")
             self.record_outcome(name, PASSED if verdict else REJECTED,
                                 reason="" if verdict else "onbekende logmeldingen niet vrijgegeven", remark=remark,
-                                te_beoordelen=rest[:20], oordeel_testpersoon=verdict)
+                                te_beoordelen=rest[:20], oordeel_testpersoon=verdict, **evidence)
         else:
-            self.record_outcome(name, PASSED, remark=remark)
+            self.record_outcome(name, PASSED, remark=remark, **evidence)
 
     # LOG-02, LOG-03 and SYS-01 run after every other check (volgorde 950), also the checks with
     # steps, so they judge what happened during those as well.

@@ -39,7 +39,8 @@ from oradiotest.real_oradio.connection import Oradio
 from oradiotest.real_oradio.context import Findings, RunContext, RunData
 
 
-class Check:
+# The helpers are the one way a check reaches the run (TST-32), so this class has many of them.
+class Check:  # pylint: disable=too-many-public-methods
     """A subject of checks on a real Oradio, with the context of the run as self.ctx."""
 
     def __init__(self, ctx: RunContext):
@@ -48,8 +49,13 @@ class Check:
     # ---------- what the run gives a check ----------
     @property
     def cfg(self) -> dict:
-        """The settings of the run (DEFAULT_CONFIG with test_config.json over it)."""
+        """The settings of the run (oradiotest/real_oradio/config.py: shared, and the tester's own)."""
         return self.ctx.cfg
+
+    @property
+    def known_messages(self) -> dict[str, list[dict]]:
+        """The log messages the log checks ignore, per kind: tests/known_log_messages.yaml."""
+        return self.ctx.known_messages
 
     @property
     def o(self) -> Oradio:

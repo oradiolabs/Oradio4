@@ -47,6 +47,7 @@ import pytest
 from oradiotest.real_oradio import check_files, context, shell
 from oradiotest.real_oradio import plan as plan_module
 from oradiotest.real_oradio import run as run_module
+from oradiotest.real_oradio.config import DEFAULT_CONFIG, merge_config
 from oradiotest.report import PASSED, SKIPPED
 
 REPO = Path(__file__).resolve().parents[2]
@@ -140,11 +141,15 @@ def _run(tmp_path, monkeypatch, suite: str) -> tuple[dict, FakeTester]:  # pylin
     monkeypatch.setenv("FAKE_PY_VERSION", (REPO / ".python-version").read_text(encoding="utf-8").strip())
     monkeypatch.setenv("PATH", f"{bin_}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("ORADIO_SSH_PW", "x")
-    config = tmp_path / "config.json"
-    config.write_text(json.dumps({
+    # The tester's own settings: none (test wifi empty). The shared settings faster, as part of the
+    # test setup and not with --config: that would be a deviation, and SW-01 incomplete.
+    tester_json = tmp_path / "tester.json"
+    tester_json.write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("ORADIOTEST_TESTER_CONFIG", str(tester_json))
+    faster, _ = merge_config(DEFAULT_CONFIG, {
         "rms": {"automatic": False}, "volume": {"timeout_s": 1}, "fresh_start_timeout_s": 10,
-        "test_wifi_return_timeout_s": 3,
-        "music_overview": {"enabled": False}}), encoding="utf-8")
+        "test_wifi_return_timeout_s": 3, "music_overview": {"enabled": False}})
+    monkeypatch.setattr(run_module, "DEFAULT_CONFIG", faster)
 
     tester = FakeTester()
     # Every place that asks the tester something reads through read_line
@@ -180,7 +185,7 @@ def _run(tmp_path, monkeypatch, suite: str) -> tuple[dict, FakeTester]:  # pylin
             monkeypatch.setattr(owner, method, spy)
 
     reports = tmp_path / "reports"
-    args = argparse.Namespace(host="127.0.0.1", config=str(config), user=None,
+    args = argparse.Namespace(host="127.0.0.1", config=None, user=None,
                               reports=str(reports), only=None)
     run_module.start(args, suite)
     [path] = reports.glob(f"{suite}_*.json")

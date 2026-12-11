@@ -29,7 +29,8 @@ python -m oradiotest compare reports/*.json --format xlsx --out comparison.xlsx
 | `oradiotest/catalogue.py` | Reads and validates the catalogue |
 | `oradiotest/real_oradio/` | The framework for the acceptance test and the functional test on a real Oradio4 over SSH: connection and choosing the Oradio (`connection.py`, `choose.py`), the context of a run: outcomes, the tester and what checks share (`context.py`), commands and logs on the Oradio (`shell.py`), the scripts that run on the Oradio, one file each (`oradiotest/real_oradio/on_oradio/`; values go in as arguments or variables, never into the text), the base class of the checks (`check.py`) and loading them (`check_files.py`), the plan from the catalogue (`plan.py`), the run and the report (`run.py`), default settings (`config.py`). The checks themselves are in `tests/real_oradio/` |
 | `oradiotest/testcases.py` | Carries out the `stappen` (steps) of a check on a real Oradio |
-| `oradiotest/test_config.json` | Settings of the functional test and the acceptance test (not the regression test), only those that differ from the default: test wifi, known system messages. `python -m oradiotest defaults` shows every setting with its default |
+| `oradiotest/real_oradio/config.py` | The settings on a real Oradio: the shared ones (`DEFAULT_CONFIG`, the same for every tester; `python -m oradiotest defaults` shows them) and which are the tester's own (`PERSONAL`, in `~/.config/oradiotest/tester.json`) |
+| `tests/known_log_messages.yaml` | The known log messages the log checks ignore, each with its reason; the report counts which ones occurred |
 | `oradiotest/device.py` | What is derived from the Oradio4 code, read on the Oradio itself: the led pins, the volume range (VOL-01) and the limits of the light sensor and the backlight (LGT-01) |
 | `oradiotest/log_contract.py` | The log contract: what the tests rely on in the log of the Oradio, and every message they wait for or reject on, with its level and file in `Main/` |
 | `oradiotest/patterns.py` | How a text is found in a log line: anywhere, capitals and lower case alike; one rule for the steps, the code on the Oradio and the config |
@@ -342,10 +343,31 @@ pip install -r requirements-test.txt
 
 ### Settings
 
-`test_config.json` holds only what differs from the default. When another setting must change,
-take it from `python -m oradiotest defaults`, which shows every setting with its default value (of
-a block such as `log_lines`, only the parts you change). Regression test TST-12 guards that
-`test_config.json` holds only known settings.
+Every tester tests the same: the settings are shared and in the repo, so a release tag fixes them
+together with the tests.
+
+- **Shared:** limits, waiting times and what is switched on, in `DEFAULT_CONFIG`
+  (`oradiotest/real_oradio/config.py`; `python -m oradiotest defaults` shows them), and the known
+  log messages in `tests/known_log_messages.yaml`. A change is a commit, and from the next release
+  on the acceptance test uses it.
+- **The tester's own:** only the test wifi, the address of the Oradio, the SSH user and the
+  report folder, in `~/.config/oradiotest/tester.json`, outside the repo. The first run asks for
+  the test wifi and offers to keep it there. Any other setting in that file is refused.
+- **Deviating on purpose:** `--config <file>` changes shared settings for one run, for example to
+  try a limit. The report names what differs (`afwijkende_instellingen`), and in a suite that
+  requires a release (the acceptance test) SW-01 is then incomplete.
+
+`--host`, `--user` and `--reports` on the command line go over all of these. Regression test
+TST-12 guards the split.
+
+### Known log messages
+
+What the log checks (LOG-01, LOG-02) ignore is in `tests/known_log_messages.yaml`: per message a
+pattern and the reason why it is harmless (TST-35 refuses one without a reason). The report counts
+per pattern how many lines it ignored (`bekende_meldingen`): a pattern that no longer shows in the
+reports can go, and when one turns out not to be harmless, `python -m oradiotest compare` shows
+which devices had it. To reject a message, remove it from the list or add it to
+`log_lines.system_reject`.
 
 ### Limits from `Main/`
 

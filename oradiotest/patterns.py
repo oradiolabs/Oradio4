@@ -17,8 +17,8 @@ Created on December 10, 2026
 @status:        Development
 @summary:       How the test looks for a text in a log line: anywhere in the line, without telling
     capitals from lower case. One rule for every pattern: the log messages of steps in the
-    catalogue (log), the code on a real Oradio, and the lists in the config (log_lines,
-    usb.kernel_patterns).
+    catalogue (log), the code on a real Oradio, the lists in the config (log_lines,
+    usb.kernel_patterns) and the known messages (tests/known_log_messages.yaml).
 """
 
 

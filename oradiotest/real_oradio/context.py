@@ -30,7 +30,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
-from oradiotest import device
+from oradiotest import catalogue, device
 from oradiotest.interaction import ConsoleInteraction
 from oradiotest.real_oradio.connection import Oradio
 from oradiotest.real_oradio.plan import check_id
@@ -84,6 +84,7 @@ class RunData(TypedDict, total=False):
     alle_stappen_uitgevoerd: bool  # the run: RUN-01
     afgebroken: str
     duur_s: float
+    afwijkende_instellingen: list[str]  # start: shared settings a --config changed -> SW-01, report
 
 
 # Findings lists in one place what one check writes and another reads; the usual limit on
@@ -140,7 +141,8 @@ class Tester:
         return notes
 
 
-class RunContext:
+# RunContext holds what the run shares with the checks; every attribute is one part of it.
+class RunContext:  # pylint: disable=too-many-instance-attributes
     """The run as the checks see it: the settings, the outcomes, what the run collects for the
     report, the shell on the Oradio, the tester and the findings. A check reaches it as self.ctx,
     and mostly through its helpers (oradiotest.real_oradio.check.Check)."""
@@ -153,6 +155,7 @@ class RunContext:
         self.start = time.monotonic()  # start of the test: the time of each outcome counts from here
         self.stamp = datetime.now()  # start of the test; the same for every file of this run
         self.outcomes: dict[str, dict] = {}
+        self.known_messages = catalogue.known_log_messages()  # what the log checks ignore, and why
         self.run_data: RunData = {
             "test_id": str(uuid.uuid4()),
             "datum_tijd": datetime.now().astimezone().isoformat(timespec="seconds"),

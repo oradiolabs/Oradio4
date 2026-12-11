@@ -24,6 +24,7 @@ import json
 import re
 import subprocess
 from pathlib import Path
+from typing import Any
 
 from oradiotest.real_oradio import on_oradio
 from oradiotest.real_oradio.config import REPO
@@ -156,7 +157,8 @@ class Identity(RmsAccess):
         """SW-01, with the version check_connection_identity read.
         A suite that requires a release (requires_release in oradiotest/suites.py, such as
         eindcontrole): a release tag is the approval of a version. The Oradio must run exactly a
-        release tag, and the tests must come from a checkout of that same tag without local changes.
+        release tag, and the tests must come from a checkout of that same tag without local changes,
+        with the shared settings of that tag (no --config that changes them).
         Any other suite (such as functioneel) runs on whatever is being verified, often a fresh
         build of main, so the version and commit only have to be readable; they go into the report, with a remark when
         the tests come from another commit than the software on the Oradio."""
@@ -165,11 +167,18 @@ class Identity(RmsAccess):
             self.record_outcome(OUTCOME_SOFTWARE_VERSION, INCOMPLETE, reason="niet gelezen: 01 Oradio4 is niet afgerond")
             return
         tests = git_info(REPO).get("commit", "")
-        evidence = {"versie": version, "commit": self.findings.software_commit or "onbekend", "tests_commit": tests}
+        evidence: dict[str, Any] = {"versie": version, "commit": self.findings.software_commit or "onbekend",
+                                    "tests_commit": tests}
         if self.findings.software_commit and tests and not self.findings.software_commit.startswith(tests[:7]) \
                 and not tests.startswith(self.findings.software_commit[:7]):
             evidence["opmerking"] = f"tests van commit {tests}, software van commit {self.findings.software_commit}"
+        deviating = self.run_data.get("afwijkende_instellingen", [])
+        if deviating:
+            evidence["afwijkende_instellingen"] = deviating
         if not SUITES[self.suite].requires_release:
+            if deviating:
+                remarks = [evidence.get("opmerking"), f"instellingen wijken af (--config): {', '.join(deviating)}"]
+                evidence["opmerking"] = "\n".join(r for r in remarks if r)
             if version == "ongeldig" or "?" in version:
                 self.record_outcome(OUTCOME_SOFTWARE_VERSION, INCOMPLETE, reason="softwareversie niet leesbaar", **evidence)
             else:
@@ -187,6 +196,10 @@ class Identity(RmsAccess):
                                 reason=f"de tests komen niet van release {release}: draai de eindcontrole vanuit "
                                 f"een checkout van die tag zonder lokale wijzigingen (git checkout {release})",
                                 **evidence)
+        elif deviating:
+            self.record_outcome(OUTCOME_SOFTWARE_VERSION, INCOMPLETE,
+                                reason=f"de instellingen wijken af van release {release} (--config): "
+                                f"{', '.join(deviating)}; draai zonder --config", **evidence)
         else:
             self.record_outcome(OUTCOME_SOFTWARE_VERSION, PASSED, **evidence)
 

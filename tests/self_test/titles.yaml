@@ -13,7 +13,7 @@ TST-08: 'Eindcontrole: logregels krijgen het juiste oordeel (afkeur, ruis, teste
 TST-09: 'Eindcontrole: volumeknop wordt beoordeeld op bereik en meebewegen'
 TST-10: 'Eindcontrole: alleen Oradio4''s komen in aanmerking, elk apparaat één keer'
 TST-11: 'Eindcontrole: knipperen gebruikt de leds uit de code op de Oradio en een eigen stopbestand'
-TST-12: 'Eindcontrole: "defaults" toont de standaardwaarden; config bevat alleen bekende instellingen'
+TST-12: 'Instellingen: gedeeld voor iedere tester, eigen alleen testwifi, adres, gebruiker en rapportmap; --config telt als afwijking'
 TST-14: 'Eindcontrole: de commit van de software komt uit het versiebestand van de Oradio'
 TST-15: 'Eindcontrole: SW-01 eist een release-tag, met de tests van dezelfde tag'
 TST-17: 'Stappen: zelfde vragen als de eindcontrole, j/n/q, met opmerking en issue'
@@ -34,3 +34,4 @@ TST-31: 'Regressie: een fout in de testomgeving (fixture van een geïnstalleerde
 TST-32: 'Op de Oradio: checks gebruiken alleen de helpers van Check en self.findings, niet self.ctx'
 TST-33: 'Op de Oradio: alleen een gewone hostnaam gaat naar de opzoeking via Windows (PowerShell, ping)'
 TST-34: 'De suites: elke suite in oradiotest/suites.py heeft een runner en checks, één suite op de simulatie'
+TST-35: 'Logs: elke bekende melding heeft een patroon en een reden, en het rapport telt welke voorkwamen'

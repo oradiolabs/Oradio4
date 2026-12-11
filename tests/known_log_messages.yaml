@@ -1,0 +1,32 @@
+# Bekende meldingen: wat de logchecks (LOG-01, LOG-02) negeren, met de reden waarom.
+#
+# systeem: meldingen van Raspberry Pi OS (journald, prioriteit err en hoger) die bekend en
+#          onschuldig zijn. Een systeemmelding die hier niet staat en niet afkeurt (log_lines.
+#          system_reject in de config), legt de test aan de tester voor.
+# oradio:  ERROR- of CRITICAL-regels uit oradio.log die toch geen afkeur zijn. Elke andere keurt af.
+#
+# Een patroon past overal in een regel, hoofdletters en kleine letters gelijk (oradiotest/patterns.py).
+# Het rapport telt per patroon hoeveel regels het negeerde (bekende_meldingen bij LOG-01 en LOG-02):
+# komt een patroon in de rapporten niet meer voor, dan kan het weg.
+#
+# Deze lijst hoort bij de release: de eindcontrole van een release beoordeelt met de lijst van
+# die release. Een regel die niet meer onschuldig is, haal je weg (of zet je in system_reject).
+# Elke regel heeft een reden; regressietest TST-35 bewaakt dat.
+
+systeem:
+  - patroon: "reserved mem: Skipping dt linux,cma-default"
+    reden: Kernel bij het opstarten, over het geheugen dat de device tree voor CMA reserveert; overgenomen uit test_config.json
+  - patroon: "fchmod() of /sys/kernel/debug failed"
+    reden: Opstartmelding over de rechten van debugfs, dat de Oradio niet gebruikt; overgenomen uit test_config.json
+  - patroon: "90-alsa-restore.rules"
+    reden: Udev-regel die bij het opstarten de geluidsinstellingen terugzet; overgenomen uit test_config.json
+  - patroon: "nl80211: kernel reports: Registration to specific type not supported"
+    reden: Wifi (wpa_supplicant met de brcmfmac-driver), een functie die de driver niet heeft; overgenomen uit test_config.json
+  - patroon: "bgscan simple: Failed to enable signal strength monitoring"
+    reden: Wifi (wpa_supplicant), signaalbewaking die de brcmfmac-driver niet ondersteunt; overgenomen uit test_config.json
+  - patroon: "brcmf_vif_set_mgmt_ie: vndr ie set error : -52"
+    reden: Wifi-firmware (brcmfmac) bij het opzetten van de verbinding; overgenomen uit test_config.json
+  - patroon: "brcmf_p2p_send_action_frame: Unknown Frame"
+    reden: Wifi-firmware (brcmfmac), Wi-Fi Direct, dat de Oradio niet gebruikt; overgenomen uit test_config.json
+
+oradio: []

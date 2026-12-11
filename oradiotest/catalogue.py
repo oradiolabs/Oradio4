@@ -44,6 +44,9 @@ SIMULATED_ORADIO = "tests/simulated_oradio"  # pytest tests of checks from the c
 CODE_FOLDERS = ("tests/real_oradio", "oradiotest/real_oradio")  # code on a real Oradio
 SELF_TEST_FOLDER = "tests/self_test"  # pytest tests of TST checks
 SELF_TEST_TITLES = FOLDER.parent / "self_test" / "titles.yaml"  # TST ID -> title
+KNOWN_LOG_MESSAGES = FOLDER.parent / "known_log_messages.yaml"  # what the log checks ignore, and why
+KNOWN_LOG_KINDS = ("systeem", "oradio")
+KNOWN_LOG_FIELDS = {"patroon", "reden"}
 SELF_TEST = "TST-"          # checks of the test library itself: no YAML
 DEFAULT_ORDER = 200      # volgorde of a check that does not run on a real Oradio (regression only)
 # The fields of a check, in the order every file has them: what (the agreement), where and when
@@ -191,6 +194,30 @@ def layout_errors(path: Path) -> list[str]:
 def for_suite(checks: list[dict], suite: str) -> list[dict]:
     """The checks of one suite."""
     return [c for c in checks if suite in c["suites"]]
+
+
+def known_log_messages(path: Path = KNOWN_LOG_MESSAGES) -> dict[str, list[dict]]:
+    """The known messages the log checks ignore (tests/known_log_messages.yaml), validated: per
+    kind (systeem, oradio) a list of {patroon, reden}, both filled in, every pattern once."""
+    name = Path(path).name
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    if not isinstance(data, dict) or set(data) != set(KNOWN_LOG_KINDS):
+        raise InvalidCheck(f"{name}: verwacht precies de blokken {', '.join(KNOWN_LOG_KINDS)}")
+    seen: set[str] = set()
+    for kind in KNOWN_LOG_KINDS:
+        if not isinstance(data[kind] or [], list):
+            raise InvalidCheck(f"{name}: {kind} is geen lijst")
+        data[kind] = data[kind] or []
+        for i, entry in enumerate(data[kind], 1):
+            where = f"{name}: {kind} regel {i}"
+            if not isinstance(entry, dict) or set(entry) != KNOWN_LOG_FIELDS:
+                raise InvalidCheck(f"{where}: verwacht precies {' en '.join(sorted(KNOWN_LOG_FIELDS))}")
+            if not all(isinstance(entry[f], str) and entry[f].strip() for f in KNOWN_LOG_FIELDS):
+                raise InvalidCheck(f"{where}: patroon en reden mogen niet leeg zijn")
+            if entry["patroon"].lower() in seen:
+                raise InvalidCheck(f"{where}: patroon '{entry['patroon']}' staat er al")
+            seen.add(entry["patroon"].lower())
+    return data
 
 
 def self_test_titles(path: Path = SELF_TEST_TITLES) -> dict[str, str]:

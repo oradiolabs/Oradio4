@@ -34,7 +34,16 @@ from oradiotest import testcases as tc
 from oradiotest.interaction import ConsoleInteraction, StopRequested
 from oradiotest.real_oradio.check_files import check_objects, entry_points
 from oradiotest.real_oradio.choose import Choosing
-from oradiotest.real_oradio.config import DEFAULT_CONFIG, REPO, merge_config
+from oradiotest.real_oradio.config import (
+    DEFAULT_CONFIG,
+    PERSONAL,
+    REPO,
+    deviations,
+    load_tester_config,
+    merge_config,
+    save_tester_config,
+    tester_config_path,
+)
 from oradiotest.real_oradio.connection import Aborted, NotChosen
 from oradiotest.real_oradio.context import (
     OUTCOME_RUN_COMPLETE,
@@ -108,22 +117,57 @@ class TestcaseOradio:
             return self.ctx.shell.wait_for_log(messages, since, within)
 
 
+def ask_tester_config(path: Path) -> dict:
+    """No tester.json yet: ask for the test wifi, and offer to keep the answer for the next time."""
+    print(f"\nNog geen eigen instellingen ({path}).")
+    ssid = read_line(">> Naam van je testwifi-netwerk (leeg = niet controleren): ").strip()
+    settings = {"test_wifi_ssid": ssid}
+    if read_line(f">> Bewaren in {path}, zodat dit niet meer gevraagd wordt? (j/n): ").strip().lower().startswith("j"):
+        save_tester_config(path, settings)
+        print(f"Bewaard. Later aanpassen kan in {path} ({', '.join(PERSONAL)}).")
+    return settings
+
+
+def load_config(args) -> tuple[dict, list[str]]:
+    """The settings of this run: the shared ones, the tester's own over them, a --config over
+    those, and --host, --user and --reports over everything. Also the shared settings that
+    --config changes (ValueError when tester.json holds more than the tester's own settings)."""
+    path = tester_config_path()
+    personal = load_tester_config(path)
+    if personal is None:
+        personal = ask_tester_config(path)
+    cfg, _ = merge_config(DEFAULT_CONFIG, personal)
+    deviating: list[str] = []
+    if getattr(args, "config", None):
+        user = json.loads(Path(args.config).read_text(encoding="utf-8"))
+        cfg, unknown = merge_config(cfg, user)
+        if unknown:
+            # A misspelled setting would otherwise be ignored silently and the default used instead.
+            print(f"Let op: onbekende instelling(en) in {args.config}, deze worden genegeerd: {', '.join(unknown)}")
+        deviating = deviations(user)
+        if deviating:
+            print(f"Let op: {args.config} wijkt af van de gedeelde instellingen: {', '.join(deviating)}."
+                  " Het rapport vermeldt dat.")
+    cfg["host"] = args.host or cfg["host"]
+    cfg["ssh_user"] = args.user or cfg["ssh_user"]
+    cfg["report_folder"] = getattr(args, "reports", None) or cfg["report_folder"]
+    return cfg, deviating
+
+
 def start(args, suite: str) -> int:
-    """Start the acceptance test or the functional test on a real Oradio4."""
-    path = Path(args.config) if getattr(args, "config", None) else REPO / "oradiotest" / "test_config.json"
-    user = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    cfg, unknown = merge_config(DEFAULT_CONFIG, user)
-    if unknown:
-        # A misspelled setting would otherwise be ignored silently and the default used instead.
-        print(f"Let op: onbekende instelling(en) in {path}, deze worden genegeerd: {', '.join(unknown)}")
+    """Start a suite on a real Oradio4."""
     if not shutil.which("ssh"):
         print("ssh ontbreekt op deze computer; installeer eerst een SSH-client (bijvoorbeeld:"
               " sudo apt install openssh-client).")
         return 1
-    if args.host:
-        cfg["host"] = args.host
-    cfg["ssh_user"] = args.user or cfg["ssh_user"]
-    cfg["report_folder"] = args.reports
+    try:
+        cfg, deviating = load_config(args)
+    except ValueError as e:
+        print(e)
+        return 1
+    except (KeyboardInterrupt, EOFError):
+        print("\nGestopt voor de test begon; er is niets verzameld.")
+        return 1
     # Music overview: a relative path belongs to this repo, where the script is also started from
     script = cfg["music_overview"]["script"]
     if not re.match(r"https?://", script) and not Path(script).is_absolute():
@@ -141,6 +185,8 @@ def start(args, suite: str) -> int:
         print("\nGestopt voor de test begon; er is niets verzameld.")
         return 1
     run = Run(args, cfg, suite)
+    if deviating:
+        run.ctx.run_data["afwijkende_instellingen"] = deviating
     run.run(pw or None)
     return 0 if run.final_status == PASSED else 1
 
