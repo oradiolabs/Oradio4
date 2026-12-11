@@ -33,3 +33,4 @@ TST-30: 'Eindcontrole: NET-01 keurt een ander netwerk af; zonder instelling onvo
 TST-31: 'Regressie: een fout in de testomgeving (fixture van een geïnstalleerde plugin) is onvolledig, geen afkeur'
 TST-32: 'Op de Oradio: checks gebruiken alleen de helpers van Check en self.findings, niet self.ctx'
 TST-33: 'Op de Oradio: alleen een gewone hostnaam gaat naar de opzoeking via Windows (PowerShell, ping)'
+TST-34: 'De suites: elke suite in oradiotest/suites.py heeft een runner en checks, één suite op de simulatie'

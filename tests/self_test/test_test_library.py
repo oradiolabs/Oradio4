@@ -243,3 +243,23 @@ def test_checks_use_helpers_and_findings():
               for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
               if "self.ctx." in line and not line.lstrip().startswith("#")]
     assert not errors, "gebruik de helpers van Check of self.findings in plaats van self.ctx:\n" + "\n".join(errors)
+
+
+@pytest.mark.check("TST-34")
+def test_suite_table():
+    """Every suite in oradiotest/suites.py has a runner and checks in the catalogue, and every suite
+    in the catalogue is in the table. There is one suite on the simulation: its runner runs every
+    pytest test, so a second one would run the same tests."""
+    from oradiotest import suites  # pylint: disable=import-outside-toplevel
+    from oradiotest.real_oradio.plan import has_handover  # pylint: disable=import-outside-toplevel
+    used = {s for c in _checks().values() for s in c["suites"]}
+    errors = [f"{name}: waar '{s.where}' is geen {suites.SIMULATION} of {suites.REAL_ORADIO}"
+              for name, s in suites.SUITES.items() if s.where not in (suites.SIMULATION, suites.REAL_ORADIO)]
+    errors += [f"{name}: geen check in de catalogus heeft deze suite" for name in sorted(set(suites.SUITES) - used)]
+    errors += [f"{name}: staat in de catalogus, niet in oradiotest/suites.py" for name in sorted(used - set(suites.SUITES))]
+    if len(suites.ON_SIMULATION) != 1:
+        errors.append(f"{len(suites.ON_SIMULATION)} suites op de simulatie, verwacht 1: {suites.ON_SIMULATION}")
+    assert not errors, "\n".join(errors)
+    # The handover (customer wifi, RMS, music overview) follows from the catalogue: today only
+    # the acceptance test has one
+    assert has_handover("eindcontrole") and not has_handover("functioneel")

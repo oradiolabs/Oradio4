@@ -37,13 +37,13 @@ from pathlib import Path
 
 import yaml
 
+from oradiotest.suites import ON_ORADIO, ON_SIMULATION, SUITES
+
 FOLDER = Path(__file__).resolve().parent.parent / "tests" / "catalogue"
 SIMULATED_ORADIO = "tests/simulated_oradio"  # pytest tests of checks from the catalogue
 CODE_FOLDERS = ("tests/real_oradio", "oradiotest/real_oradio")  # code on a real Oradio
 SELF_TEST_FOLDER = "tests/self_test"  # pytest tests of TST checks
 SELF_TEST_TITLES = FOLDER.parent / "self_test" / "titles.yaml"  # TST ID -> title
-SUITES = ("regressie", "functioneel", "eindcontrole")
-ON_ORADIO = ("functioneel", "eindcontrole")
 SELF_TEST = "TST-"          # checks of the test library itself: no YAML
 DEFAULT_ORDER = 200      # volgorde of a check that does not run on a real Oradio (regression only)
 # The fields of a check, in the order every file has them: what (the agreement), where and when
@@ -121,12 +121,13 @@ def _validate_executions(name: str, c: dict) -> None:
             raise InvalidCheck(f"{name}: uitvoering '{u}' is niet van de vorm <bestand>.py::<functie of methode>")
         if not (u.startswith(f"{SIMULATED_ORADIO}/") or _on_oradio(u)):
             raise InvalidCheck(f"{name}: uitvoering '{u}' hoort in {SIMULATED_ORADIO}/, {' of '.join(m + '/' for m in CODE_FOLDERS)}")
-    if ("regressie" in c["suites"]) != bool(pytest_tests(c)):
-        raise InvalidCheck(f"{name}: regressie in suites hoort bij een pytest-test in uitvoering, en andersom")
-    if set(c["suites"]) & set(ON_ORADIO) and not (c.get("stappen") or code_on_oradio(c)):
-        raise InvalidCheck(f"{name}: functioneel/eindcontrole vraagt stappen of code op de Oradio in uitvoering")
-    if set(c["suites"]) & set(ON_ORADIO) and "volgorde" not in c:
-        raise InvalidCheck(f"{name}: functioneel/eindcontrole vraagt een volgorde")
+    simulation, on_oradio = sorted(set(c["suites"]) & set(ON_SIMULATION)), sorted(set(c["suites"]) & set(ON_ORADIO))
+    if bool(simulation) != bool(pytest_tests(c)):
+        raise InvalidCheck(f"{name}: {'/'.join(ON_SIMULATION)} in suites hoort bij een pytest-test in uitvoering, en andersom")
+    if on_oradio and not (c.get("stappen") or code_on_oradio(c)):
+        raise InvalidCheck(f"{name}: {'/'.join(on_oradio)} vraagt stappen of code op de Oradio in uitvoering")
+    if on_oradio and "volgorde" not in c:
+        raise InvalidCheck(f"{name}: {'/'.join(on_oradio)} vraagt een volgorde")
     if "na_geslaagde_test" in c and (c["na_geslaagde_test"] is not True or not code_on_oradio(c)):
         raise InvalidCheck(f"{name}: na_geslaagde_test is alleen 'true', bij code op de Oradio")
 

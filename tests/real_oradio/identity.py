@@ -31,6 +31,7 @@ from oradiotest.real_oradio.connection import Aborted
 from oradiotest.real_oradio.context import OUTCOME_STILL_REACHABLE, RunContext
 from oradiotest.real_oradio.rms_api import RmsAccess
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED, git_info
+from oradiotest.suites import SUITES
 
 # The outcomes this file records: the field uitslag of its checks in tests/catalogue/
 OUTCOME_IDENTITY = "Identiteit"
@@ -153,11 +154,11 @@ class Identity(RmsAccess):
 
     def check_software_version(self):
         """SW-01, with the version check_connection_identity read.
-        Acceptance test (eindcontrole): a release tag is the approval of a version. The Oradio must
-        run exactly a release tag, and the tests must come from a checkout of that same tag without
-        local changes: the acceptance test runs from the tag of the release.
-        Functional test: it runs on whatever is being verified, often a fresh build of main, so the
-        version and commit only have to be readable; they go into the report, with a remark when
+        A suite that requires a release (requires_release in oradiotest/suites.py, such as
+        eindcontrole): a release tag is the approval of a version. The Oradio must run exactly a
+        release tag, and the tests must come from a checkout of that same tag without local changes.
+        Any other suite (such as functioneel) runs on whatever is being verified, often a fresh
+        build of main, so the version and commit only have to be readable; they go into the report, with a remark when
         the tests come from another commit than the software on the Oradio."""
         version = self.run_data.get("softwareversie")
         if version is None:
@@ -168,13 +169,13 @@ class Identity(RmsAccess):
         if self.findings.software_commit and tests and not self.findings.software_commit.startswith(tests[:7]) \
                 and not tests.startswith(self.findings.software_commit[:7]):
             evidence["opmerking"] = f"tests van commit {tests}, software van commit {self.findings.software_commit}"
-        if self.suite != "eindcontrole":
+        if not SUITES[self.suite].requires_release:
             if version == "ongeldig" or "?" in version:
                 self.record_outcome(OUTCOME_SOFTWARE_VERSION, INCOMPLETE, reason="softwareversie niet leesbaar", **evidence)
             else:
                 self.record_outcome(OUTCOME_SOFTWARE_VERSION, PASSED, **evidence)
             return
-        evidence.pop("opmerking", None)   # the acceptance test judges the commits itself
+        evidence.pop("opmerking", None)   # a suite that requires a release judges the commits itself
         release = release_tag(self.software_gitinfo)
         tag, clean = checkout_tag(REPO)
         evidence.update(release=release or None, tests_tag=tag or None, tests_zonder_wijzigingen=clean)

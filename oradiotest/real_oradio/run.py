@@ -51,11 +51,13 @@ from oradiotest.real_oradio.plan import (
     check_id,
     checks_of,
     expected_checks,
+    has_handover,
     in_suite,
     plan,
 )
 from oradiotest.real_oradio.terminal import Ticker, password_input, read_line
 from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED, Report, git_info
+from oradiotest.suites import SUITES
 
 BOOT_ID = "/proc/sys/kernel/random/boot_id"
 
@@ -129,8 +131,7 @@ def start(args, suite: str) -> int:
     if not in_suite(check_id(OUTCOME_MUSIC_OVERVIEW)[0], suite):
         cfg["music_overview"]["enabled"] = False   # the music overview belongs to the handover
 
-    name = "Eindcontrole" if suite == "eindcontrole" else "Functionele test"
-    print(f"Oradio4 {name.lower()}. Je kunt de test altijd stoppen met Ctrl-C, of met q als antwoord op"
+    print(f"Oradio4 {SUITES[suite].title.lower()}. Je kunt de test altijd stoppen met Ctrl-C, of met q als antwoord op"
           " een vraag; daarna kies je of de verzamelde testgegevens worden opgeruimd.")
     try:
         prepare_music_overview(cfg)
@@ -280,7 +281,7 @@ class Run:
         duration = round(time.monotonic() - self.ctx.start, 1)
         if self.interrupted and self.cleanup_after_interrupt():
             return
-        if self.ctx.suite == "eindcontrole" and not self.ctx.findings.handover_started:
+        if has_handover(self.ctx.suite) and not self.ctx.findings.handover_started:
             self.record_skipped_handover()
         tester = "" if self.interrupted else self.ask_tester_name()
         self.ctx.run_data["duur_s"] = duration
@@ -292,7 +293,7 @@ class Run:
         self.final_status = report.final_status
 
     def record_skipped_handover(self) -> None:
-        """Acceptance test without a handover: say why, and record in the report that customer wifi,
+        """A suite with a handover that did not get to it: say why, and record in the report that customer wifi,
         Oradio Identifier, environment, retention and music overview were not set, and what
         happened to the test wifi. They belong to the handover of a device that passed."""
         why = "de test is gestopt" if self.interrupted or "afgebroken" in self.ctx.run_data else "niet alle testen zijn geslaagd"
@@ -309,7 +310,7 @@ class Run:
 
     def ask_tester_name(self) -> str:
         """The name of the tester for the report; empty when skipped or stopped with Ctrl-C."""
-        role = "productiemedewerker" if self.ctx.suite == "eindcontrole" else "tester"
+        role = SUITES[self.ctx.suite].role
         try:
             return self.ctx.tester.ask(f"Naam van de {role} (leeg = overslaan):")
         except (KeyboardInterrupt, EOFError):
@@ -384,7 +385,7 @@ class Run:
             address_text = f"{address.get('host')}: {address.get('gevonden')}"
         header = {"Adres": address_text,
                   "Duur": f"{r.get('duur_s')} s"}
-        if self.ctx.suite == "eindcontrole":
+        if has_handover(self.ctx.suite):
             header.update({"Oradio-ID": r.get("rms_id"), "RMS-Omgeving": r.get("rms_omgeving"),
                            "Bewaren": r.get("rms_bewaartermijn"), "Klantwifi": r.get("klantwifi"),
                            "Muziekoverz.": r.get("muziekoverzicht"),

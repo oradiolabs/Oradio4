@@ -141,8 +141,8 @@ A comment above `id` is for the file as a whole; a comment above or after a fiel
 | `titel` | yes | Short; this is how the check appears in the report and the Excel export |
 | `herkomst` | no | Where the check comes from: the test script or test plan it was taken from, or "nieuw voor de Oradio4". Not in comments: the history of a check belongs here |
 | `verwacht` | yes | What must happen, in one or two sentences; with `stappen`, what the steps check together |
-| `suites` | yes | `regressie`, `functioneel`, `eindcontrole` (one or more) |
-| `volgorde` | with functioneel or eindcontrole | Order on the Oradio (see Order); a check only in regressie has none |
+| `suites` | yes | One or more suites from `oradiotest/suites.py`: `regressie`, `functioneel`, `eindcontrole` |
+| `volgorde` | with a suite on a real Oradio | Order on the Oradio (see Order); a check only in regressie has none |
 | `uitvoering` | with regressie, or with code on the Oradio | A test `tests/simulated_oradio/…py::function`, a method `tests/real_oradio/…py::method`, or a list. The framework itself records CON-01, ID-01, ID-02, CON-02 and RUN-01; those point to `oradiotest/real_oradio/` |
 | `uitslag` | with code on the Oradio | The name under which the code records the outcome: `record_outcome(...)`. For example `Volume`. Not to be confused with `stappen`, the steps a tester goes through |
 | `na_geslaagde_test` | no | `true`: the code runs only after a test that passed completely (the handover, HND-01 to 05); every check of that code has it |
@@ -184,9 +184,11 @@ The link between the catalogue and the code, guarded by regression test TST-03:
 - **A check of the test library itself** has an ID starting with `TST-`, no YAML, and lives in
   `tests/self_test/`. Its marker has only the ID, `@pytest.mark.check("TST-04")`; the title is in
   `tests/self_test/titles.yaml`.
-- `regressie` in suites goes with a pytest test in `uitvoering`, and that test has the marker
-  with the same ID. Forget a YAML or mistype an ID, and the regression test turns red.
-- `functioneel` or `eindcontrole` in suites needs `stappen` or code on the Oradio.
+- A suite on the simulation (`regressie`) in suites goes with a pytest test in `uitvoering`, and
+  that test has the marker with the same ID. Forget a YAML or mistype an ID, and the regression
+  test turns red.
+- A suite on a real Oradio (`functioneel`, `eindcontrole`) in suites needs `stappen` or code on
+  the Oradio.
 - Every `uitvoering` in `tests/real_oradio/` or `oradiotest/real_oradio/` exists: the file, with the
   method in a class.
 - Every outcome the code in those two folders records belongs to a check (its `uitslag`), and the

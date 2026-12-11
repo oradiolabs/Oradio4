@@ -13,6 +13,9 @@ from them. The tooling that runs the tests is in `oradiotest/` (see `oradiotest/
 
 ## The suites
 
+The suites and what makes each one different are in `oradiotest/suites.py`; a new suite is one
+line there (see "A new suite" in `oradiotest/README.md`).
+
 | Suite | What runs | When | Start |
 |---|---|---|---|
 | Regression test (`regressie`) | `simulated_oradio/`, `self_test/` and `unit/` | On every PR, on every push to main and by hand (GitHub Actions) | `python -m oradiotest run --suite regressie` |

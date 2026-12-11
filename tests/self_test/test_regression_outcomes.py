@@ -75,4 +75,4 @@ def test_report_status_from_counts(tmp_path, counts, status):
     part = {"WEB-10": {"titel": "Informatiescherm", "tests": sum(counts.values()), "overgeslagen": 0,
                        "duur_s": 0.1, "fouten": [], "kort": [], **counts}}
     (tmp_path / "deel.json").write_text(json.dumps(part), encoding="utf-8")
-    assert _regression_report(tmp_path).checks["WEB-10"]["status"] == status
+    assert _regression_report(tmp_path, "regressie").checks["WEB-10"]["status"] == status

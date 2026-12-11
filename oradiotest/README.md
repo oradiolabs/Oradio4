@@ -25,6 +25,7 @@ python -m oradiotest compare reports/*.json --format xlsx --out comparison.xlsx
 |---|---|
 | `oradiotest/simulated_oradio/` | Device, simulated: fake `RPi.GPIO`, fake `smbus2`, fake `dbus`/`gi`, fake commands (`amixer`, `aplay`, `nmcli`, ...) |
 | `tests/catalogue/` | **The catalogue: every check of the Oradio**, one YAML file per check with ID, title, suites, order, and how the check is tested (see below) |
+| `oradiotest/suites.py` | The suites and what makes each one different: title, where it runs (simulation or real Oradio), who answers the questions, whether a release is required |
 | `oradiotest/catalogue.py` | Reads and validates the catalogue |
 | `oradiotest/real_oradio/` | The framework for the acceptance test and the functional test on a real Oradio4 over SSH: connection and choosing the Oradio (`connection.py`, `choose.py`), the context of a run: outcomes, the tester and what checks share (`context.py`), commands and logs on the Oradio (`shell.py`), the scripts that run on the Oradio, one file each (`on_oradio/`; values go in as arguments or variables, never into the text), the base class of the checks (`check.py`) and loading them (`check_files.py`), the plan from the catalogue (`plan.py`), the run and the report (`run.py`), default settings (`config.py`). The checks themselves are in `tests/real_oradio/` |
 | `oradiotest/testcases.py` | Carries out the `stappen` (steps) of a check on a real Oradio |
@@ -183,6 +184,24 @@ def test_knob_sets_volume(i2c, probe, commands):
     assert probe.command("Volume changed")          # wait for a message on the bus
     assert commands("amixer")                       # which system commands were called
 ```
+
+### A new suite
+
+A suite is one line in `SUITES` in `oradiotest/suites.py`, plus its name in `suites` of the
+checks that belong to it:
+
+```python
+"servicetest": Suite("Servicetest", REAL_ORADIO, role="monteur"),
+```
+
+`where` chooses the runner: `REAL_ORADIO` runs the checks from the catalogue on a real Oradio
+in the order of `volgorde`, `SIMULATION` runs pytest. Whether a suite ends with a handover
+(customer wifi, RMS settings, music overview) is not in the table: it follows from the checks,
+a suite with a check that has `na_geslaagde_test` has one. `requires_release` makes SW-01 demand
+a release tag. Regression test TST-34 guards that every suite in the table has checks, that
+every suite in the catalogue is in the table, and that there is one suite on the simulation
+(its runner runs every pytest test). A suite that runs in another way, such as a test of hours,
+needs a runner of its own.
 
 ### Steps
 

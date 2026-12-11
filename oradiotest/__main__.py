@@ -33,6 +33,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from oradiotest import suites
+
 REPO = Path(__file__).resolve().parent.parent
 
 # The unit tests run as part of the regression test, each in a process of its own
@@ -69,7 +71,7 @@ def run_regression(args) -> int:
     if coverage:
         _coverage_reports(reports)
 
-    report = _regression_report(parts_folder)
+    report = _regression_report(parts_folder, args.suite)
     path = report.write(reports)
     print(f"\nRapport: {path}\nEindstatus: {report.final_status.upper()}")
     # pytest exit code 5 = no tests collected; any other failure counts
@@ -87,7 +89,7 @@ def _coverage_reports(reports: Path) -> None:
     (reports / "coverage.md").write_text(markdown.stdout, encoding="utf-8")
 
 
-def _regression_report(parts_folder: Path):
+def _regression_report(parts_folder: Path, suite: str):
     """One report from the parts the pytest processes wrote: per check ID the counted tests."""
     # pylint: disable-next=import-outside-toplevel
     from oradiotest.report import (
@@ -100,7 +102,7 @@ def _regression_report(parts_folder: Path):
     )
 
     report = Report(
-        suite="regressie", software=git_info(REPO),
+        suite=suite, software=git_info(REPO),
         device={"serienummer": "simulatie", "hardware": "Oradio4 (mocks)",
                 "python": platform.python_version()},
         interaction="mocks",
@@ -118,7 +120,7 @@ def _regression_report(parts_folder: Path):
 
 
 def run_on_oradio(args) -> int:
-    """Acceptance test or functional test on a real Oradio4 (see oradiotest/real_oradio/ and tests/real_oradio/)."""
+    """A suite on a real Oradio4 (see oradiotest/real_oradio/ and tests/real_oradio/)."""
     # pylint: disable=import-outside-toplevel
     try:
         from oradiotest.catalogue import InvalidCheck
@@ -165,15 +167,16 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     run = sub.add_parser("run", help="Run a suite")
-    run.add_argument("--suite", required=True, choices=["regressie", "functioneel", "eindcontrole"],
-                     help="regressie runs on the simulation, functioneel and eindcontrole on a real Oradio")
+    run.add_argument("--suite", required=True, choices=list(suites.SUITES),
+                     help=f"{', '.join(suites.ON_SIMULATION)} runs on the simulation, "
+                          f"{' and '.join(suites.ON_ORADIO)} on a real Oradio")
     run.add_argument("--host", help="Address of the Oradio (default from the config: oradio.local)")
     run.add_argument("--user", help="SSH user (default from the config: pi)")
-    run.add_argument("--config", help="Config for eindcontrole and functioneel"
+    run.add_argument("--config", help="Config for the suites on a real Oradio"
                                       " (default oradiotest/test_config.json)")
     run.add_argument("--reports", default="reports", help="Folder for the reports")
-    run.add_argument("--only", nargs="*", help="functioneel: of the checks with steps, only these IDs")
-    run.add_argument("--verbose", action="store_true", help="regressie: show every test")
+    run.add_argument("--only", nargs="*", help="On a real Oradio: of the checks with steps, only these IDs")
+    run.add_argument("--verbose", action="store_true", help="On the simulation: show every test")
 
     cmp_ = sub.add_parser("compare", help="Compare reports")
     cmp_.add_argument("reports", nargs="+", help="JSON reports (wildcards allowed)")
@@ -190,7 +193,8 @@ def main() -> int:
         print(json.dumps(DEFAULT_CONFIG, indent=2, ensure_ascii=False))
         return 0
 
-    return run_regression(args) if args.suite == "regressie" else run_on_oradio(args)
+    on_simulation = suites.SUITES[args.suite].where == suites.SIMULATION
+    return run_regression(args) if on_simulation else run_on_oradio(args)
 
 
 if __name__ == "__main__":

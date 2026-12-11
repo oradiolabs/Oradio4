@@ -99,6 +99,12 @@ def checks_of(method: str, suite: str) -> list[dict]:
     return [c for c in catalogue.for_suite(checks(), suite) if method in catalogue.code_on_oradio(c)]
 
 
+def has_handover(suite: str) -> bool:
+    """Whether this suite ends with a handover: it holds code that runs only after a test that
+    passed completely (na_geslaagde_test), such as customer wifi and the RMS settings."""
+    return any(checks_of(m, suite) for m in after_passed_test())
+
+
 def in_suite(cid: str, suite: str) -> bool:
     """Whether the check with this ID is in this suite."""
     return any(c["id"] == cid and suite in c["suites"] for c in checks())
