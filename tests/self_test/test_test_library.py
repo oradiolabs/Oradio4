@@ -104,10 +104,33 @@ def _markers() -> list[dict]:
     return found
 
 
-@pytest.mark.check("TST-03")
-def test_catalogue_and_code():  # pylint: disable=too-many-locals,too-many-branches,too-many-statements
+def _checks() -> dict[str, dict]:
+    return catalogue.per_id(catalogue.load())
+
+
+def _check_classes() -> dict[str, list[type]]:
+    """Per check file in tests/real_oradio/: the classes in it that inherit from Check."""
     from oradiotest import real_oradio as ro  # pylint: disable=import-outside-toplevel
-    checks = catalogue.per_id(catalogue.load())
+    return {name: [k for k in vars(module).values()
+                   if isinstance(k, type) and k.__module__ == module.__name__ and issubclass(k, ro.Check)]
+            for name, module in ro.modules().items()}
+
+
+def _check_class(name: str) -> type | None:
+    found = _check_classes().get(name, [])
+    return found[0] if len(found) == 1 else None
+
+
+def _starting_points() -> set[str]:
+    """The methods in tests/real_oradio/ the catalogue points to."""
+    return {m for c in _checks().values() for file, m in catalogue.code_paths(c) if file.startswith("tests/real_oradio/")}
+
+
+@pytest.mark.check("TST-03")
+def test_markers_belong_to_a_check():
+    """A test in tests/self_test/ is a TST check without YAML, with its title in titles.yaml; a test
+    in tests/simulated_oradio/ is a check from the catalogue that names this test under 'uitvoering'."""
+    checks = _checks()
     markers = _markers()
     assert markers, "Geen @pytest.mark.check gevonden in tests/simulated_oradio/ of tests/self_test/"
     self_test_titles = catalogue.self_test_titles()
@@ -115,9 +138,6 @@ def test_catalogue_and_code():  # pylint: disable=too-many-locals,too-many-branc
               for m in markers if m["titel"]]
     errors += [f"tests/self_test/titles.yaml: {i} wordt door geen test gebruikt"
                for i in sorted(set(self_test_titles) - {m["id"] for m in markers})]
-
-    # 1. A test in tests/self_test/ is a TST check without YAML (with a title); a test in
-    #    tests/simulated_oradio/ is a check from the catalogue that names this test under 'uitvoering'.
     for m in markers:
         in_self_test = m["test"].startswith(catalogue.SELF_TEST_FOLDER + "/")
         if in_self_test != m["id"].startswith(catalogue.SELF_TEST):
@@ -131,25 +151,32 @@ def test_catalogue_and_code():  # pylint: disable=too-many-locals,too-many-branc
                           f" (of begint met {catalogue.SELF_TEST} als het om het gereedschap gaat)")
         elif m["test"] not in catalogue.pytest_tests(checks[m["id"]]):
             errors.append(f"{m['test']}: staat niet bij 'uitvoering' in tests/catalogue/{m['id']}.yaml")
+    assert not errors, "\n".join(errors)
 
-    # 2. Every pytest test in the catalogue exists and has the marker with the same ID
-    per_test = {m["test"]: m["id"] for m in markers}
-    for c in checks.values():
-        for test in catalogue.pytest_tests(c):
-            if per_test.get(test) != c["id"]:
-                errors.append(f"{c['id']}.yaml: {test} bestaat niet of heeft geen @pytest.mark.check(\"{c['id']}\")")
 
-    # 3. Every code on the Oradio in the catalogue is in the named file, as a method of its check
-    #    class (tests/real_oradio/) or of the run (oradiotest/real_oradio/)
-    classes: dict[str, type] = {}
-    for name, module in ro.modules().items():
-        found = [k for k in vars(module).values()
-                 if isinstance(k, type) and k.__module__ == module.__name__ and issubclass(k, ro.Check)]
-        if len(found) == 1:
-            classes[name] = found[0]
-        else:   # 6. Every check file has exactly one check class, and it inherits from Check
-            errors.append(f"tests/real_oradio/{name}.py: {len(found)} klassen die van Check erven, verwacht 1")
-    for c in checks.values():
+@pytest.mark.check("TST-03")
+def test_pytest_tests_in_catalogue_exist():
+    """Every pytest test in the catalogue exists and has the marker with the same ID."""
+    per_test = {m["test"]: m["id"] for m in _markers()}
+    errors = [f"{c['id']}.yaml: {test} bestaat niet of heeft geen @pytest.mark.check(\"{c['id']}\")"
+              for c in _checks().values() for test in catalogue.pytest_tests(c) if per_test.get(test) != c["id"]]
+    assert not errors, "\n".join(errors)
+
+
+@pytest.mark.check("TST-03")
+def test_one_check_class_per_file():
+    """Every check file has exactly one class, and it inherits from Check."""
+    errors = [f"tests/real_oradio/{name}.py: {len(found)} klassen die van Check erven, verwacht 1"
+              for name, found in _check_classes().items() if len(found) != 1]
+    assert not errors, "\n".join(errors)
+
+
+@pytest.mark.check("TST-03")
+def test_code_on_oradio_exists():
+    """Every code on the Oradio in the catalogue is in the named file, as a method of its check
+    class (tests/real_oradio/) or of the run (oradiotest/real_oradio/)."""
+    errors = []
+    for c in _checks().values():
         for file, method in catalogue.code_paths(c):
             path = REPO / file
             if not path.is_file():
@@ -157,48 +184,52 @@ def test_catalogue_and_code():  # pylint: disable=too-many-locals,too-many-branc
                 continue
             defined = {k.name: {f.name for f in k.body if isinstance(f, ast.FunctionDef)}
                        for k in ast.parse(path.read_text(encoding="utf-8")).body if isinstance(k, ast.ClassDef)}
-            methods = set().union(*defined.values())
             if file.startswith("tests/real_oradio/"):
-                owner = classes.get(path.stem)
+                owner = _check_class(path.stem)
             else:   # the framework (oradiotest/real_oradio/): the class in that file that has the method
                 module = importlib.import_module(file.removesuffix(".py").replace("/", "."))
                 owner = next((getattr(module, k) for k, m in defined.items() if method in m), None)
-            if method not in methods:
+            if method not in set().union(*defined.values()):
                 errors.append(f"{c['id']}.yaml: {file} heeft geen methode {method}")
             elif owner is None or not callable(getattr(owner, method, None)):
                 errors.append(f"{c['id']}.yaml: {method} is geen methode van de checkklasse van {file}")
+    assert not errors, "\n".join(errors)
 
-    # 4. Every outcome name the code records belongs to a check; and every 'uitslag' in the
-    #    catalogue occurs in the code (otherwise nobody records that outcome)
+
+@pytest.mark.check("TST-03")
+def test_outcomes_match_catalogue():
+    """Every outcome name the code records belongs to a check, through an OUTCOME_ constant; and
+    every 'uitslag' in the catalogue occurs in the code (otherwise nobody records that outcome)."""
     source = "".join(p.read_text(encoding="utf-8") for m in catalogue.CODE_FOLDERS for p in sorted((REPO / m).glob("*.py")))
     recorded = set(re.findall(r'^OUTCOME_\w+ = "([^"]+)"', source, re.MULTILINE))
     literal = set(re.findall(r'(?:record_outcome|classify_logs)\(\s*"([^"]+)"', source))
-    errors += [f"uitslag '{n}' als tekst vastgelegd: gebruik een OUTCOME_-constante" for n in sorted(literal)]
+    errors = [f"uitslag '{n}' als tekst vastgelegd: gebruik een OUTCOME_-constante" for n in sorted(literal)]
     recorded |= literal
-    outcomes = {c["uitslag"] for c in checks.values() if c.get("uitslag")}
+    outcomes = {c["uitslag"] for c in _checks().values() if c.get("uitslag")}
     where = " en ".join(f"{m}/" for m in catalogue.CODE_FOLDERS)
     errors += [f"{where} leggen '{n}' vast, maar geen check heeft die uitslag" for n in sorted(recorded - outcomes)]
     errors += [f"uitslag '{n}' komt niet voor in {where}" for n in sorted(outcomes) if f'"{n}"' not in source]
+    assert not errors, "\n".join(errors)
 
-    # 5. Every starting point check_<subject> occurs in one check file: the catalogue names it
-    #    by its method name. Helper methods may have the same name in two files.
+
+@pytest.mark.check("TST-03")
+def test_starting_points():
+    """A starting point (a method in tests/real_oradio/ the catalogue points to) is named
+    check_<subject>, and occurs in one check file; a method named check_ is a starting point.
+    Helper methods may have the same name in two files. The order is set by volgorde alone."""
     owners: dict[str, list[str]] = {}
-    for name, klass in classes.items():
-        for method in dir(klass):
+    for name in _check_classes():
+        klass = _check_class(name)
+        for method in dir(klass) if klass else []:
             if method.startswith("check_") and callable(getattr(klass, method)):
                 owners.setdefault(method, []).append(f"tests/real_oradio/{name}.py")
-    errors += [f"startpunt {n} staat in meer checkbestanden: {', '.join(k)}"
-               for n, k in sorted(owners.items()) if len(k) > 1]
-
-    # 7. The order is set by volgorde alone. A starting point from the catalogue (code on a real
-    #    Oradio in tests/real_oradio/) is named check_<subject>; helper methods are not.
-    by_id = catalogue.per_id(catalogue.load())
-    starts = {m for c in by_id.values() for file, m in catalogue.code_paths(c) if file.startswith("tests/real_oradio/")}
+    starts = _starting_points()
+    errors = [f"startpunt {n} staat in meer checkbestanden: {', '.join(k)}"
+              for n, k in sorted(owners.items()) if len(k) > 1]
     errors += [f"{m} in de catalogus hoort te beginnen met check_, zoals elk startpunt in tests/real_oradio/"
                for m in sorted(starts) if not m.startswith("check_")]
     errors += [f"methode {n} begint met check_, maar geen uitvoering wijst ernaar; check_ is voor startpunten"
                for n in sorted(owners) if n.startswith("check_") and n not in starts]
-
     assert not errors, "\n".join(errors)
 
 
