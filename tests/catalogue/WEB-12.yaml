@@ -1,5 +1,5 @@
-# In de regressie getest met Playwright op een
-# nagebootst telefoonscherm (tests/simulated_oradio/test_web.py); hier op echte telefoons.
+# Tested in the regression test with Playwright on a simulated phone screen
+# (tests/simulated_oradio/test_web.py); here on real phones.
 id: WEB-12
 titel: Navigatie in de webinterface op een telefoonscherm
 herkomst: "nieuw voor de Oradio4 (staat niet in de Excel-bestanden)"
@@ -10,7 +10,7 @@ verwacht: >-
 suites: [regressie, functioneel]
 volgorde: 200
 
-uitvoering: tests/simulated_oradio/test_web.py::test_navigation_narrow_screen  # in de regressie; op een echte Oradio de stappen hieronder
+uitvoering: tests/simulated_oradio/test_web.py::test_navigation_narrow_screen  # in the regression test; on a real Oradio the steps below
 voorwaarde: Houd Play lang ingedrukt tot de Play-led knippert; verbind de telefoon met OradioAP. Test op ten minste een iPhone en een Android-telefoon
 stappen:
   - doe: Tik onderin op Netwerk.

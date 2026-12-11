@@ -8,9 +8,9 @@ One test library for the three tests of the Oradio4:
 | Functional test (`functioneel`) | The tester's laptop, with an Oradio on the network | `python -m oradiotest run --suite functioneel --host oradio.local` |
 | Acceptance test (`eindcontrole`) | Production workstation, with an Oradio on the network, from a checkout of the release tag | `git checkout vX.Y.Z`, then `python -m oradiotest run --suite eindcontrole --host oradio.local` |
 
-The suite names, the catalogue (`tests/catalogue/`), the questions to the tester and the reports
-are in Dutch, for the people who test and produce the Oradio. The code, the comments and the
-command line are in English.
+The suite names, the content of the catalogue (`tests/catalogue/`) and of the known log messages,
+the questions to the tester and the reports are in Dutch, for the people who test and produce the
+Oradio. The code, every comment (also in YAML files) and the command line are in English.
 
 Comparing reports:
 
@@ -29,7 +29,8 @@ python -m oradiotest compare reports/*.json --format xlsx --out comparison.xlsx
 | `oradiotest/catalogue.py` | Reads and validates the catalogue |
 | `oradiotest/real_oradio/` | The framework for the acceptance test and the functional test on a real Oradio4 over SSH: connection and choosing the Oradio (`connection.py`, `choose.py`), the context of a run: outcomes, the tester and what checks share (`context.py`), commands and logs on the Oradio (`shell.py`), the scripts that run on the Oradio, one file each (`oradiotest/real_oradio/on_oradio/`; values go in as arguments or variables, never into the text), the base class of the checks (`check.py`) and loading them (`check_files.py`), the plan from the catalogue (`plan.py`), the run and the report (`run.py`), default settings (`config.py`). The checks themselves are in `tests/real_oradio/` |
 | `oradiotest/testcases.py` | Carries out the `stappen` (steps) of a check on a real Oradio |
-| `oradiotest/real_oradio/config.py` | The settings on a real Oradio: the shared ones (`DEFAULT_CONFIG`, the same for every tester; `python -m oradiotest defaults` shows them) and which are the tester's own (`PERSONAL`, in `~/.config/oradiotest/tester.json`) |
+| `oradiotest/real_oradio/config.py` | The settings on a real Oradio: the technical defaults of the framework (`FRAMEWORK_DEFAULTS`: I2C bus, RMS, music overview), merging them with the test settings into the shared ones (`DEFAULT_CONFIG`; `python -m oradiotest defaults` shows them), and which are the tester's own (`PERSONAL`, in `~/.config/oradiotest/tester.json`) |
+| `tests/test_settings.yaml` | The test settings: limits, waiting times and what is switched on, the same for every tester |
 | `tests/known_log_messages.yaml` | The known log messages the log checks ignore, each with its reason; the report counts which ones occurred |
 | `oradiotest/device.py` | What is derived from the Oradio4 code, read on the Oradio itself: the led pins, the volume range (VOL-01) and the limits of the light sensor and the backlight (LGT-01) |
 | `oradiotest/log_contract.py` | The log contract: what the tests rely on in the log of the Oradio, and every message they wait for or reject on, with its level and file in `Main/` |
@@ -346,10 +347,12 @@ pip install -r requirements-test.txt
 Every tester tests the same: the settings are shared and in the repo, so a release tag fixes them
 together with the tests.
 
-- **Shared:** limits, waiting times and what is switched on, in `DEFAULT_CONFIG`
-  (`oradiotest/real_oradio/config.py`; `python -m oradiotest defaults` shows them), and the known
-  log messages in `tests/known_log_messages.yaml`. A change is a commit, and from the next release
-  on the acceptance test uses it.
+- **Shared:** what the Oradio must achieve and how the checks behave (limits, waiting times,
+  what is switched on, rejecting log patterns) in `tests/test_settings.yaml`, the known log
+  messages in `tests/known_log_messages.yaml`, and the technical defaults of the framework (I2C
+  bus, RMS, music overview) in `oradiotest/real_oradio/config.py`. `python -m oradiotest defaults`
+  shows every shared setting. A change is a commit, and from the next release on the acceptance
+  test uses it.
 - **The tester's own:** only the test wifi, the address of the Oradio, the SSH user and the
   report folder, in `~/.config/oradiotest/tester.json`, outside the repo. The first run asks for
   the test wifi and offers to keep it there. Any other setting in that file is refused.
@@ -416,3 +419,23 @@ alone. A message that is passed on as the value of another log line (a button pr
 
 TST-25 (same file) guards that a step with `herstart` reads only the log of the new boot:
 everything after the last `STARTUP imports done`, regardless of the clock of the Oradio.
+
+## Lint
+
+The workflow `check-lint-and-deprecated.yml` lints the test library with the settings in
+`pyproject.toml` (ruff, mypy) and `.pylintrc` (pylint), both in the root of the repo, so a local
+run from there gives the same result:
+
+```
+ruff check oradiotest tests/real_oradio tests/self_test tests/simulated_oradio
+mypy oradiotest tests/real_oradio tests/self_test tests/simulated_oradio
+PYTHONPATH=Main pylint oradiotest tests/real_oradio
+PYTHONPATH=.:Main pylint tests/self_test tests/simulated_oradio --disable=C0116,W0621,R0913,R0917
+pycodestyle --select=E127,E128 oradiotest tests/real_oradio tests/self_test tests/simulated_oradio
+shellcheck -s bash oradiotest/real_oradio/on_oradio/*.sh
+```
+
+For the tests of the tests pylint leaves out what pytest asks for: test functions whose name says
+what they test (C0116), fixtures passed in under their own name (W0621) and parametrized tests
+with many arguments (R0913, R0917). `ruff check --fix` and
+`autopep8 --in-place --select=E127,E128 <file>` fix most findings.

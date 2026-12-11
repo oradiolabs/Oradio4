@@ -6,7 +6,7 @@ verwacht: >-
   knippert de Stop-led.
 
 suites: [functioneel]
-volgorde: 900                  # achteraan: herstart de Oradio en wisselt de stick
+volgorde: 900                  # at the end: restarts the Oradio and swaps the stick
 
 voorwaarde: "Testschijf USB #2, schoongemaakt volgens PREP-03"
 testdata: usb/zonder-label

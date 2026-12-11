@@ -1,4 +1,4 @@
-# Laatste van de run: zet de originele stick terug.
+# Last of the run: puts the original stick back.
 id: USB-05
 titel: Opstarten zonder USB-stick
 herkomst: "VS Oradio.xlsm (TC USB Disk)"
@@ -8,7 +8,7 @@ verwacht: >-
   knipperen.
 
 suites: [functioneel]
-volgorde: 903                  # helemaal achteraan: eindigt met de originele stick
+volgorde: 903                  # last of all: ends with the original stick
 
 voorwaarde: De originele Oradio-stick ligt klaar
 stappen:

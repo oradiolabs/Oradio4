@@ -6,6 +6,7 @@ folder to decide what they run and in which order; the regression test uses it f
 to guard the link with the code (TST-03).
 
 The catalogue is in Dutch, field names included, like the reports and the questions to the tester.
+Comments in a YAML file are in English, like every comment in the repo.
 
 Checks of the test library itself (`TST-…`) are not here; they exist only as a test in
 `tests/self_test/`.

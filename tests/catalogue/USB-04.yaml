@@ -6,7 +6,7 @@ verwacht: >-
   stick.
 
 suites: [functioneel]
-volgorde: 902                  # achteraan: herstart de Oradio en wisselt de stick
+volgorde: 902                  # at the end: restarts the Oradio and swaps the stick
 
 voorwaarde: "Een schone stick (PREP-03) met ORADIO-label en de mappen Muziek en Systeem, met eigen muziek"
 stappen:

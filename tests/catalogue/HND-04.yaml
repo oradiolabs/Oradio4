@@ -9,4 +9,4 @@ volgorde: 990
 
 uitvoering: tests/real_oradio/handover.py::check_handover
 uitslag: Bewaartermijn
-na_geslaagde_test: true          # de oplevering: alleen na een volledig geslaagde test
+na_geslaagde_test: true          # the handover: only after a test that passed completely

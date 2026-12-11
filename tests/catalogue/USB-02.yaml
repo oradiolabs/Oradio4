@@ -6,7 +6,7 @@ verwacht: >-
   en knippert de Stop-led.
 
 suites: [functioneel]
-volgorde: 901                  # achteraan: herstart de Oradio en wisselt de stick
+volgorde: 901                  # at the end: restarts the Oradio and swaps the stick
 
 voorwaarde: "Een schone stick zonder muziekbestanden (PREP-03); geen preset met een webradio"
 stappen:

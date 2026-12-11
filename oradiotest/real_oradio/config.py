@@ -15,10 +15,12 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       Settings of the tests on a real Oradio: the shared settings (DEFAULT_CONFIG), the same
-    for every tester and part of the release, and the tester's own (PERSONAL, in tester.json in
-    the home folder: test wifi, address, user, report folder). A config given with --config
-    deviates from the shared settings on purpose; the report names what differs.
+@summary:       Settings of the tests on a real Oradio. Shared, the same for every tester and part of
+    the release (DEFAULT_CONFIG): the technical defaults of the framework (FRAMEWORK_DEFAULTS) and
+    the test settings, the limits and behaviour of the checks (tests/test_settings.yaml). The
+    tester's own (PERSONAL, in tester.json in the home folder): test wifi, address, user, report
+    folder. A config given with --config deviates from the shared settings on purpose; the
+    report names what differs.
 """
 
 from __future__ import annotations
@@ -28,71 +30,28 @@ import os
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 REPO = Path(__file__).resolve().parents[2]
 
 # The settings that differ per tester or place: in tester.json, outside the repo. Every other
-# setting is shared: it is here, so every tester tests the same and a release tag fixes it.
+# setting is shared: here or in tests/test_settings.yaml, so every tester tests the same and a
+# release tag fixes it.
 PERSONAL = ("test_wifi_ssid", "host", "ssh_user", "report_folder")
 # Where tester.json is; ORADIOTEST_TESTER_CONFIG points elsewhere (the self tests use it).
 TESTER_CONFIG = Path.home() / ".config" / "oradiotest" / "tester.json"
 
-# Every shared setting with its value; 'python -m oradiotest defaults' shows them as JSON.
-DEFAULT_CONFIG: dict[str, Any] = {
+# The test settings, the same for every tester and part of the release: limits and behaviour of
+# the checks. TST-12 guards that they do not repeat a setting of the framework.
+TEST_SETTINGS = REPO / "tests" / "test_settings.yaml"
+
+# The technical defaults of the framework, and the defaults of the tester's own settings.
+FRAMEWORK_DEFAULTS: dict[str, Any] = {
     "host": "oradio.local",         # address of the Oradio under test
     "ssh_user": "pi",
     "test_wifi_ssid": "",           # name of the NM profile of the test network
-    "remove_test_wifi": False,      # after a passed test: remove the test wifi profile
+    "report_folder": "reports",
     "i2c_bus": 1,
-    "supply_voltage": 12,
-    "max_temperature_c": 80,        # SoC temperature at the end of the test (the Pi throttles from 80 to 85 C)
-    "min_free_disk_mb": 500,        # free space on the root file system
-    # USB stick. timeout_s: maximum waiting time (s) for the content checks (presets, invalid files).
-    # The Oradio4, like the Oradio3, is a Raspberry Pi 3A+: it has USB 2 and mounts the stick as
-    # vfat; filesystem and speed_mbps are what the stick must show. Read test: read_blocks blocks of read_block_mb MB,
-    # spread evenly over the whole stick (start to end), read directly from the device, nothing
-    # written; the average must be at least min_read_mb_s. read_test false = skip it (it takes
-    # about 40 s). kernel_patterns: kernel messages since the fresh start, below priority err, that
-    # point to a stick or USB problem (a reset, a disconnect, a FAT warning); each one found makes
-    # "USB communicatie" incomplete. Messages of priority err and higher (I/O and FAT errors) are
-    # judged by the log checks (LOG-01, LOG-02) only (log_lines), so one line never gets two verdicts.
-    "usb": {
-        "timeout_s": 10,
-        "filesystem": "vfat",
-        "speed_mbps": 480,
-        "read_test": True,
-        "read_blocks": 5,
-        "read_block_mb": 256,
-        "min_read_mb_s": 20,
-        "kernel_patterns": ["reset high-speed USB", "reset full-speed USB", "USB disconnect", "FAT-fs"],
-    },
-    # Volume test: the knob is turned down and up once; the volume must follow it.
-    # timeout_s: maximum time to wait for the knob to be turned down and up (normally a few seconds).
-    # Test criteria only: how long and how far the tester turns the knob. The volume range itself
-    # (VOL_MIN, VOL_MAX, ADC_MIN, ADC_MAX) comes from Main/volume_control.py on the Oradio, and the
-    # light sensor limits (ALS_MIN, BACKLIGHT_*) from Main/backlight_service.py.
-    "volume": {"timeout_s": 20, "min_range_adc": 300, "min_correlation": 0.8},
-    "channel_test": True,
-    # Which speaker (seen from the front) belongs to each ALSA channel: l or r.
-    # Correct wiring: channel 1 -> left, channel 2 -> right.
-    "channel_to_speaker": {"1": "l", "2": "r"},
-    # Phase test: tone in phase and in antiphase; in phase must sound fuller.
-    "phase_test": True,
-    "phase_test_frequency_hz": 200,
-    "phase_test_duration_s": 3,
-    # Fresh start: logs to the test computer, stop Oradio and MPD, empty the logs, start them again.
-    "fresh_start": True,
-    "fresh_start_timeout_s": 30,     # maximum waiting time until the Oradio has booted after the restart
-    "test_wifi_return_timeout_s": 30,  # maximum waiting time until the Oradio is back after the web interface
-    "log_lines": {
-        # Oradio (oradio.log): every ERROR or CRITICAL line is a rejection, unless it is a known
-        # message. System and kernel (journald, priority err and higher): a pattern in
-        # 'system_reject' -> rejection; a known message -> ignored; otherwise the tester assesses it.
-        # The known messages, each with its reason, are in tests/known_log_messages.yaml.
-        # Like all log patterns (also usb.kernel_patterns) they match anywhere in a line, case-insensitively.
-        "system_reject": ["Undervoltage detected", "FAT-fs", "I/O error", "Out of memory",
-                          "EXT4-fs error", "Remounting filesystem read-only", "mmc0: Timeout",
-                          "rejecting I/O", "device descriptor read"],
-    },
     # RMS: checked automatically via GET <url>/serials/<serial>/status; Oradio Identifier, environment
     # and retention are read from and stored in RMS. url and key empty = taken from the Oradio itself
     # (RMS_SERVER_URL and RMS_SERVER_KEY in ~/Oradio4/constants.env), so normally nothing needs to be
@@ -110,8 +69,24 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "script": "tools/USB_Muziek2pdf.sh",  # relative = in this repo
         "timeout_s": 120,
     },
-    "report_folder": "reports",
 }
+
+
+def load_test_settings(path: Path = TEST_SETTINGS) -> dict[str, Any]:
+    """The test settings (tests/test_settings.yaml): a mapping that repeats no setting of the
+    framework (ValueError)."""
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    if not isinstance(data, dict):
+        raise ValueError(f"{path}: verwacht instellingen als naam: waarde")
+    twice = sorted(set(data) & set(FRAMEWORK_DEFAULTS))
+    if twice:
+        raise ValueError(f"{path}: {', '.join(twice)} is een instelling van het framework (oradiotest/real_oradio/config.py)")
+    return data
+
+
+# Every shared setting with its value: the framework's and the test settings.
+# 'python -m oradiotest defaults' shows them as JSON.
+DEFAULT_CONFIG: dict[str, Any] = {**FRAMEWORK_DEFAULTS, **load_test_settings()}
 
 
 def tester_config_path() -> Path:

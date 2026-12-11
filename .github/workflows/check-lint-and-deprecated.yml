@@ -82,7 +82,7 @@ jobs:
           # -----------------------------------------------------------------
           echo "### 🧹 Pylint analysis results" >> "$RESULT_FILE"
           pylint Main/*.py module_test/*.py tests/unit/*.py \
-            --rcfile=.github/workflows/.pylintrc \
+            --rcfile=.pylintrc \
             --output-format=text >> "$RESULT_FILE" 2>&1
           pylint_count=$(grep -Ec '^[^:]+:[0-9]+:[0-9]+: [A-Z][0-9]{4}:' "$RESULT_FILE" || true)
           if [ "$pylint_count" -eq 0 ]; then
@@ -93,10 +93,11 @@ jobs:
           # -----------------------------------------------------------------
           # Ruff – static deprecation check via UP (pyupgrade) ruleset.
           # UP, fix diff flags deprecated builtins, stdlib aliases, and typing constructs.
-          # Covers Main/, module_test/ and tests/unit/.
+          # Covers Main/, module_test/ and tests/unit/. --isolated: the settings of the test library
+          # in pyproject.toml do not apply here.
           # -----------------------------------------------------------------
           echo "### 🧹 Ruff static deprecation analysis results" >> "$RESULT_FILE"
-          ruff check Main/*.py module_test/*.py tests/unit/*.py \
+          ruff check Main/*.py module_test/*.py tests/unit/*.py --isolated \
             --select UP \
             --output-format=concise >> "$RESULT_FILE" 2>&1
           count_ruff=$(grep -Ec '^[^:]+:[0-9]+:[0-9]+: UP[0-9]{3,4}' "$RESULT_FILE" || true)
@@ -106,21 +107,12 @@ jobs:
           echo >> "$RESULT_FILE"
 
           # -----------------------------------------------------------------
-          # Ruff – the test library (oradiotest/ and the checks in tests/).
-          # F: pyflakes (unused imports and variables, f-strings without placeholders, undefined
-          # names), E and W: pycodestyle (without E501: line length is free, as in .pylintrc),
-          # B: bugbear (likely bugs), PLE: pylint errors, UP: deprecations, I: import order.
-          # E301-E306 (blank lines) are preview rules: only those are switched on with --preview
-          # (explicit-preview-rules). Main/ is first-party, so imports of Oradio modules
-          # (constants, messaging, ...) sort the same everywhere. Fix locally with --fix.
+          # Ruff – the test library (oradiotest/ and the checks in tests/), with the rules in
+          # pyproject.toml, so a local 'ruff check' gives the same result. Fix locally with --fix.
           # Pylint and mypy cover the library and the checks on a real Oradio further down.
           # -----------------------------------------------------------------
           echo "### 🧹 Ruff analysis results (test library)" >> "$RESULT_FILE"
           ruff_tests=$(ruff check oradiotest tests/real_oradio tests/self_test tests/simulated_oradio \
-            --select F,E,W,B,PLE,UP,I --ignore E501 \
-            --preview --config lint.explicit-preview-rules=true \
-            --extend-select E301,E302,E303,E304,E305,E306 \
-            --config 'src = [".", "Main"]' --target-version py311 \
             --output-format=concise 2>&1)
           echo "$ruff_tests" >> "$RESULT_FILE"
           # Every finding is one line file:line:col: ...; with --preview ruff names the rule
@@ -147,10 +139,11 @@ jobs:
           echo >> "$RESULT_FILE"
 
           # -----------------------------------------------------------------
-          # Mypy – static type checking (deprecated typed APIs surfaced here)
+          # Mypy – static type checking (deprecated typed APIs surfaced here). --config-file= (empty):
+          # the settings of the test library in pyproject.toml do not apply here.
           # -----------------------------------------------------------------
           echo "### 🧹 Mypy type-check results" >> "$RESULT_FILE"
-          mypy Main/*.py module_test/*.py tests/unit/*.py \
+          mypy Main/*.py module_test/*.py tests/unit/*.py --config-file= \
             --ignore-missing-imports \
             --enable-error-code=deprecated --report-deprecated-as-note \
             --no-error-summary >> "$RESULT_FILE" 2>&1
@@ -172,11 +165,11 @@ jobs:
           # -----------------------------------------------------------------
           echo "### 🧹 Pylint analysis results (test library)" >> "$RESULT_FILE"
           pylint_tests=$(pylint oradiotest tests/real_oradio \
-            --rcfile=.github/workflows/.pylintrc \
+            --rcfile=.pylintrc \
             --output-format=text 2>&1)
           pylint_tests="$pylint_tests"$'\n'$(PYTHONPATH="$GITHUB_WORKSPACE:$PYTHONPATH" \
             pylint tests/self_test tests/simulated_oradio \
-            --rcfile=.github/workflows/.pylintrc \
+            --rcfile=.pylintrc \
             --disable=C0116,W0621,R0913,R0917 \
             --output-format=text 2>&1)
           echo "$pylint_tests" >> "$RESULT_FILE"
@@ -187,11 +180,9 @@ jobs:
           echo >> "$RESULT_FILE"
 
           echo "### 🧹 Mypy type-check results (test library)" >> "$RESULT_FILE"
-          # --check-untyped-defs: the check methods (def check_volume(self):) and the tests have
-          # no annotations; without it mypy skips their bodies.
+          # The settings are in pyproject.toml (check_untyped_defs: the check methods and the
+          # tests have no annotations; without it mypy skips their bodies).
           mypy_tests=$(mypy oradiotest tests/real_oradio tests/self_test tests/simulated_oradio \
-            --ignore-missing-imports --check-untyped-defs \
-            --enable-error-code=deprecated --report-deprecated-as-note \
             --no-error-summary 2>&1)
           echo "$mypy_tests" >> "$RESULT_FILE"
           count_mypy_tests=$(printf '%s\n' "$mypy_tests" | grep -c ': error:' || true)

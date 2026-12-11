@@ -15,7 +15,7 @@ Created on December 9, 2026
 @version:       1
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
-@summary:       Handover, in the acceptance test only, after a test that passed completely.
+@summary:       Handover, in a suite with a handover (eindcontrole), after a test that passed completely.
 """
 
 from __future__ import annotations
@@ -100,7 +100,7 @@ def run_music_tool(work: Path, script: bytes, timeout: float) -> tuple[subproces
 
 
 class Handover(RmsAccess):
-    """Checks: Handover, in the acceptance test only, after a test that passed completely."""
+    """Checks: Handover, in a suite with a handover (eindcontrole), after a test that passed completely."""
 
     def handover_customer_wifi(self):
         """Optional, part of the handover after a passed test: save the customer's wifi profile, as

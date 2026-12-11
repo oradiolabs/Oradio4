@@ -1,17 +1,19 @@
-# Bekende meldingen: wat de logchecks (LOG-01, LOG-02) negeren, met de reden waarom.
+# Known log messages: what the log checks (LOG-01, LOG-02) ignore, with the reason why. The
+# reasons are in Dutch, like the catalogue: they are read by the testers.
 #
-# systeem: meldingen van Raspberry Pi OS (journald, prioriteit err en hoger) die bekend en
-#          onschuldig zijn. Een systeemmelding die hier niet staat en niet afkeurt (log_lines.
-#          system_reject in de config), legt de test aan de tester voor.
-# oradio:  ERROR- of CRITICAL-regels uit oradio.log die toch geen afkeur zijn. Elke andere keurt af.
+# systeem: messages of Raspberry Pi OS (journald, priority err and higher) that are known and
+#          harmless. A system message that is not here and does not reject (log_lines.system_reject
+#          in tests/test_settings.yaml) goes to the tester.
+# oradio:  ERROR or CRITICAL lines from oradio.log that are not a rejection after all. Any other
+#          one rejects.
 #
-# Een patroon past overal in een regel, hoofdletters en kleine letters gelijk (oradiotest/patterns.py).
-# Het rapport telt per patroon hoeveel regels het negeerde (bekende_meldingen bij LOG-01 en LOG-02):
-# komt een patroon in de rapporten niet meer voor, dan kan het weg.
+# A pattern matches anywhere in a line, without telling capitals from lower case
+# (oradiotest/patterns.py). The report counts per pattern how many lines it ignored
+# (bekende_meldingen with LOG-01 and LOG-02): a pattern that no longer shows in the reports can go.
 #
-# Deze lijst hoort bij de release: de eindcontrole van een release beoordeelt met de lijst van
-# die release. Een regel die niet meer onschuldig is, haal je weg (of zet je in system_reject).
-# Elke regel heeft een reden; regressietest TST-35 bewaakt dat.
+# This list is part of the release: the acceptance test of a release judges with the list of that
+# release. Remove a message that is no longer harmless (or add it to system_reject).
+# Every message has a reason; regression test TST-35 guards that.
 
 systeem:
   - patroon: "reserved mem: Skipping dt linux,cma-default"

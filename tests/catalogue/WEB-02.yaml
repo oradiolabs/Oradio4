@@ -1,5 +1,5 @@
-# Captive portal: gedrag verschilt per telefoon en besturingssysteem, dus handwerk.
-# Het openen van de portal zelf toetst de eindcontrole al (WEB-01).
+# Captive portal: the behaviour differs per phone and operating system, so done by hand.
+# Opening the portal itself is already tested on the Oradio (WEB-01).
 id: WEB-02
 titel: Oradio met wifi verbinden via het captive portal
 herkomst: "Herkomst onbekend"
