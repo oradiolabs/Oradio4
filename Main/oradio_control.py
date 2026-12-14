@@ -23,7 +23,7 @@ Created on Januari 31, 2025
 """
 import threading
 from os.path import ismount
-from time import sleep
+from time import monotonic, sleep
 
 from log_service import oradio_log
 from backlight_service import Backlighting
@@ -165,6 +165,18 @@ WEBSERVICE_BLINK_CYCLE = 2.0
 # overtaken. Short enough that a stale retry thread goes away quickly; the
 # library becoming ready still wakes the current one at once.
 PRESET_RETRY_POLL = 1.0
+
+# How long a press (a preset or Play) waits for something to play before the
+# Oradio gives up and says the preset has no music (issue #582). Measured on a
+# Pi with a healthy stick and an empty MPD database, 14 December 2026: a preset
+# folder of 106 tracks scanned in 0.44 s, the whole stick of 3,598 tracks in
+# 11.6 s. A press never waits for the whole stick, so 30 s is ample margin,
+# while a damaged stick whose scan never ends is still answered in half a minute.
+PRESET_WAIT_LIMIT = 30.0
+
+# Returned by _play_preset() and _play_current() when called from a retry and
+# there is still nothing to play: the retry asks again until PRESET_WAIT_LIMIT.
+NOT_YET_PLAYABLE = "not yet playable"
 
 def run_later(delay: float, function, *args) -> None:
     """
@@ -1033,11 +1045,23 @@ class StateMachine:
         if retry_if_not_ready and not mpd_control.wait_for_library(0):
             oradio_log.info("Play pressed before the library was ready")
             self._start_library_retry(
-                "Play", lambda: self._play_current(retry_if_not_ready=False),
+                "Play", lambda: self._play_current(retry_if_not_ready=False), self._give_up_play,
             )
-            return
+            return None
 
         result = mpd_control.play()
+
+        # None: the queue is empty and the default preset's folder is still
+        # being scanned. Ask again shortly rather than say "on" and stay silent.
+        if result is None:
+            if not retry_if_not_ready:
+                return NOT_YET_PLAYABLE
+            oradio_log.info("Play pressed while the library is still being scanned")
+            self._start_library_retry(
+                "Play", lambda: self._play_current(retry_if_not_ready=False), self._give_up_play,
+            )
+            return None
+
         if web_service_active.is_set():
             leds.control_blinking_led(LED_PLAY, WEBSERVICE_BLINK_CYCLE)
         else:
@@ -1113,8 +1137,9 @@ class StateMachine:
             oradio_log.info("Preset '%s' pressed before the library was ready", preset)
             self._start_library_retry(
                 preset, lambda: self._play_preset(preset, retry_if_not_ready=False),
+                lambda: self._give_up_preset(preset),
             )
-            return
+            return None
 
         # Asked before playing, because the answer is "not now" rather than
         # "not ever": starting a stream with no route out leaves MPD retrying a
@@ -1153,52 +1178,60 @@ class StateMachine:
             return
 
         if not retry_if_not_ready:
-            self._take_web_preset_change(preset)
-            # The library is ready and play() still has nothing. Not "empty
-            # preset" (play() says False for that) and not worth another
-            # round: say which button it was and stop blinking.
-            oradio_log.error("Preset '%s' still not playable after the library became ready", preset)
-            leds.turn_on_led(led)
-            play_sound(sound)
-            return
+            # Called from the retry, and play() still has nothing: the preset's
+            # folder is still being scanned. The LED keeps blinking and the
+            # retry asks again, until PRESET_WAIT_LIMIT.
+            return NOT_YET_PLAYABLE
 
-        oradio_log.info("Preset '%s' pressed before the library was ready", preset)
+        oradio_log.info("Preset '%s' pressed while the library is still being scanned", preset)
         self._start_library_retry(
             preset, lambda: self._play_preset(preset, retry_if_not_ready=False),
+            lambda: self._give_up_preset(preset),
         )
+        return None
 
-    def _start_library_retry(self, label: str, replay) -> None:
+    def _start_library_retry(self, label: str, replay, give_up) -> None:
         """
         Start a thread that runs `replay` once the library is ready.
 
         Args:
-            label:  What was pressed, for the log and the thread name.
-            replay: Called under task_lock once the library is ready, unless
-                    the press was overtaken first.
+            label:   What was pressed, for the log and the thread name.
+            replay:  Called under task_lock once the library is ready, unless
+                     the press was overtaken first. Returns NOT_YET_PLAYABLE
+                     to be asked again.
+            give_up: Called under task_lock when PRESET_WAIT_LIMIT has passed
+                     without music.
 
         Must be called from a state handler: the retry is tagged with that
         handler's generation.
         """
         threading.Thread(
             target=self._retry_when_library_ready,
-            args=(label, replay, self._handler_generation),
+            args=(label, replay, give_up, self._handler_generation),
             daemon=True, name=f"library-retry-{label}",
         ).start()
 
-    def _retry_when_library_ready(self, label: str, replay, generation: int) -> None:
+    def _retry_when_library_ready(self, label: str, replay, give_up, generation: int) -> None:
         """
-        Carry out a press (a preset or Play) that came before the library was ready.
+        Carry out a press (a preset or Play) that came before there was music to play.
 
         Args:
             label:      What was pressed, for the log.
-            replay:     What to run once the library is ready.
+            replay:     What to run once the library is ready; returns
+                        NOT_YET_PLAYABLE while there is still nothing to play.
+            give_up:    What to run when PRESET_WAIT_LIMIT has passed.
             generation: The generation of the handler that started this retry.
 
         Runs on its own thread so the command handler is free while it waits.
         The LED keeps blinking throughout, which is the whole point: the user
         pressed a button and can see it is still being worked on.
 
-        Cancelled by the user rather than by a timer: any transition after the
+        Asks again every PRESET_RETRY_POLL seconds, because on a new stick the
+        preset's folder may still be being scanned when the library is ready.
+        Gives up after PRESET_WAIT_LIMIT seconds (issue #582): a damaged stick
+        can keep MPD scanning for ever, and the user must hear an answer.
+
+        Cancelled by the user as well: any transition after the
         press makes this generation stale, and the retry is dropped -- so a
         press that has been overtaken cannot start music nobody asked for. That
         also means at most one retry ever plays: Preset1, Preset2, Preset1
@@ -1211,19 +1244,71 @@ class StateMachine:
         lock for that long would freeze every button. It also keeps it from
         running at the same time as a handler's turn_off_all_leds().
         """
-        while not mpd_control.wait_for_library(PRESET_RETRY_POLL):
+        deadline = monotonic() + PRESET_WAIT_LIMIT
+        while True:
+            ready = mpd_control.wait_for_library(PRESET_RETRY_POLL)
             if not self.is_current(generation):
                 oradio_log.info("Dropping retry of '%s': overtaken while waiting", label)
                 return
+            expired = monotonic() >= deadline
+            if not (ready or expired):
+                continue
 
-        with self.task_lock:
-            with self._lock:
-                if generation != self._generation:
-                    oradio_log.info("Dropping retry of '%s': state is now %s", label, self.state)
+            with self.task_lock:
+                with self._lock:
+                    if generation != self._generation:
+                        oradio_log.info("Dropping retry of '%s': state is now %s", label, self.state)
+                        return
+                    self._handler_generation = generation
+                if ready:
+                    oradio_log.info("Library ready: carrying out '%s'", label)
+                    if replay() != NOT_YET_PLAYABLE:
+                        return
+                if expired:
+                    # One last try from whatever the database holds: on a new
+                    # stick whose preset-folder scan never ends (a damaged
+                    # folder), the database may still have this preset's
+                    # music, and playing beats giving up (issue #582).
+                    if not ready and replay() != NOT_YET_PLAYABLE:
+                        oradio_log.info("Played '%s' from the existing database after %.0f s",
+                                        label, PRESET_WAIT_LIMIT)
+                        return
+                    oradio_log.warning("Giving up on '%s' after %.0f s: %s", label, PRESET_WAIT_LIMIT,
+                                       "nothing to play yet, the library is still being scanned"
+                                       if ready else "the library is not ready")
+                    give_up()
                     return
-                self._handler_generation = generation
-            oradio_log.info("Library ready: carrying out '%s'", label)
-            replay()
+
+            # Ready, but nothing to play yet: wait_for_library() returns at
+            # once now, so pause before asking again.
+            sleep(PRESET_RETRY_POLL)
+
+    def _give_up_preset(self, preset: str) -> None:
+        """
+        Answer a preset press that found nothing to play within PRESET_WAIT_LIMIT.
+
+        Must be called with task_lock held. Says which button it was, then that
+        it has no music, exactly like a preset that is really empty.
+        """
+        led, sound = PRESETS[preset]
+        self._take_web_preset_change(preset)
+        leds.turn_on_led(led)
+        play_sound(sound)
+        run_later(2, play_sound, SOUND_PRESET_EMPTY)
+
+    def _give_up_play(self) -> None:
+        """
+        Answer a Play press that found nothing to play within PRESET_WAIT_LIMIT.
+
+        Must be called with task_lock held. Same as Play with an empty default
+        preset: "on", then that there is no music.
+        """
+        if web_service_active.is_set():
+            leds.control_blinking_led(LED_PLAY, WEBSERVICE_BLINK_CYCLE)
+        else:
+            leds.turn_on_led(LED_PLAY)
+        play_sound(SOUND_PLAY)
+        run_later(2, play_sound, SOUND_PRESET_EMPTY)
 
     def _state_preset1(self):
         self._play_preset("Preset1")

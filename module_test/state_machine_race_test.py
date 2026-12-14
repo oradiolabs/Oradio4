@@ -195,6 +195,9 @@ def _load(recorder: _Recorder) -> tuple[Any, dict[str, Any]]:
         "has_internet": lambda: True,
         "PLAY_STATES": {"StatePlay", "StatePreset1", "StatePreset2", "StatePreset3"},
         "PRESETS_BY_STATE": {"StatePreset1": "Preset1", "StatePreset2": "Preset2", "StatePreset3": "Preset3"},
+        # Scaled like every other timer: PRESET_WAIT_LIMIT's 30 s pass in 1.5 s.
+        "monotonic": lambda: time.monotonic() / SCALE,
+        "sleep": lambda seconds: time.sleep(seconds * SCALE),
     }
 
     # Constants the extracted code uses but does not define itself (LED and
@@ -340,6 +343,66 @@ class StateMachineRaceTest(unittest.TestCase):
         retries = [t.name for t in threading.enumerate() if t.name.startswith("preset-retry")]
         self.assertEqual(self._plays(), ["Preset1"])
         self.assertEqual(retries, [])
+
+    def _retry_threads(self) -> list[str]:
+        """Names of the library retry threads still running."""
+        return [t.name for t in threading.enumerate() if t.name.startswith("library-retry")]
+
+    def test_retry_plays_once_folder_scanned(self) -> None:
+        """A preset whose folder is still being scanned plays as soon as play() can (issue #582)."""
+        machine = self._machine()
+        self.mpd.ready.set()
+        self.mpd.play_result = None
+        machine.transition("StatePreset1")
+        time.sleep(0.3)
+        self.assertNotIn("SOUND_PRESET_EMPTY", self._sounds())
+        self.mpd.play_result = True
+        time.sleep(0.3)
+        plays = self._plays()
+        self.assertGreaterEqual(len(plays), 2)
+        self.assertEqual(set(plays), {"Preset1"})
+        self.assertIn(("led", "turn_on_led", "LED_PRESET1"), self.recorder.calls)
+        self.assertNotIn("SOUND_PRESET_EMPTY", self._sounds())
+        self.assertEqual(self._retry_threads(), [])
+
+    def test_retry_gives_up_after_limit(self) -> None:
+        """A preset that never gets music is answered with "no music" after PRESET_WAIT_LIMIT."""
+        machine = self._machine()
+        self.mpd.ready.set()
+        self.mpd.play_result = None
+        machine.transition("StatePreset1")
+        time.sleep(0.5)
+        self.assertNotIn("SOUND_PRESET_EMPTY", self._sounds())
+        self.assertNotEqual(self._retry_threads(), [])
+        time.sleep(self.namespace["PRESET_WAIT_LIMIT"] * SCALE + 0.5)
+        self.assertIn("SOUND_1", self._sounds())
+        self.assertIn("SOUND_PRESET_EMPTY", self._sounds())
+        self.assertIn(("led", "turn_on_led", "LED_PRESET1"), self.recorder.calls)
+        self.assertEqual(self._retry_threads(), [])
+
+    def test_retry_gives_up_when_library_never_ready(self) -> None:
+        """Play pressed while the library never becomes ready gets an answer after PRESET_WAIT_LIMIT."""
+        machine = self._machine()
+        self.mpd.ready.clear()
+        self.mpd.play_result = None
+        machine.transition("StatePlay")
+        time.sleep(self.namespace["PRESET_WAIT_LIMIT"] * SCALE + 0.5)
+        self.assertEqual(self._plays(), [None])      # the one last try at the limit
+        self.assertIn("SOUND_PLAY", self._sounds())
+        self.assertIn("SOUND_PRESET_EMPTY", self._sounds())
+        self.assertEqual(self._retry_threads(), [])
+
+    def test_last_try_plays_from_existing_database(self) -> None:
+        """At the limit, a preset whose scan never finished still plays if the database has music."""
+        machine = self._machine()
+        self.mpd.ready.clear()                       # stage 1 of a new stick never finishes
+        self.mpd.play_result = True                  # but the old database holds the music
+        machine.transition("StatePreset2")
+        time.sleep(self.namespace["PRESET_WAIT_LIMIT"] * SCALE + 0.5)
+        self.assertEqual(self._plays(), ["Preset2"])
+        self.assertIn(("led", "turn_on_led", "LED_PRESET2"), self.recorder.calls)
+        self.assertNotIn("SOUND_PRESET_EMPTY", self._sounds())
+        self.assertEqual(self._retry_threads(), [])
 
     def _sounds(self) -> list[Any]:
         """The sounds played, in order."""

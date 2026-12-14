@@ -159,5 +159,15 @@ USB_MOUNT_POINT = _ENV["USB_MOUNT_POINT"]
 USB_MUSIC       = USB_MOUNT_POINT + "/Muziek"
 USB_SYSTEM      = USB_MOUNT_POINT + "/Systeem"
 
+# FAT serial of the mounted stick, written by usb-drive.sh at mount: root can
+# probe the partition, the Oradio app cannot. Absent while nothing is mounted.
+USB_VOLUME_FILE = "/run/usb_volume"
+
+# FAT serial of the stick the MPD database was last completely built from. On
+# the SD card, like the database itself, so it survives a reboot. mpd_control
+# uses the two to tell a known stick, whose database can be played from at
+# once, from a new one, whose preset folders are scanned first.
+LIBRARY_STICK_FILE = str(_ROOT / ".mpd_library_stick")
+
 ##### AUDIO ###############################################
 PRESETS_FILE = USB_SYSTEM + "/presets.json"

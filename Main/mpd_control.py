@@ -32,7 +32,7 @@ Created on January 10, 2025
 from threading import Event, RLock
 from time import monotonic, sleep
 from functools import wraps
-from os import path
+from os import path, replace
 from unicodedata import normalize, category
 
 ##### Oradio modules ######################################
@@ -41,7 +41,7 @@ from log_service import oradio_log
 from utilities import load_presets, sync_usb, ThreadTemplate
 from mpd_service import MPDService
 ##### GLOBAL constants ####################################
-from constants import USB_MUSIC
+from constants import USB_MUSIC, USB_VOLUME_FILE, LIBRARY_STICK_FILE
 
 ##### LOCAL constants #####################################
 MPD_CROSSFADE  = 5          # seconds
@@ -56,8 +56,26 @@ _PLAYLIST_DUMMY_URI = "https://dummy.mp3"
 # Poll interval for _SongFinishMonitor.
 _MONITOR_POLL_INTERVAL = 0.5  # seconds
 
-# Poll interval for wait_for_library() while MPD's database scan is running.
+# Poll interval for wait_for_library() while the preset folders of a new stick
+# are being scanned.
 _SCAN_POLL_INTERVAL = 0.5     # seconds
+
+
+def _job_id(value) -> int | None:
+    """An MPD update job id ('update' reply, 'updating_db' status field) as int, or None."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _read_text(file_name: str) -> str | None:
+    """The stripped contents of a small text file, or None if absent, empty or unreadable."""
+    try:
+        with open(file_name, encoding="utf-8") as file:
+            return file.read().strip() or None
+    except OSError:
+        return None
 
 def _sequence(method):
     """
@@ -281,21 +299,39 @@ class MPDControl(MPDService):
         # such a press waits on. See wait_for_library().
         self._library_ready = Event()
 
+        # Which stick the MPD database belongs to, so a press during a scan
+        # waits only as long as it must (issue #582). See _library_usable().
+        #   _stick_known:  the database was last completely built from the
+        #                  stick that is in now; it can be played from at once.
+        #   _jobs_pending: initialise_library() is preparing a stick that is
+        #                  not known and has not queued its scans yet.
+        #   _stage1_job:   MPD job id of the last preset-folder update, or None.
+        #   _full_job:     MPD job id of the whole-stick update, or None.
+        self._stick_id: str | None = None
+        self._stick_known = False
+        self._jobs_pending = False
+        self._stage1_job: int | None = None
+        self._full_job: int | None = None
+
         # One monitor object reused across play_song() calls; each start still
         # runs on a fresh Thread (see ThreadTemplate.safe_start()). See play_song().
         self._song_monitor = _SongFinishMonitor(self)
 
     def wait_for_library(self, timeout: float | None = None) -> bool:
         """
-        Block until the music library has been prepared at least once, and MPD
-        is not in the middle of a database scan.
+        Block until the music library can be played from.
 
         Args:
             timeout: Seconds to wait, or None to wait indefinitely.
 
         Returns:
-            True if the library is ready and no scan is running, False if the
-            wait timed out.
+            True if the library can be played from, False if the wait timed out.
+
+        Playable means: prepared at least once, and either the database belongs
+        to the stick that is in (a known stick), or MPD has finished scanning
+        the preset folders of the stick that is in (a new stick). It never
+        waits for the scan of the whole stick: on a damaged stick that scan
+        may never end (issue #582), and the music must not wait for it.
 
         For the press that arrives too early. A preset pressed while the library
         is still being scanned finds MPD with nothing in it, and play() cannot
@@ -313,11 +349,57 @@ class MPDControl(MPDService):
         deadline = None if timeout is None else monotonic() + timeout
         if not self._library_ready.wait(timeout):
             return False
-        while self._is_scanning():
+        while not self._library_usable():
             if deadline is not None and monotonic() >= deadline:
                 return False
             sleep(_SCAN_POLL_INTERVAL)
         return True
+
+    def _library_usable(self) -> bool:
+        """
+        Whether the database can be played from, now that the library is prepared.
+
+        A known stick: always. A new stick: once MPD has finished the update
+        jobs for its preset folders, which update_database() queues first. MPD
+        runs update jobs one at a time, in order of their ids, so a job is done
+        once 'updating_db' shows a later id or no update runs at all. When the
+        whole-stick job is done too, the database belongs to this stick, which
+        is remembered on the SD card for the next boot.
+
+        A status that cannot be read counts as usable: MPD is not answering,
+        and waiting for it gains nothing.
+        """
+        if self._stick_known:
+            return True
+        if self._jobs_pending:
+            return False
+
+        status = self._execute("status")
+        if status is None:
+            return True
+        current = _job_id(status.get("updating_db"))
+
+        def done(job: int | None) -> bool:
+            return job is None or current is None or current > job
+
+        if self._full_job is not None and done(self._full_job):
+            self._remember_stick()
+            return True
+        return done(self._stage1_job)
+
+    def _remember_stick(self) -> None:
+        """Record that the database now belongs to the stick that is in."""
+        self._stick_known = True
+        if not self._stick_id or _read_text(LIBRARY_STICK_FILE) == self._stick_id:
+            return
+        tmp_file = LIBRARY_STICK_FILE + ".tmp"
+        try:
+            with open(tmp_file, "w", encoding="utf-8") as file:
+                file.write(self._stick_id + "\n")
+            replace(tmp_file, LIBRARY_STICK_FILE)
+            oradio_log.info("MPD database now belongs to stick '%s'", self._stick_id)
+        except OSError as ex_err:
+            oradio_log.warning("Could not record the library's stick in '%s': %s", LIBRARY_STICK_FILE, ex_err)
 
     def _is_scanning(self) -> bool:
         """
@@ -328,14 +410,20 @@ class MPDControl(MPDService):
         """
         return "updating_db" in (self._execute("status") or {})
 
-    def update_database(self) -> None:
+    def update_database(self) -> tuple[int | None, int | None]:
         """
         Update the MPD music database in two stages.
 
         Stage 1: Update each preset-linked directory first for faster preset
         access. Stage 2: Update the full MPD library. This ensures presets
         remain quickly accessible before the broader refresh completes.
+
+        Returns:
+            The MPD job id of the last stage 1 update and of the stage 2
+            update; None where no job was queued. MPD returns at once and runs
+            the jobs in this order; see _library_usable().
         """
+        stage1_job: int | None = None
         presets     = load_presets()
         # Directories on the stick, including ones the database does not know
         # yet: stage 1 gets new preset directories scanned first.
@@ -344,14 +432,17 @@ class MPDControl(MPDService):
         # Stage 1: Update MPD database for each preset's directory (if it exists).
         for preset, mpdlist in presets.items():
             if mpdlist and mpdlist in directories:
-                _ = self._execute("update", mpdlist)
+                job = _job_id(self._execute("update", mpdlist))
+                if job is not None:
+                    stage1_job = job
                 oradio_log.debug("Updating MPD database for preset '%s' (directory: '%s')", preset, mpdlist)
             else:
                 oradio_log.debug("Skipping MPD update for preset '%s' (invalid or missing directory: '%s')", preset, mpdlist)
 
         # Stage 2: Update the rest of the MPD database.
-        _ = self._execute("update")
+        full_job = _job_id(self._execute("update"))
         oradio_log.debug("Updating MPD database for all remaining music files")
+        return stage1_job, full_job
 
 ##### Helpers #############################################
 
@@ -415,9 +506,19 @@ class MPDControl(MPDService):
             oradio_log.warning("MPD not answering; the library scan will find nothing")
 
         with self._library_lock:
+            # Known or new stick, decided before anything else so a press that
+            # arrives now does not play from a database of another stick.
+            self._stick_id = _read_text(USB_VOLUME_FILE)
+            known = self._stick_id is not None and self._stick_id == _read_text(LIBRARY_STICK_FILE)
+            self._jobs_pending = not known
+            self._stick_known = known
+            oradio_log.info("Preparing library for %s stick '%s'",
+                            "known" if known else "new", self._stick_id or "unknown")
+
             self._sanitize_playlists()
             self.validate_presets()
-            self.update_database()
+            self._stage1_job, self._full_job = self.update_database()
+            self._jobs_pending = False
 
         # _sanitize_playlists() may have rewritten a playlist on the stick
         sync_usb("library initialised")

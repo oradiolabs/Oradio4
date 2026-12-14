@@ -34,6 +34,7 @@ MOUNT_OPTIONS="PLACEHOLDER_USB_MOUNT_OPTIONS"	# vfat mount options; see constant
 MONITOR="/run/usb_present"						# RAM-based flag file; present = mounted
 LOCK="/run/usb_mount.lock"						# Prevents concurrent runs from duplicate udev events
 IDENTITY="/run/usb_mounted"						# Which physical stick is mounted: "<partition> <diskseq>"
+VOLUME="/run/usb_volume"						# FAT serial of the mounted stick; mpd_control uses it to tell a known stick from a new one
 
 # Seconds to wait for the lock before giving up. Must cover the instance ahead
 # of this one - at most DEVICE_WAIT plus a mount, now that there is no fsck -
@@ -240,7 +241,7 @@ detach_mount() {
 		log "Error: failed to detach '$MOUNTPOINT'"
 		return 1
 	fi
-	rm -f "$MONITOR" "$IDENTITY"
+	rm -f "$MONITOR" "$IDENTITY" "$VOLUME"
 	rmdir "$MOUNTPOINT" 2>/dev/null || true
 	log "Success: '$MOUNTPOINT' detached ($(since_start)ms)"
 }
@@ -350,6 +351,9 @@ mount_partition() {
 	fi
 
 	part_identity "$part" > "$IDENTITY"
+	# The FAT serial survives re-inserts and reboots, unlike $IDENTITY. Read here,
+	# as root, because the Oradio app cannot probe the raw partition itself.
+	blkid -p -o value -s UUID "$part" > "$VOLUME" 2>/dev/null || rm -f "$VOLUME"
 
 	# The flag must be CREATED, not merely touched: usb_service reacts to
 	# IN_CREATE, and touching a leftover flag produces no event at all - the
@@ -407,6 +411,7 @@ if mountpoint -q "$MOUNTPOINT" 2>/dev/null; then
 		# Mounted by something that does not record an identity (USB_sync.sh's
 		# remount). The source is the partition that is here now; adopt it.
 		part_identity "$PARTITION" > "$IDENTITY"
+		blkid -p -o value -s UUID "$PARTITION" > "$VOLUME" 2>/dev/null || rm -f "$VOLUME"
 		HAVE="$WANT"
 	fi
 
@@ -435,7 +440,7 @@ else
 	# truth; if a stick is present, the mount below raises it again.
 	if [ -e "$MONITOR" ]; then
 		log "Info: removing stale '$MONITOR'"
-		rm -f "$MONITOR" "$IDENTITY"
+		rm -f "$MONITOR" "$IDENTITY" "$VOLUME"
 	fi
 fi
 
