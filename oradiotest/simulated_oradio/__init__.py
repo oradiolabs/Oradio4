@@ -32,6 +32,7 @@ Created on December 3, 2026
 
 import json
 import os
+import shutil
 import stat
 import sys
 import tempfile
@@ -43,9 +44,9 @@ BIN = HERE / "bin"
 REPO = HERE.parent.parent
 MAIN = REPO / "Main"
 
-# The state of the simulation: active, the command log, and what activate() changed (PATH, the
-# environment variables and sys.path as they were before)
-_STATE: dict = {"active": False, "log": None, "saved": None}
+# The state of the simulation: active, the command log, the folder with the fake commands, and
+# what activate() changed (PATH, the environment variables and sys.path as they were before)
+_STATE: dict = {"active": False, "log": None, "bin": None, "saved": None}
 
 
 def activate() -> None:
@@ -60,12 +61,19 @@ def activate() -> None:
         if path not in sys.path:
             sys.path.insert(0, path)
 
-    # Make executable: copying the files on Windows loses the x bit
+    # The fake commands run from a copy in a temporary folder, made executable there. In the repo
+    # they are not executable (a checkout on Windows has no x bit), and changing their mode in the
+    # repo would show up in git as a local change on macOS and Linux (and make SW-01 incomplete).
+    bin_copy = Path(tempfile.mkdtemp(prefix="oradiotest-bin-"))
     for script in BIN.iterdir():
-        if script.name != "_fake.py":
-            script.chmod(script.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        if script.is_file():
+            target = bin_copy / script.name
+            shutil.copyfile(script, target)
+            if script.name != "_fake.py":
+                target.chmod(stat.S_IRWXU | stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH)
+    _STATE["bin"] = bin_copy
 
-    os.environ["PATH"] = str(BIN) + os.pathsep + os.environ.get("PATH", "")
+    os.environ["PATH"] = str(bin_copy) + os.pathsep + os.environ.get("PATH", "")
     os.environ["ORADIOTEST_PYTHON"] = sys.executable
     fd, name = tempfile.mkstemp(prefix="oradiotest-commands-", suffix=".jsonl")
     os.close(fd)
@@ -75,13 +83,15 @@ def activate() -> None:
 
 
 def deactivate() -> None:
-    """Undo activate(): remove the command log and restore PATH, the environment variables and
-    sys.path. Modules imported in between stay imported. The pytest plugin calls it in
-    pytest_unconfigure."""
+    """Undo activate(): remove the command log and the copy of the fake commands, and restore PATH,
+    the environment variables and sys.path. Modules imported in between stay imported. The pytest
+    plugin calls it in pytest_unconfigure."""
     if not _STATE["active"]:
         return
     if _STATE["log"] is not None:
         _STATE["log"].unlink(missing_ok=True)
+    if _STATE["bin"] is not None:
+        shutil.rmtree(_STATE["bin"], ignore_errors=True)
     saved = _STATE["saved"]
     if saved is not None:
         sys.path[:] = saved["sys.path"]
@@ -90,7 +100,7 @@ def deactivate() -> None:
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = value
-    _STATE.update(active=False, log=None, saved=None)
+    _STATE.update(active=False, log=None, bin=None, saved=None)
 
 
 def after_import_i2c() -> None:
