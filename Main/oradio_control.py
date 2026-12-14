@@ -1023,7 +1023,7 @@ class StateMachine:
     def _state_play(self):
         self._play_current()
 
-    def _play_current(self, *, retry_if_not_ready: bool = True) -> None:
+    def _play_current(self, *, retry_if_not_ready: bool = True) -> str | None:
         """
         Resume or start playback for the Play button, waiting for the library if needed.
 
@@ -1031,6 +1031,10 @@ class StateMachine:
             retry_if_not_ready: Hand a press that came before the library was
                                 ready to _retry_when_library_ready(). False when
                                 called from there.
+
+        Returns:
+            NOT_YET_PLAYABLE when called from a retry and there is still
+            nothing to play, so the retry asks again; otherwise None.
 
         Must be called with task_lock held.
 
@@ -1074,8 +1078,9 @@ class StateMachine:
         if result is False:
             oradio_log.info("Play pressed, but the default preset has no music")
             run_later(2, play_sound, SOUND_PRESET_EMPTY)
+        return None
 
-    def _play_preset(self, preset: str, *, retry_if_not_ready: bool = True) -> None:
+    def _play_preset(self, preset: str, *, retry_if_not_ready: bool = True) -> str | None:
         """
         Play a preset and say what happened, waiting for the library if needed.
 
@@ -1085,6 +1090,10 @@ class StateMachine:
                                 when called from _retry_when_library_ready() itself, so a
                                 play() that keeps failing after the library is
                                 ready cannot loop.
+
+        Returns:
+            NOT_YET_PLAYABLE when called from a retry and there is still
+            nothing to play, so the retry asks again; otherwise None.
 
         Must be called with task_lock held (from a state handler or from
         _retry_when_library_ready()).
@@ -1152,7 +1161,7 @@ class StateMachine:
             leds.turn_on_led(led)
             play_sound(sound)
             run_later(2, play_sound, SOUND_NO_INTERNET)
-            return
+            return None
 
         result = mpd_control.play(preset=preset)
 
@@ -1166,7 +1175,7 @@ class StateMachine:
             play_sound(sound)
             if self._take_web_preset_change(preset):
                 run_later(2, play_sound, SOUND_NEW_PRESET)
-            return
+            return None
 
         if result is False:
             # An empty playlist: "no music" is what the user needs to hear,
@@ -1175,7 +1184,7 @@ class StateMachine:
             leds.turn_on_led(led)
             play_sound(sound)
             run_later(2, play_sound, SOUND_PRESET_EMPTY)
-            return
+            return None
 
         if not retry_if_not_ready:
             # Called from the retry, and play() still has nothing: the preset's
