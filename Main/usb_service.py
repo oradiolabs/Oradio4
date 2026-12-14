@@ -99,8 +99,8 @@ HEALTH_CHECK_INTERVAL = 30
 USB_MOUNT_UNITS = "usb-drive*"
 
 # Upper bound on waiting for a mount that is on its way. Covers usb-drive.sh's
-# worst boot case: DEVICE_WAIT (5 s) plus FSCK_TIMEOUT (60 s), with slack for a
-# udev queue that is still busy coldplugging. Past this the stick is reported
+# worst boot case: DEVICE_WAIT (5 s) plus the mount, with ample slack for a
+# udev queue that is still busy coldplugging. usb-drive.sh no longer runs fsck. Past this the stick is reported
 # absent; if it does get mounted later, on_created() reports it present.
 USB_MOUNT_PENDING_TIMEOUT = 90
 
@@ -118,9 +118,9 @@ def usb_mount_pending() -> bool:
         which may be the stick, about to start a usb-drive@add instance).
 
     At a cold boot oradio_control starts before the stick is mounted: nothing
-    is ordered after usb-drive-boot.service, and a stick with its FAT dirty bit
-    set -- which is every stick after the power was pulled -- is checked with
-    fsck before it is mounted. "Not mounted" then does not mean "absent", and
+    is ordered after usb-drive-boot.service, and the stick may still be on its
+    way: found, probed and mounted by usb-drive.sh. "Not mounted" then does
+    not mean "absent", and
     reporting it as absent sends the Oradio to StateUSBAbsent for a stick that
     is in and arrives a few seconds later.
 

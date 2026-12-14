@@ -14,7 +14,7 @@
 #   - mounted from the stick that is plugged in now  -> nothing to do
 #   - mounted from anything else (stick gone, or a
 #     leftover from its previous insertion)          -> detach
-#   - ORADIO stick present and not mounted           -> fsck if dirty, mount
+#   - ORADIO stick present and not mounted           -> mount (never fsck)
 # "The stick" is identified by partition AND kernel diskseq, recorded at mount
 # time in $IDENTITY, because a re-inserted stick usually gets the same name.
 # The action only decides how long to wait for a stick to appear. Nothing
@@ -32,19 +32,15 @@ BY_LABEL="/dev/disk/by-label/ORADIO"			# Stable symlink; survives device renumbe
 MOUNTPOINT="PLACEHOLDER_USB_MOUNT_POINT"		# Location where USB is mounted
 MOUNT_OPTIONS="PLACEHOLDER_USB_MOUNT_OPTIONS"	# vfat mount options; see constants.env for what each one is for
 MONITOR="/run/usb_present"						# RAM-based flag file; present = mounted
-FSCK_ERROR="/run/usb_fsck_error"				# Written when fsck could not repair; read and removed by usb_service
 LOCK="/run/usb_mount.lock"						# Prevents concurrent runs from duplicate udev events
 IDENTITY="/run/usb_mounted"						# Which physical stick is mounted: "<partition> <diskseq>"
 
-# Seconds to wait for the lock before giving up. Must cover a full fsck of a
-# large stick plus a mount, because the instance still waiting is usually the
-# one carrying the LAST event, which should no be lost.
-# TimeoutStartSec in usb-drive@.service covers LOCK_WAIT + FSCK_TIMEOUT.
+# Seconds to wait for the lock before giving up. Must cover the instance ahead
+# of this one - at most DEVICE_WAIT plus a mount, now that there is no fsck -
+# because the instance still waiting is usually the one carrying the LAST
+# event, which should not be lost.
+# TimeoutStartSec in usb-drive@.service covers LOCK_WAIT plus the mount.
 LOCK_WAIT=100
-
-# Upper bound on fsck.vfat. A stick pulled mid-check can leave fsck waiting on
-# usb-storage error recovery for a long time while it holds the lock.
-FSCK_TIMEOUT=60
 
 # Seconds to poll for the ORADIO partition before giving up. Does not delay the
 # boot: usb-drive-boot.service has DefaultDependencies=no and no Before=, so
@@ -133,7 +129,8 @@ log_kernel_messages() {
 #
 # Hot-unplug always sets it: udev's remove event fires after the device is gone,
 # so umount cannot write the clean state back. Linux will not clear a bit it did
-# not set, so it persists until fsck runs.
+# not set, so it persists until a check in service (tools/USB_sync.sh) clears it.
+# Here it is only logged: see mount_partition().
 #
 # Reads the one byte rather than running fsck to find out: fsck walks the whole
 # FAT, this is a single sector read. The flag sits at 0x41 for FAT32 and 0x25
@@ -171,7 +168,7 @@ find_oradio_part() {
 	local wait_s="$1"
 	local deadline p
 	# Measured from now, not from T_START: an instance that queued behind the
-	# lock (a long fsck, say) would otherwise arrive with its deadline already
+	# lock (a slow mount, say) would otherwise arrive with its deadline already
 	# spent and get a single probe of a stick that is still settling.
 	deadline=$(( $(now_ms) + wait_s * 1000 ))
 
@@ -297,9 +294,9 @@ enable_autosuspend() {
 	fi
 }
 
-# fsck if dirty, mount, record identity, raise the flag for usb_service.
+# Mount (never fsck), record identity, raise the flag for usb_service.
 mount_partition() {
-	local part="$1" fstype fsck_out fsck_rc mount_err kmark
+	local part="$1" fstype mount_err kmark
 
 	fstype="$(blkid -p -o value -s TYPE "$part" 2>/dev/null || true)"
 	log "Info: found ORADIO at '$part' type '${fstype:-unknown}' ($(since_start)ms)"
@@ -310,30 +307,23 @@ mount_partition() {
 		return 1
 	fi
 
-	# Hot-unplug always leaves the dirty bit set, so on a re-insert this runs
-	# every time. Bounded: see FSCK_TIMEOUT.
+	# No filesystem check or repair on the radio (issue #582).
+	#
+	# fsck.vfat -a ran here on every dirty stick, which is every stick after a
+	# power cut or hot-unplug. It turned a single transient read error into
+	# permanent damage to healthy songs, and on a damaged directory it ran for
+	# minutes while the mount, and so the music, waited. A read-only
+	# fsck.vfat -n is no alternative: on the same damage it runs just as long.
+	#
+	# The dirty bit is therefore only logged. Checking and repairing are
+	# service tasks (tools/USB_sync.sh), on an unmounted stick, never a
+	# precondition for playback. Errors the kernel meets later are logged by
+	# log_kernel_messages() below, and the mount options make the kernel switch
+	# a damaged stick to read-only rather than write to it.
 	if fat_dirty "$part"; then
-		log "Warning: dirty bit set on '$part'; running fsck ($(since_start)ms)"
-		set +e
-		fsck_out="$(timeout "$FSCK_TIMEOUT" fsck.vfat -a "$part" 2>&1)"
-		fsck_rc=$?
-		set -e
-		if (( fsck_rc <= 1 )); then
-			log "Info: fsck repaired '$part' ($(since_start)ms)"
-		elif [ ! -b "$part" ]; then
-			# Pulled mid-check. Not damage, and not worth an incident: the
-			# remove event for it is already queued.
-			log "Info: '$part' disappeared during fsck (rc=$fsck_rc)"
-			return 0
-		else
-			log "Error: fsck.vfat rc=$fsck_rc on '$part': $fsck_out"
-			# Hand the failure to usb_service, which owns the incident bus.
-			{
-				echo "partition: $part"
-				echo "fsck.vfat rc=$fsck_rc"
-				echo "$fsck_out"
-			} > "$FSCK_ERROR" || log "Warning: could not write '$FSCK_ERROR'"
-		fi
+		log "Info: dirty bit set on '$part'; mounting without fsck ($(since_start)ms)"
+	else
+		log "Info: dirty bit clear on '$part' ($(since_start)ms)"
 	fi
 
 	mkdir -p "$MOUNTPOINT"

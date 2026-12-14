@@ -415,7 +415,7 @@ log_startup_step("mpd library scan")
 # start-up blink is accepted while the stick may still be on its way. The USB
 # service's first message replaces it: within a second when the stick is
 # already mounted or plainly absent, or once the boot-time mount has finished
-# (an fsck of a dirty stick can take a while). Until then usb_known is clear.
+# (a slow stick can take a few seconds). Until then usb_known is clear.
 usb_present = threading.Event()
 usb_present.set() # USB present to go over start-up sequence (will be updated after first message of USB service
 
@@ -1025,7 +1025,7 @@ class StateMachine:
         Same shape as _play_preset(): the LED blinks first, so a press during
         the start-up blink is visibly accepted, and keeps blinking until the
         music actually starts. Before the library is ready there is nothing to
-        play from -- on a cold boot the stick may still be in fsck -- and
+        play from -- on a cold boot the stick may not be mounted yet -- and
         play() would load an empty preset or a queue whose files are not there.
         """
         leds.control_blinking_led(LED_PLAY, STARTUP_BLINK_CYCLE)
@@ -1106,7 +1106,7 @@ class StateMachine:
         leds.control_blinking_led(led, STARTUP_BLINK_CYCLE)
 
         # Before the library is ready there is nothing to ask: presets.json
-        # lives on the stick, which on a cold boot may still be in fsck, and
+        # lives on the stick, which on a cold boot may not be mounted yet, and
         # every question below would come back as "empty preset". Wait for it
         # with the LED blinking, rather than announce something untrue.
         if retry_if_not_ready and not mpd_control.wait_for_library(0):
