@@ -212,6 +212,17 @@ part_identity() {
 	printf '%s %s' "$node" "$seq"
 }
 
+# True if the stick is mounted read-only.
+#
+# The mount is made read-write, so read-only means the kernel switched it after
+# hitting damage (errors=remount-ro in USB_MOUNT_OPTIONS). It is only logged:
+# this script never remounts a stick read-write. Playback keeps reading from it.
+mount_is_ro() {
+	local opts
+	opts="$(findmnt -n -o OPTIONS --mountpoint "$MOUNTPOINT" 2>/dev/null || true)"
+	[[ ",$opts," == *,ro,* ]]
+}
+
 # Detach the mount without touching the device.
 #
 # Only ever called when the mounted stick is gone (or is a different attach of
@@ -347,6 +358,9 @@ mount_partition() {
 	rm -f "$MONITOR"
 	touch "$MONITOR"
 	log "Success: mounted '$part' at '$MOUNTPOINT' as '$(cat "$IDENTITY")' ($(since_start)ms)"
+	if mount_is_ro; then
+		log "Warning: '$part' came up read-only; leaving it read-only"
+	fi
 
 	# A successful mount is not a healthy filesystem - see log_kernel_messages.
 	log_kernel_messages "$kmark" "$(basename "$part")"
@@ -399,6 +413,14 @@ if mountpoint -q "$MOUNTPOINT" 2>/dev/null; then
 	if [ -n "$WANT" ] && [ "$WANT" = "$HAVE" ]; then
 		# The mounted stick is the one plugged in. Also the normal outcome of
 		# duplicate add/change events and of the boot/udev double run.
+		#
+		# Left exactly as it is, also when the kernel has switched it to
+		# read-only after hitting damage: never remount it read-write
+		# (issue #582). Writing to a damaged FAT spreads the damage, and the
+		# music plays from a read-only stick just as well.
+		if mount_is_ro; then
+			log "Warning: '$MOUNTPOINT' is read-only (kernel switched it after an error); leaving it read-only"
+		fi
 		[ -e "$MONITOR" ] || touch "$MONITOR"
 		log "Info: '$MOUNTPOINT' already mounted from '$HAVE'; nothing to do ($(since_start)ms)"
 		exit 0
