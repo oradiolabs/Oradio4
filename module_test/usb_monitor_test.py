@@ -14,6 +14,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Main"))
 
@@ -150,6 +151,16 @@ class TallyTest(unittest.TestCase):
         tally = M.ErrorTally(self.state, self.usb_log)
         self.assertEqual(tally.counts, {})
         self.assertIsNone(tally.cursor)
+
+    def test_save_failure_warned_once(self) -> None:
+        """A state file that cannot be written is warned about once, not at every save."""
+        tally = M.ErrorTally(os.path.join(self.tmp, "missing", "state.json"), self.usb_log)
+        with mock.patch.object(M.oradio_log, "warning") as warning:
+            for cursor in ("c1", "c2", "c3"):
+                tally.set_cursor(cursor)
+                tally.save()
+        self.assertEqual(warning.call_count, 1)
+        self.assertEqual(tally.cursor, "c3")
 
 
 class _FakeMPDService:  # pylint: disable=too-few-public-methods

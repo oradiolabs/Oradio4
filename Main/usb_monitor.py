@@ -57,6 +57,7 @@ Created on December 15, 2026
     Every sd* device is taken to be the stick: on an Oradio the SD card is
     mmcblk0 and the stick is the only USB storage device.
 """
+import atexit
 import json
 import re
 from os import read, replace, set_blocking
@@ -201,6 +202,7 @@ class ErrorTally:
         self.cursor: str | None = None
         self._dirty = False
         self._log_failed = False
+        self._save_failed = False
         self._load()
 
     def _load(self) -> None:
@@ -229,8 +231,14 @@ class ErrorTally:
                                "cursor": self.cursor}, file)
                 replace(tmp, self._state_file)
                 self._dirty = False
+                self._save_failed = False
             except OSError as ex_err:
-                oradio_log.warning("Could not save '%s': %s", self._state_file, ex_err)
+                # Once per run of failures, not at every poll: outside
+                # oradio.service /run/oradio may not exist, and then every
+                # save fails. The state is still kept in memory.
+                if not self._save_failed:
+                    oradio_log.warning("Could not save '%s': %s", self._state_file, ex_err)
+                    self._save_failed = True
 
     def set_cursor(self, cursor: str) -> None:
         """
@@ -352,6 +360,12 @@ class USBMonitor(ThreadTemplate):
         self._journal_buffer = b""
         self._control_lock = Lock()
         self._stop_requested = False
+
+        # Stop journalctl when the process exits without stop(), as a module
+        # test or a hand-started Oradio does. Under oradio.service systemd ends
+        # it with the service anyway; elsewhere 'journalctl -f' would linger
+        # until the next kernel message hits the closed pipe.
+        atexit.register(self._stop_journal)
 
 ##### Kernel log ##########################################
 
