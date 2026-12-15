@@ -51,7 +51,6 @@ from messaging import (
     USB_ABSENT,
     USB_PRESENT,
     USB_FILE_FAILED,
-    USB_FSCK_FAILED,
     USB_WIFI_DEFERRED_FAILED,
     USB_START_FAILED,
     USB_STOPPED,
@@ -65,17 +64,6 @@ from constants import USB_MOUNT_POINT
 ##### LOCAL constants #####################################
 # Directory watched by the observer for filesystem events
 USB_STATEPATH = "/run"
-
-# Written by usb-drive.sh when fsck.vfat reported damage it could not repair,
-# and removed again once the incident has been published. Holds fsck's own
-# output, so the incident carries what was wrong rather than only that
-# something was.
-#
-# A file rather than a direct call because the repair runs in a shell script
-# started by udev, which has no way to reach the incident bus. The observer
-# below already watches this directory for USB_STATEFILE, so the notification
-# costs nothing extra.
-USB_FSCK_ERROR_FILE = "/run/usb_fsck_error"
 
 # Marker file managed by udev to signal USB drive presence:
 #   created  → ORADIO USB drive has been mounted
@@ -220,8 +208,8 @@ class USBObserver(FileSystemEventHandler):
                 # never seen.
                 self._publish_present()
             elif usb_mount_pending():
-                # Cold boot with the mount still in progress (fsck of a dirty
-                # stick, a slow stick, udev still coldplugging). Publish
+                # Cold boot with the mount still in progress (a slow stick,
+                # udev still coldplugging). Publish
                 # nothing yet: on_created() reports the stick when it is
                 # mounted, and the waiter reports it absent if it never is.
                 oradio_log.info("USB not mounted yet, mount in progress: waiting before reporting")
@@ -262,9 +250,8 @@ class USBObserver(FileSystemEventHandler):
             self.resync()
 
     def _publish_present(self) -> None:
-        """Report fsck damage, announce the drive, and import WiFi credentials."""
+        """Announce the drive and import WiFi credentials."""
         with self._state_lock:
-            self.report_fsck_error()
             Commands.publish(CommandMessage(USB_SOURCE, USB_PRESENT))
             self._published = USB_PRESENT
             self._start_wifi_import()
@@ -513,42 +500,6 @@ class USBObserver(FileSystemEventHandler):
             Incidents.publish(IncidentMessage(USB_SOURCE, USB_FILE_FAILED))
 
 ##### Public API ##########################################
-
-    def report_fsck_error(self) -> None:
-        """
-        Publish an incident if usb-drive.sh left one behind, then clear it.
-
-        fsck.vfat runs before every mount of a dirty filesystem, which on an
-        Oradio is every boot -- the power is pulled to switch it off, so the
-        dirty bit is routine. Clearing that flag is not worth reporting. This
-        is the other case: fsck exited above 1, meaning it found damage it
-        could not put right, and that is worth knowing about because a drive
-        in that state tends to get worse.
-
-        The file is removed after reading, so one occurrence is one incident.
-        Failing to remove it would mean reporting the same damage on every
-        subsequent mount, so that failure is itself logged.
-        """
-        if not path.isfile(USB_FSCK_ERROR_FILE):
-            return
-
-        try:
-            with open(USB_FSCK_ERROR_FILE, encoding="utf-8", errors="replace") as file:
-                detail = file.read().strip()
-        except OSError as ex_err:
-            detail = f"could not read {USB_FSCK_ERROR_FILE}: {ex_err}"
-
-        oradio_log.error("USB filesystem check reported unrepaired errors: %s", detail)
-
-        # details= explicitly: the automatic capture would record this
-        # watchdog thread's call stack, which says nothing. What fsck said
-        # is the whole story.
-        Incidents.publish(IncidentMessage(USB_SOURCE, USB_FSCK_FAILED, details=detail))
-
-        try:
-            remove(USB_FSCK_ERROR_FILE)
-        except OSError as ex_err:
-            oradio_log.error("Could not remove '%s': %s", USB_FSCK_ERROR_FILE, ex_err)
 
     def resync(self) -> None:
         """

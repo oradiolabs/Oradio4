@@ -38,6 +38,7 @@ from backlight_service import Backlighting
 from volume_control import VolumeControl
 from log_monitor import LogHealthMonitor
 from rpi_monitor import RPiThrottlingMonitor
+from usb_monitor import USBMonitor
 from utilities import (
     fatal_exit,
     is_service_activating,
@@ -61,7 +62,9 @@ from messaging import (
     SOUND_SOURCE, SOUND_MISSING_DIR, SOUND_MISSING_FILE, SOUND_PLAYBACK_FAILED,
     THROTTLING_SOURCE, THROTTLING_START_FAILED, THROTTLING_THROTTLED, THROTTLING_STOPPED,
     POWER_UNDERVOLTAGE,
-    USB_SOURCE, USB_FILE_FAILED, USB_FSCK_FAILED, USB_WIFI_DEFERRED_FAILED, USB_EVENT_FAILED, USB_START_FAILED, USB_STOPPED,
+    USB_SOURCE, USB_FILE_FAILED, USB_WIFI_DEFERRED_FAILED, USB_EVENT_FAILED, USB_START_FAILED, USB_STOPPED,
+    USB_STICK_FS_ERROR, USB_STICK_IO_ERROR, USB_STICK_READ_ONLY, USB_STICK_RESET, USB_STICK_MPD_ERROR,
+    USB_MONITOR_START_FAILED, USB_MONITOR_STOPPED,
     VOLUME_SOURCE, VOLUME_START_FAILED, VOLUME_SET_FAILED, VOLUME_STOPPED,
     WEB_SOURCE, WEB_SERVER_FAILED, WEB_START_FAILED, WEB_STOP_FAILED,
     INCIDENT_SOURCE, INCIDENT_RECOVERED, INCIDENT_POWER_ERROR,
@@ -764,12 +767,6 @@ class IncidentHandler(MessageHandlerTemplate):
             # the mount point and publishing that resynchronises the two without
             # waiting for the user to pull the drive and put it back.
             republish_usb_state()
-        elif incident.message == USB_FSCK_FAILED:
-            # NO MITIGATION: reporting it IS the mitigation.
-            #   fsck has already had its turn, and anything further needs the
-            #   drive in a PC. The value is knowing: a drive reaching this state
-            #   tends to do it again.
-            pass
         elif incident.message == USB_WIFI_DEFERRED_FAILED:
             # NO MITIGATION: reporting it IS the mitigation.
             #   The file is valid and still on the drive; NetworkManager simply
@@ -821,6 +818,26 @@ class IncidentHandler(MessageHandlerTemplate):
             # nothing.
             self._restart_subsystem("USB observer", USBService)
             republish_usb_state()
+        elif incident.message in (USB_STICK_FS_ERROR, USB_STICK_IO_ERROR, USB_STICK_READ_ONLY,
+                                  USB_STICK_RESET, USB_STICK_MPD_ERROR):
+            # NO MITIGATION: reporting it IS the mitigation (issue #582, decision 13).
+            #   An error on the stick itself. Nothing here can repair it: fsck at
+            #   mount is what damaged sticks (R1), and a read-only stick is never
+            #   remounted read-write (R2). MPD keeps playing what it can read.
+            #   The incident is information for deciding on scenario K, not a
+            #   request for a service action. usb_monitor sends one per
+            #   kind per boot; how often it recurred is counted in usb.log.
+            pass
+        elif incident.message in (USB_MONITOR_START_FAILED, USB_MONITOR_STOPPED):
+            # MITIGATION: start the monitor again.
+            #
+            # START_FAILED is setup() failing, STOPPED is restart_on_crash giving
+            # up, usually because journalctl keeps ending. Without the monitor
+            # stick errors are no longer reported; playback does not depend on
+            # it. The restart budget keeps a monitor that cannot run from
+            # looping, and it continues from its saved cursor, so nothing is
+            # counted twice.
+            self._restart_subsystem("USB monitor", USBMonitor)
         else:
             oradio_log.error("Unhandled USB incident: '%s'", incident.message)
 

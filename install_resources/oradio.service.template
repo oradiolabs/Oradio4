@@ -91,6 +91,15 @@ ExecStartPre=/usr/local/sbin/oradio-prestart.sh
 User=PLACEHOLDER_USER
 Group=PLACEHOLDER_GROUP
 
+# /run/oradio: runtime state of the Oradio process itself, owned by
+# PLACEHOLDER_USER, which cannot create files in /run. In RAM and emptied by a
+# reboot, so it lives exactly one boot. Preserve=yes keeps it across a restart
+# of this service, which is what usb_monitor.py needs to report each kind of
+# stick error once per boot. The USB flags usb-drive.sh writes as root stay in
+# /run: they belong to the mount, not to this service.
+RuntimeDirectory=oradio
+RuntimeDirectoryPreserve=yes
+
 # Keeps the traceback of a run that failed, as traceback1.log, and the failure
 # before it as traceback2.log.
 #

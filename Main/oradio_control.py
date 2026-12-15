@@ -43,6 +43,7 @@ from system_sounds import play_sound
 from incident_service import IncidentHandler
 from log_monitor import LogHealthMonitor
 from rpi_monitor import RPiThrottlingMonitor
+from usb_monitor import USBMonitor
 from power_service import get_power_status
 
 # Message identifiers
@@ -353,6 +354,11 @@ log_startup_step("throttling monitor")
 # Any incident starting log monitor is reported to and handled by IncidentHandler
 LogHealthMonitor().start()
 log_startup_step("log health monitor")
+
+# Errors on the USB stick go to usb.log and, once per kind per boot, to RMS
+# (issue #582, R4). Reporting only: the music never waits on this monitor.
+USBMonitor().start()
+log_startup_step("USB monitor")
 
 # Initialise MPD client.
 # Returns promptly even when mpd.service is not up yet: MPDService does not

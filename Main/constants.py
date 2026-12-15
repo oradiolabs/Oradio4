@@ -153,6 +153,7 @@ DNS_REDIRECT_CONF = _ENV["DNS_REDIRECT_CONF"]
 LOGGING_PATH = _ROOT / _ENV["LOG_DIR"]
 LOG_ORADIO   = _ENV["LOG_ORADIO"]
 LOG_RMS      = _ENV["LOG_RMS"]
+LOG_USB      = _ENV["LOG_USB"]
 
 ##### USB #################################################
 USB_MOUNT_POINT = _ENV["USB_MOUNT_POINT"]
