@@ -29,6 +29,7 @@ Created on January 17, 2025
         * Deferred start of a subsystem whose dependency is late (DeferredStarter)
         * systemd service restart, fatal process exit, log secret masking, USB write flush
 """
+import ctypes
 import json
 import socket
 import os
@@ -47,6 +48,7 @@ from log_service import oradio_log
 from constants import (
     YELLOW, NC,
     PRESETS_FILE,
+    USB_MOUNT_POINT,
     USB_SYSTEM,
 )
 
@@ -1280,22 +1282,68 @@ def _normalize_listname(raw_value) -> str:
     """
     return raw_value.strip() if isinstance(raw_value, str) and raw_value.strip() else ""
 
-def sync_usb(reason: str) -> None:
-    """
-    Force all buffered writes to disk and wait until they are done.
+# The C library, for syncfs(2): Python's os module has sync() and fsync() but
+# no syncfs(). glibc on Raspberry Pi OS has it (checked on an Oradio).
+_LIBC = ctypes.CDLL(None, use_errno=True)
 
-    Uses os.sync(), which covers the SD card as well; there is nothing to gain
-    from limiting it to the stick and the SD card has little pending anyway.
-    Blocks until the writes are complete, so call it from a thread nobody is
-    waiting on.
+def usb_read_only() -> bool:
+    """
+    Return True if the USB stick is mounted read-only.
+
+    The kernel switches the stick to read-only when it finds damage
+    (errors=remount-ro, issue #582 R2), so a failed save is usually this.
+
+    Returns:
+        True if the mount point is a read-only mount, False otherwise or when
+        it cannot be checked.
+    """
+    try:
+        return bool(os.statvfs(USB_MOUNT_POINT).f_flag & os.ST_RDONLY)
+    except OSError:
+        return False
+
+def sync_usb(reason: str) -> str | None:
+    """
+    Write the USB stick's buffered changes to the stick and wait until they are there.
+
+    Called right after every preset or playlist change (issue #582, R5,
+    decision 15), so a change the user saw saved survives a power cut that
+    comes after it. Only the stick is flushed, with syncfs(2), not every
+    filesystem as os.sync() does: faster, and no extra writes to the SD card.
+
+    syncfs(2) also reports a write the kernel could not complete (Linux 5.8
+    and later), so a stick that failed to take the data is noticed here.
+
+    Blocks until the writes are complete; a caller that waits on it, like a
+    save from the web interface, waits for the stick.
 
     Args:
-        reason: Short description for the log, e.g. "web interface stopped".
+        reason: Short description for the log, e.g. "preset saved".
+
+    Returns:
+        None when the writes reached the stick, otherwise why not, for the
+        caller to report.
     """
+    if not os.path.ismount(USB_MOUNT_POINT):
+        oradio_log.debug("No USB stick mounted; nothing to sync (%s)", reason)
+        return "USB stick not mounted"
+
     start = monotonic()
-    os.sync()
-    oradio_log.debug("Buffered writes flushed to disk (%s) in %.0f ms",
-                     reason, (monotonic() - start) * 1000)
+    try:
+        fd = os.open(USB_MOUNT_POINT, os.O_RDONLY | os.O_DIRECTORY)
+    except OSError as ex_err:
+        oradio_log.error("USB stick not synced (%s): %s", reason, ex_err)
+        return ex_err.strerror or str(ex_err)
+    try:
+        if _LIBC.syncfs(fd) != 0:
+            error = os.strerror(ctypes.get_errno())
+            oradio_log.error("USB stick not synced (%s): %s", reason, error)
+            return error
+    finally:
+        os.close(fd)
+
+    oradio_log.debug("USB stick synced (%s) in %.0f ms", reason, (monotonic() - start) * 1000)
+    return None
 
 def load_presets() -> dict[str, str]:
     """
@@ -1343,19 +1391,29 @@ def load_presets() -> dict[str, str]:
     oradio_log.debug("Presets loaded (case-insensitive): %s", presets_dict)
     return presets_dict
 
-def store_presets(presets: dict[str, str]) -> None:
+def store_presets(presets: dict[str, str]) -> str | None:
     """
     Save the provided presets dictionary to the presets.json file in the USB_SYSTEM folder.
 
     Args:
         presets (dict): Dictionary containing keys 'preset1', 'preset2', 'preset3' with playlist values.
+
+    Returns:
+        None when the presets are on the stick, otherwise why not, for the web
+        interface to show (issue #582, R5, decision 9).
     """
+    # Without a stick, USB_SYSTEM is a folder on the SD card: a save there
+    # would look successful and be gone as soon as a stick is mounted over it.
+    if not os.path.ismount(USB_MOUNT_POINT):
+        oradio_log.error("Presets cannot be saved: no USB stick mounted")
+        return "USB stick not mounted"
+
     # Ensure the USB_SYSTEM directory exists
     try:
         Path(USB_SYSTEM).mkdir(parents=True, exist_ok=True)
     except OSError as ex_err:
         oradio_log.error("Presets cannot be saved. Error: %s", ex_err)
-        return
+        return ex_err.strerror or str(ex_err)
 
     # Prepare the data to save, ensuring all expected keys exist.
     # Keys are already lowercase literals here, so no case normalization
@@ -1372,19 +1430,30 @@ def store_presets(presets: dict[str, str]) -> None:
     # mount the kernel may write that truncation out before the new contents.
     # A stick pulled in between would then hold an empty presets.json.
     # With the rename the stick holds either the old or the new file.
-    # No fsync here: sync_usb() runs when the web interface stops.
+    #
+    # No fsync of the file before the rename (decision 15): sync_usb() right
+    # after it writes everything out. FAT does not order the two, so a power
+    # cut during that sync can still leave an empty or garbled presets.json;
+    # load_presets() then reads three empty presets. Accepted for now; if R4
+    # incidents show it happening, fsync the file before the rename.
     tmp_file = PRESETS_FILE + ".tmp"
     try:
         with open(tmp_file, "w", encoding="utf-8") as file:
             json.dump(data_to_save, file, indent=4)
         os.replace(tmp_file, PRESETS_FILE)
-        oradio_log.debug("Presets '%s' successfully saved to %s", data_to_save, PRESETS_FILE)
     except OSError as ex_err:
         oradio_log.error("Failed to write presets to '%s'. Error: %s", PRESETS_FILE, ex_err)
         try:
             os.remove(tmp_file)
         except OSError:
             pass
+        return ex_err.strerror or str(ex_err)
+
+    error = sync_usb("presets saved")
+    if error:
+        return error
+    oradio_log.debug("Presets '%s' successfully saved to %s", data_to_save, PRESETS_FILE)
+    return None
 
 def input_prompt(prompt: str, cast: Callable[[str], T], default: T) -> T:
     """

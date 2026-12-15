@@ -980,8 +980,37 @@ class MPDControl(MPDService):
         _ = self._execute("clear")
         oradio_log.debug("Current playback queue cleared")
 
+    def _playlist_names(self) -> list[str] | None:
+        """
+        Return the names of MPD's stored playlists.
+
+        Returns:
+            The names, or None when MPD did not answer.
+        """
+        playlists = self._execute("listplaylists")
+        if playlists is None:
+            return None
+        return [
+            str(entry["playlist"])
+            for entry in playlists
+            if isinstance(entry, dict) and entry.get("playlist")
+        ]
+
+    def _playlist_length(self, playlist: str) -> int | None:
+        """
+        Return how many entries a stored playlist has.
+
+        Args:
+            playlist: Name of the playlist.
+
+        Returns:
+            The number of entries, or None when MPD did not answer.
+        """
+        items = self._execute("listplaylist", playlist)
+        return None if items is None else len(items)
+
     @_sequence
-    def add(self, playlist: str, song: str | None) -> None:
+    def add(self, playlist: str, song: str | None) -> str | None:     # pylint: disable=too-many-return-statements
         """
         Create a playlist if it does not exist, and optionally add a song to it.
 
@@ -989,26 +1018,36 @@ class MPDControl(MPDService):
         Creates a new playlist if it does not already exist.
         Adds the specified song if provided and the file exists in USB_MUSIC.
 
+        Each change is checked by reading the playlist back (issue #582, R5):
+        MPD rejects an edit it cannot write -- a read-only stick, a stick
+        that is gone -- and _execute() answers None for both a failure and a
+        command that returns nothing, so only the result tells them apart.
+
         Args:
             playlist: Name of the playlist to create or modify.
             song: Song filename to add. If None, only the playlist is created.
+
+        Returns:
+            None on success, otherwise why it failed, for the web interface.
+            Writing the change to the stick is the caller's job (sync_usb()),
+            outside the MPD sequence lock.
         """
         if not isinstance(playlist, str) or not playlist.strip():
             oradio_log.error("Playlist name cannot be empty or invalid: %s", playlist)
-            return
+            return "invalid playlist name"
 
         playlist = playlist.strip()
 
-        playlists = self._execute("listplaylists") or []
-        playlist_names = [
-            entry.get("playlist")
-            for entry in playlists
-            if isinstance(entry, dict) and entry.get("playlist")
-        ]
+        playlist_names = self._playlist_names()
+        if playlist_names is None:
+            return "MPD did not answer"
 
         if playlist not in playlist_names:
             oradio_log.debug("Creating playlist '%s'", playlist)
             self._create_empty_playlist(playlist)
+            if playlist not in (self._playlist_names() or []):
+                oradio_log.error("Playlist '%s' could not be created", playlist)
+                return "playlist could not be created"
             oradio_log.debug("Playlist '%s' created", playlist)
         else:
             oradio_log.debug("Playlist '%s' already exists", playlist)
@@ -1016,73 +1055,79 @@ class MPDControl(MPDService):
         if song:
             if not isinstance(song, str) or not song.strip():
                 oradio_log.error("Invalid song name: %r", song)
-                return
+                return "invalid song name"
 
             song      = song.strip()
             song_path = path.join(USB_MUSIC, song)
 
             if not path.isfile(song_path):
                 oradio_log.error("Song file does not exist: %s", song_path)
-                return
+                return "song not found on the USB stick"
 
+            before = self._playlist_length(playlist)
             _ = self._execute("playlistadd", playlist, song)
 
-            # Force MPD to sync its in-memory and on-disk playlist state.
-            # NOTE: MPD's own playlist commands read-modify-write the .m3u file
-            # to disk synchronously on each call, so this extra round-trip
-            # shouldn't be necessary per MPD's documented behavior. It's kept
-            # here because removing it was observed to cause stale
-            # reads -- possibly USB/filesystem write-cache timing rather than
-            # an MPD-side cache. Left in place until that's confirmed; see if
-            # it can be dropped after testing direct-from-disk reads
-            # immediately after playlistadd/playlistdelete.
-            _ = self._execute("listplaylistinfo", playlist)
+            # Reading the playlist back is also the check that the song was
+            # added. It used to be a separate listplaylistinfo, kept because
+            # dropping it was once observed to cause stale reads.
+            after = self._playlist_length(playlist)
+            if before is None or after != before + 1:
+                oradio_log.error("Song '%s' could not be added to playlist '%s'", song, playlist)
+                return "song could not be added"
 
             oradio_log.debug("Song '%s' added to playlist '%s'", song, playlist)
+        return None
 
     @_sequence
-    def remove(self, playlist: str, song: str | None) -> None:
+    def remove(self, playlist: str, song: str | None) -> str | None:  # pylint: disable=too-many-return-statements
         """
         Remove a song from a playlist or delete the entire playlist.
 
         If song is None, removes the entire playlist.
         If song is provided, removes it from the playlist if found.
-        Logs appropriate messages if the playlist or song does not exist.
+        A playlist or song that is not there is already removed: not an error.
+        Each change is checked by reading the playlist back; see add().
 
         Args:
             playlist: Name of the playlist to modify.
             song: Song to remove. If None, deletes the entire playlist.
+
+        Returns:
+            None on success, otherwise why it failed, for the web interface.
         """
         if not isinstance(playlist, str) or not playlist.strip():
             oradio_log.error("Playlist name cannot be empty or invalid: %s", playlist)
-            return
+            return "invalid playlist name"
 
         playlist = playlist.strip()
 
         if not song:
             oradio_log.debug("Attempting to remove playlist '%s'", playlist)
-            playlists = self._execute("listplaylists") or []
-            playlist_names = [
-                entry.get("playlist")
-                for entry in playlists
-                if isinstance(entry, dict) and entry.get("playlist")
-            ]
+            playlist_names = self._playlist_names()
+            if playlist_names is None:
+                return "MPD did not answer"
 
-            if playlist in playlist_names:
-                _ = self._execute("rm", playlist)
-                oradio_log.debug("Playlist '%s' removed", playlist)
-            else:
+            if playlist not in playlist_names:
                 oradio_log.warning("Playlist '%s' does not exist", playlist)
-            return
+                return None
+
+            _ = self._execute("rm", playlist)
+            if playlist in (self._playlist_names() or [playlist]):
+                oradio_log.error("Playlist '%s' could not be removed", playlist)
+                return "playlist could not be removed"
+            oradio_log.debug("Playlist '%s' removed", playlist)
+            return None
 
         if not isinstance(song, str) or not song.strip():
             oradio_log.error("Invalid song name: %r", song)
-            return
+            return "invalid song name"
 
         oradio_log.debug("Attempting to remove song '%s' from playlist '%s'", song, playlist)
 
         song  = song.strip()
-        items = self._execute("listplaylist", playlist) or []
+        items = self._execute("listplaylist", playlist)
+        if items is None:
+            return "MPD did not answer"
 
         index = next(
             (
@@ -1095,16 +1140,17 @@ class MPDControl(MPDService):
 
         if index is None:
             oradio_log.warning("Song '%s' not found in playlist '%s'", song, playlist)
-            return
+            return None
 
         _ = self._execute("playlistdelete", playlist, index)
 
-        # Force MPD to sync its in-memory and on-disk playlist state.
-        # NOTE: see the matching comment in add() -- kept defensively pending
-        # confirmation of whether this is still needed.
-        _ = self._execute("listplaylistinfo", playlist)
+        # Read back, as in add(): also the check that the song was removed.
+        if self._playlist_length(playlist) != len(items) - 1:
+            oradio_log.error("Song '%s' could not be removed from playlist '%s'", song, playlist)
+            return "song could not be removed"
 
         oradio_log.debug("Song '%s' removed from playlist '%s'", song, playlist)
+        return None
 
 ##### Informative functions ###############################
 
