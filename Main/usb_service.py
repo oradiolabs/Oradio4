@@ -378,6 +378,35 @@ class USBObserver(FileSystemEventHandler):
         return "; ".join(errors) if errors else None
 
     @staticmethod
+    def _remove_wifi_file() -> None:
+        """
+        Remove the imported credentials file and write the removal to the stick.
+
+        Removed to prevent re-import and to avoid leaving sensitive data on the
+        removable drive.
+
+        OSError, not only FileNotFoundError and PermissionError: a stick the
+        kernel switched to read-only answers EROFS (issue #582, R6). The file
+        then stays and is imported again at every boot and insertion. That is
+        harmless -- networkmanager_add() updates the existing profile with the
+        same credentials -- so it is only reported, not prevented.
+        """
+        try:
+            remove(USB_WIFI_FILE)
+        except OSError as ex_err:
+            oradio_log.error("Failed to remove '%s': %s", USB_WIFI_FILE, ex_err)
+            Incidents.publish(IncidentMessage(
+                USB_SOURCE, USB_FILE_FAILED,
+                details=f"imported, but could not be removed: {ex_err.strerror or ex_err}",
+            ))
+            return
+        oradio_log.info("'%s' removed", USB_WIFI_FILE)
+        # The stick is mounted without sync, so the removal would sit in memory
+        # until the kernel writes it out. Force it now
+        if error := sync_usb("wifi credentials file removed"):
+            oradio_log.error("Removal of '%s' not written to the stick: %s", USB_WIFI_FILE, error)
+
+    @staticmethod
     def _import_usb_wifi_networks() -> None:
         """
         Import WiFi credentials from Wifi_invoer.json on the USB drive.
@@ -483,17 +512,7 @@ class USBObserver(FileSystemEventHandler):
                     ))
 
         if all_valid:
-            # Remove the credentials file to prevent re-import and to avoid
-            # leaving sensitive data on the removable drive
-            try:
-                remove(USB_WIFI_FILE)
-                oradio_log.info("'%s' removed", USB_WIFI_FILE)
-                # The stick is mounted without sync, so the removal would sit
-                # in memory until the kernel writes it out. Force it now
-                sync_usb("wifi credentials file removed")
-            except (FileNotFoundError, PermissionError) as ex_err:
-                oradio_log.error("Failed to remove '%s': %s", USB_WIFI_FILE, ex_err)
-                Incidents.publish(IncidentMessage(USB_SOURCE, USB_FILE_FAILED))
+            USBObserver._remove_wifi_file()
         else:
             # Leave the file in place so the user can correct the errors
             oradio_log.error("'%s' has errors, is not removed", USB_WIFI_FILE)

@@ -787,8 +787,10 @@ class IncidentHandler(MessageHandlerTemplate):
             #   valid entry. That is an nmcli failure wearing a USB incident's name, and
             #   the same reasoning as WIFI_NMCLI_FAILED applies -- one call that did not
             #   work, not NetworkManager being broken. The details say which of the six
-            #   it was, except for the two without details: the file could not be
-            #   removed, and the closing summary that the file has errors.
+            #   it was, except for the closing summary that the file has errors, which
+            #   has none. A file that was imported but could not be removed -- a
+            #   read-only stick (issue #582, R6) -- is imported again at the next
+            #   insertion, which is harmless: the profile is updated in place.
             pass
         elif incident.message in (USB_START_FAILED, USB_STOPPED):
             # MITIGATION: start the observer again.
