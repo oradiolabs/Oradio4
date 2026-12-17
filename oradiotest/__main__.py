@@ -61,7 +61,9 @@ def run_regression(args) -> int:
     groups = [["tests/simulated_oradio", "tests/self_test"]] + [[u] for u in UNIT_TESTS]
     exitcodes = []
     for nr, group in enumerate(groups):
-        command = [sys.executable, "-m", "pytest", "-p", "oradiotest.pytest_plugin", *group,
+        # -Xfrozen_modules=off: a debugger (Eclipse/PyDev, VS Code) can then set breakpoints in
+        # the standard library too, and does not warn about frozen modules.
+        command = [sys.executable, "-Xfrozen_modules=off", "-m", "pytest", "-p", "oradiotest.pytest_plugin", *group,
                    "--oradiotest-part", str(parts_folder / f"{nr}.json"),
                    "-q", "-rA" if args.verbose else "-rfE", "-p", "no:cacheprovider"]
         if coverage:
