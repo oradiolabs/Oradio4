@@ -37,7 +37,7 @@ if sys.version_info < MINIMUM:
     if sys.platform in _INSTALL:
         _lines += ["Installeer een nieuwere Python en maak de venv opnieuw, vanuit de map van de repo:",
                    *(f"    {line}" for line in _INSTALL[sys.platform]),
-                   "    rm -rf .venv && python3.13 -m venv .venv && source .venv/bin/activate",
+                   "    rm -rf ~/.venv && python3.13 -m venv ~/.venv && source ~/.venv/bin/activate",
                    "    pip install -r requirements-test.txt"]
     _lines.append("Andere systemen: zie 'Installing Python' in oradiotest/README.md.")
     sys.exit("\n".join(_lines))

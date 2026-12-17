@@ -321,7 +321,9 @@ Requirements:
 ### Installing Python
 
 oradiotest needs Python 3.11 or newer; with an older Python it stops with a message that shows
-the commands for macOS or Linux/WSL. Then make the venv again, from the folder of the repo:
+the commands for macOS or Linux/WSL. The venv is in your home folder (`~/.venv`, as on the Oradio),
+so it is never part of the repo. Make it again after installing a newer Python, from the folder of
+the repo:
 
 ```
 # macOS (Homebrew)
@@ -331,11 +333,11 @@ brew install python@3.13
 sudo add-apt-repository ppa:deadsnakes/ppa
 sudo apt install python3.13 python3.13-venv
 
-# Debian 12 or newer: the Python of the system is new enough
+# Debian 12 or newer, also Debian in WSL: the Python of the system is new enough
 sudo apt install python3 python3-venv
 
-# Then, on every system (with python3 instead of python3.13 on Debian)
-rm -rf .venv && python3.13 -m venv .venv && source .venv/bin/activate
+# Then, on every system (with python3 instead of python3.13 on Debian 12)
+rm -rf ~/.venv && python3.13 -m venv ~/.venv && source ~/.venv/bin/activate
 pip install -r requirements-test.txt
 ```
 
