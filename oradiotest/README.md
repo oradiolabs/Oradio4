@@ -308,7 +308,7 @@ they never go into a commit. With `--reports` they go to another folder.
 Requirements:
 
 - Linux, macOS or Windows with WSL (not a plain Windows command prompt), Python 3.11 or newer,
-  ssh and `pip install openpyxl pyyaml`. For the music overview the script installs reportlab
+  ssh and `pip install -r requirements-host.txt`. For the music overview the script installs reportlab
   itself the first time (with apt, or else with pip without sudo).
 - The Oradio is reachable over SSH. In WSL a .local name is looked up through Windows; when
   looking up does not work, pass the IP address with `--host`.
@@ -338,11 +338,18 @@ sudo apt install python3 python3-venv
 
 # Then, on every system (with python3 instead of python3.13 on Debian 12)
 rm -rf ~/.venv && python3.13 -m venv ~/.venv && source ~/.venv/bin/activate
-pip install -r requirements-test.txt
+pip install -r requirements-host.txt     # functioneel and eindcontrole, on a real Oradio
+pip install -r requirements-test.txt     # every suite, including the regression test
 ```
 
-`requirements-test.txt` covers all suites; for the functional test and the acceptance test only,
-`pip install openpyxl pyyaml` is enough.
+The requirements files build on each other:
+
+| File | For |
+|---|---|
+| `requirements.txt` | The Oradio itself: oradio_install.sh installs these on the Oradio |
+| `requirements-host.txt` | The suites on a real Oradio, from a host computer |
+| `requirements-test.txt` | Every suite, including the regression test (also the regression workflow) |
+| `requirements-dev.txt` | Developers and the lint workflow: also the debugger and the linters |
 
 ### Settings
 

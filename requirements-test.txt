@@ -1,11 +1,17 @@
-# For oradiotest: regression test (simulation), functional test and acceptance test.
-# The unit tests import the Oradio code, so its packages come along: one install for everything.
--r .github/workflows/oradio_modules.txt
+# For oradiotest: every suite, including the regression test on the simulated Oradio, which
+# imports the Oradio code. One install for everything; the regression workflow uses this file.
+# Only the suites on a real Oradio, from a host computer: requirements-host.txt is enough.
+-r requirements.txt
+-r requirements-host.txt
+# On the Oradio these come with apt (python3-jinja2, python3-requests, python3-watchdog) or with
+# Raspberry Pi OS (smbus2); here with pip, so the Oradio code can be imported.
+jinja2
+requests
+watchdog
+smbus2
 pytest
 pytest-cov
 pytest-playwright
 # Provides the base_url fixture; without it pytest-playwright uses its own, which pytest 10 refuses.
 pytest-base-url
-openpyxl
-pyyaml
 httpx

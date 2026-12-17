@@ -28,13 +28,13 @@ jobs:
           python-version-file: .python-version
 
       # -----------------------------------------------------------------------
-      # 3. Cache pip downloads (keyed on the requirements file)
+      # 3. Cache pip downloads (keyed on the requirements files)
       # -----------------------------------------------------------------------
       - name: Cache pip
         uses: actions/cache@v6
         with:
           path: ~/.cache/pip
-          key: pip-${{ runner.os }}-${{ hashFiles('.github/workflows/oradio_modules.txt', 'requirements-test.txt') }}
+          key: pip-${{ runner.os }}-${{ hashFiles('requirements*.txt') }}
           restore-keys: |
             pip-${{ runner.os }}-
 
@@ -56,11 +56,9 @@ jobs:
           python -m venv --system-site-packages ~/.venv
           source ~/.venv/bin/activate
           pip install --upgrade pip
-          pip install -r .github/workflows/oradio_modules.txt
-          # The test library imports pytest, pyyaml and openpyxl: pylint and mypy need them
-          pip install -r requirements-test.txt
-          # Linting / analysis tools
-          pip install pylint ruff mypy pycodestyle
+          # The Oradio packages, the test library (pylint and mypy need its imports), the
+          # debugger and the linting / analysis tools
+          pip install -r requirements-dev.txt
 
       # -----------------------------------------------------------------------
       # 6. Run all checks

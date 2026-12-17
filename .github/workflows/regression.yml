@@ -27,12 +27,12 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/pip
-          key: pip-arm-${{ hashFiles('.github/workflows/oradio_modules.txt', 'requirements-test.txt') }}
+          key: pip-arm-${{ hashFiles('requirements*.txt') }}
 
       - name: Packages
         run: |
           pip install --upgrade pip
-          pip install -r .github/workflows/oradio_modules.txt -r requirements-test.txt
+          pip install -r requirements-test.txt
 
       - name: Browser for the web tests
         run: playwright install --with-deps chromium
