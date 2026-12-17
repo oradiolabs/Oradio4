@@ -24,6 +24,7 @@ import json
 import re
 import shlex
 import time
+from typing import Any
 
 from oradiotest.patterns import matches
 from oradiotest.real_oradio import on_oradio
@@ -252,6 +253,7 @@ class Stick(Check):
         results, failed = parse_read_test(out, u["read_blocks"])
         total_bytes = sum(r["bytes"] for r in results)
         total_time = sum(r["duur_s"] for r in results)
+        evidence: dict[str, Any]
         evidence = {"meetpunten": results, "mislukt": failed,
                     "gemiddelde_MB_s": round(total_bytes / total_time / 1e6, 1) if total_time else None,
                     "gelezen_MB": round(total_bytes / 1e6), "testduur_s": duration}
