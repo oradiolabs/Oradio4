@@ -9,23 +9,44 @@ Oradio4 is the successor of [Oradio3](https://github.com/oradiolabs/Oradio3).
 It started as a copy of Oradio3 `main` at commit `084f719`, without its history.
 Oradio3 continues to exist and is maintained separately.
 
-### Working in the research phase
+### How we work: the test is the agreement
 
-- Each experiment lives in its own branch, named `exp/<topic>`.
-- Every pull request and every push to `main` runs the regression test
-  automatically (GitHub Actions, workflow `Regression`): the code from `Main/`
-  against a simulated Oradio, the unit tests and the self test of the test
-  library. A red result on a pull request shows what broke; when `main` turns
-  red, the workflow opens an issue "Regression test red on main" (or adds to the
-  one that is still open).
-- After a merge on `main`, the functional test on a real Oradio4 verifies that
-  `main` still installs and the Oradio4 starts and works.
-- The acceptance test of a produced Oradio4 runs from the tag of a release
-  (`vX.Y.Z`); a release tag is the approval of a version.
-- How to run the tests yourself and where a new test goes: see
-  [`tests/README.md`](tests/README.md) and [`oradiotest/README.md`](oradiotest/README.md).
-- Describe in each pull request what the experiment wanted to find out and what
-  it showed, also when the result is negative.
+There are no separate requirement or test-plan documents. The agreement about what
+Oradio4 does is the functional test itself. A wish goes from the longlist via one
+issue, one branch and one pull request to `main`; a verified `main` is a release.
+Why we work this way: see [Oradio4: De test is de afspraak](https://stichtingoradio.sharepoint.com/sites/StichtingOradioOneDrive/_layouts/15/Doc.aspx?sourcedoc=%7BF20BBF2D-F64E-494D-9086-1422879FC13F%7D) (in Dutch).
+The purpose, users, design principles and constraints of Oradio4 are in
+[Oradio4: Doel en uitgangspunten](https://stichtingoradio.sharepoint.com/:w:/r/sites/StichtingOradioOneDrive/Shared%20Documents/Docs_StichtingOradio/Oradio4/Oradio4_Doel_en_uitgangspunten_voorstel.docx?d=w3145fc81d46d41faa4314096826d5fa6&csf=1&web=1&e=2fbwOc)
+(in Dutch); the longlist works them out.
+
+1. **Pick.** Take an item from the longlist, a bug or an idea. Open an issue with the
+   *Change* template (or *Bug report*) and assign yourself.
+2. **Scope.** Two sentences in the issue: the problem we solve, and what we
+   deliberately do *not* do. In doubt? Ask for a reaction in the issue before building.
+3. **Build.** In your own branch, with AI where it helps. Keep it small: two pull
+   requests of a few days rather than one of a month.
+4. **Deliver.** The pull request holds the code *and* the functional test, new or
+   changed (see [`tests/README.md`](tests/README.md) and
+   [`oradiotest/README.md`](oradiotest/README.md)). The description follows the
+   pull request template: what changed, what the risk is and how to test it.
+   CI runs the lint check and the regression test (the code from `Main/` against a
+   simulated Oradio, the unit tests and the self test of the test library); a
+   colleague reviews, and a tester looks at the functional test.
+5. **Merge.** Green and approved goes to `main` (squash, with the title of the PR).
+   The regression test runs again on `main`; when it turns red, the workflow opens an
+   issue "Regression test red on main" (or adds to the one that is still open).
+6. **Verify.** After every merge a *Verify main* issue appears. A tester, or otherwise
+   any team member other than the maker, runs the functional tests on a real Oradio4
+   and closes the issue with the report; the report names the commit.
+   If the test fails because of one pull request: revert it and reopen its issue.
+   No single cause: open a bug issue, which starts again at step 1. After three days
+   without verification the team gets a reminder.
+7. **Release.** A verified `main` gets a tag (`vX.Y.Z`); the tag is the approval of
+   that version. The acceptance test of a produced Oradio4 runs from that tag (see
+   [`oradiotest/README.md`](oradiotest/README.md)).
+
+Research experiments may still live in an `exp/<topic>` branch (use the *Experiment*
+template); whatever goes to `main` follows the steps above.
 
 ## Installation
 
