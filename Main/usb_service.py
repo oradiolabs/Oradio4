@@ -51,7 +51,6 @@ from messaging import (
     USB_ABSENT,
     USB_PRESENT,
     USB_FILE_FAILED,
-    USB_FSCK_FAILED,
     USB_WIFI_DEFERRED_FAILED,
     USB_START_FAILED,
     USB_STOPPED,
@@ -65,17 +64,6 @@ from constants import USB_MOUNT_POINT
 ##### LOCAL constants #####################################
 # Directory watched by the observer for filesystem events
 USB_STATEPATH = "/run"
-
-# Written by usb-drive.sh when fsck.vfat reported damage it could not repair,
-# and removed again once the incident has been published. Holds fsck's own
-# output, so the incident carries what was wrong rather than only that
-# something was.
-#
-# A file rather than a direct call because the repair runs in a shell script
-# started by udev, which has no way to reach the incident bus. The observer
-# below already watches this directory for USB_STATEFILE, so the notification
-# costs nothing extra.
-USB_FSCK_ERROR_FILE = "/run/usb_fsck_error"
 
 # Marker file managed by udev to signal USB drive presence:
 #   created  → ORADIO USB drive has been mounted
@@ -99,8 +87,8 @@ HEALTH_CHECK_INTERVAL = 30
 USB_MOUNT_UNITS = "usb-drive*"
 
 # Upper bound on waiting for a mount that is on its way. Covers usb-drive.sh's
-# worst boot case: DEVICE_WAIT (5 s) plus FSCK_TIMEOUT (60 s), with slack for a
-# udev queue that is still busy coldplugging. Past this the stick is reported
+# worst boot case: DEVICE_WAIT (5 s) plus the mount, with ample slack for a
+# udev queue that is still busy coldplugging. usb-drive.sh no longer runs fsck. Past this the stick is reported
 # absent; if it does get mounted later, on_created() reports it present.
 USB_MOUNT_PENDING_TIMEOUT = 90
 
@@ -118,9 +106,9 @@ def usb_mount_pending() -> bool:
         which may be the stick, about to start a usb-drive@add instance).
 
     At a cold boot oradio_control starts before the stick is mounted: nothing
-    is ordered after usb-drive-boot.service, and a stick with its FAT dirty bit
-    set -- which is every stick after the power was pulled -- is checked with
-    fsck before it is mounted. "Not mounted" then does not mean "absent", and
+    is ordered after usb-drive-boot.service, and the stick may still be on its
+    way: found, probed and mounted by usb-drive.sh. "Not mounted" then does
+    not mean "absent", and
     reporting it as absent sends the Oradio to StateUSBAbsent for a stick that
     is in and arrives a few seconds later.
 
@@ -220,8 +208,8 @@ class USBObserver(FileSystemEventHandler):
                 # never seen.
                 self._publish_present()
             elif usb_mount_pending():
-                # Cold boot with the mount still in progress (fsck of a dirty
-                # stick, a slow stick, udev still coldplugging). Publish
+                # Cold boot with the mount still in progress (a slow stick,
+                # udev still coldplugging). Publish
                 # nothing yet: on_created() reports the stick when it is
                 # mounted, and the waiter reports it absent if it never is.
                 oradio_log.info("USB not mounted yet, mount in progress: waiting before reporting")
@@ -262,9 +250,8 @@ class USBObserver(FileSystemEventHandler):
             self.resync()
 
     def _publish_present(self) -> None:
-        """Report fsck damage, announce the drive, and import WiFi credentials."""
+        """Announce the drive and import WiFi credentials."""
         with self._state_lock:
-            self.report_fsck_error()
             Commands.publish(CommandMessage(USB_SOURCE, USB_PRESENT))
             self._published = USB_PRESENT
             self._start_wifi_import()
@@ -391,6 +378,35 @@ class USBObserver(FileSystemEventHandler):
         return "; ".join(errors) if errors else None
 
     @staticmethod
+    def _remove_wifi_file() -> None:
+        """
+        Remove the imported credentials file and write the removal to the stick.
+
+        Removed to prevent re-import and to avoid leaving sensitive data on the
+        removable drive.
+
+        OSError, not only FileNotFoundError and PermissionError: a stick the
+        kernel switched to read-only answers EROFS (issue #582, R6). The file
+        then stays and is imported again at every boot and insertion. That is
+        harmless -- networkmanager_add() updates the existing profile with the
+        same credentials -- so it is only reported, not prevented.
+        """
+        try:
+            remove(USB_WIFI_FILE)
+        except OSError as ex_err:
+            oradio_log.error("Failed to remove '%s': %s", USB_WIFI_FILE, ex_err)
+            Incidents.publish(IncidentMessage(
+                USB_SOURCE, USB_FILE_FAILED,
+                details=f"imported, but could not be removed: {ex_err.strerror or ex_err}",
+            ))
+            return
+        oradio_log.info("'%s' removed", USB_WIFI_FILE)
+        # The stick is mounted without sync, so the removal would sit in memory
+        # until the kernel writes it out. Force it now
+        if error := sync_usb("wifi credentials file removed"):
+            oradio_log.error("Removal of '%s' not written to the stick: %s", USB_WIFI_FILE, error)
+
+    @staticmethod
     def _import_usb_wifi_networks() -> None:
         """
         Import WiFi credentials from Wifi_invoer.json on the USB drive.
@@ -496,59 +512,13 @@ class USBObserver(FileSystemEventHandler):
                     ))
 
         if all_valid:
-            # Remove the credentials file to prevent re-import and to avoid
-            # leaving sensitive data on the removable drive
-            try:
-                remove(USB_WIFI_FILE)
-                oradio_log.info("'%s' removed", USB_WIFI_FILE)
-                # The stick is mounted without sync, so the removal would sit
-                # in memory until the kernel writes it out. Force it now
-                sync_usb("wifi credentials file removed")
-            except (FileNotFoundError, PermissionError) as ex_err:
-                oradio_log.error("Failed to remove '%s': %s", USB_WIFI_FILE, ex_err)
-                Incidents.publish(IncidentMessage(USB_SOURCE, USB_FILE_FAILED))
+            USBObserver._remove_wifi_file()
         else:
             # Leave the file in place so the user can correct the errors
             oradio_log.error("'%s' has errors, is not removed", USB_WIFI_FILE)
             Incidents.publish(IncidentMessage(USB_SOURCE, USB_FILE_FAILED))
 
 ##### Public API ##########################################
-
-    def report_fsck_error(self) -> None:
-        """
-        Publish an incident if usb-drive.sh left one behind, then clear it.
-
-        fsck.vfat runs before every mount of a dirty filesystem, which on an
-        Oradio is every boot -- the power is pulled to switch it off, so the
-        dirty bit is routine. Clearing that flag is not worth reporting. This
-        is the other case: fsck exited above 1, meaning it found damage it
-        could not put right, and that is worth knowing about because a drive
-        in that state tends to get worse.
-
-        The file is removed after reading, so one occurrence is one incident.
-        Failing to remove it would mean reporting the same damage on every
-        subsequent mount, so that failure is itself logged.
-        """
-        if not path.isfile(USB_FSCK_ERROR_FILE):
-            return
-
-        try:
-            with open(USB_FSCK_ERROR_FILE, encoding="utf-8", errors="replace") as file:
-                detail = file.read().strip()
-        except OSError as ex_err:
-            detail = f"could not read {USB_FSCK_ERROR_FILE}: {ex_err}"
-
-        oradio_log.error("USB filesystem check reported unrepaired errors: %s", detail)
-
-        # details= explicitly: the automatic capture would record this
-        # watchdog thread's call stack, which says nothing. What fsck said
-        # is the whole story.
-        Incidents.publish(IncidentMessage(USB_SOURCE, USB_FSCK_FAILED, details=detail))
-
-        try:
-            remove(USB_FSCK_ERROR_FILE)
-        except OSError as ex_err:
-            oradio_log.error("Could not remove '%s': %s", USB_FSCK_ERROR_FILE, ex_err)
 
     def resync(self) -> None:
         """

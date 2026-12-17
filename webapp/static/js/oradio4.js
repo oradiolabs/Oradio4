@@ -1082,10 +1082,13 @@ async function addCustomPlaylist()
 	// Set error template
 	const errorMessage = `Opslaan van speellijst '${playlist}' mislukt`;
 
-	// Add playlist on server
-	if (await modifyPlaylist("Add", playlist, null, errorMessage))
-		// new playlist is empty, so also clear the songs
-		customSongs.innerHTML = "";
+	// Add playlist on server. On failure modifyPlaylist() has already shown
+	// the error; the success message below must not replace it
+	if (!await modifyPlaylist("Add", playlist, null, errorMessage))
+		return;
+
+	// new playlist is empty, so also clear the songs
+	customSongs.innerHTML = "";
 
 	// Inform user
 	showNotification(customNotification, `<span class="success">Speellijst '${playlist}' is toegevoegd<br>Zoek liedjes en voeg toe met de <span class="icon-button save-button-tiny"></span>-knop</span>`);
@@ -1131,10 +1134,14 @@ async function delCustomPlaylist()
 	// Set error template
 	const errorMessage = `Verwijderen van speellijst '${playlist}' mislukt`;
 
-	// Remove (song from) playlist from server
-	if (await modifyPlaylist("Remove", playlist, null, errorMessage))
-		// playlist is gone, so also clear the songs
-		customSongs.innerHTML = "";
+	// Remove playlist from server. On failure modifyPlaylist() has already
+	// shown the error, and the playlist is still there: keep the input and the
+	// buttons page as they are.
+	if (!await modifyPlaylist("Remove", playlist, null, errorMessage))
+		return;
+
+	// playlist is gone, so also clear the songs
+	customSongs.innerHTML = "";
 
 	// Clear custom playlist input
 	customInput.value = "";

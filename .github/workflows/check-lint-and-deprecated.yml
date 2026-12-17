@@ -266,7 +266,38 @@ jobs:
         shell: bash
 
       # -----------------------------------------------------------------------
-      # 7. Upload the full result file for inspection (kept for 14 days)
+      # 7. Run the unit tests: every module_test file that imports unittest.
+      #    The other files in module_test are interactive tests for a Pi.
+      #    Also when the checks above failed, so both results are visible.
+      # -----------------------------------------------------------------------
+      - name: Run unit tests
+        if: success() || failure()
+        run: |
+          source ~/.venv/bin/activate
+          export PYTHONPATH="$GITHUB_WORKSPACE/Main:$GITHUB_WORKSPACE/module_test"
+          cd module_test
+
+          echo "### 🧪 Unit tests" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Test | Status |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+
+          failed=0
+          for test in $(grep -l '^import unittest' *.py); do
+            module="${test%.py}"
+            if python -m unittest "$module"; then
+              echo "| $module | ✅ Pass |" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "| $module | ❌ Fail |" >> "$GITHUB_STEP_SUMMARY"
+              failed=$((failed + 1))
+            fi
+          done
+
+          [ "$failed" -eq 0 ]
+        shell: bash
+
+      # -----------------------------------------------------------------------
+      # 8. Upload the full result file for inspection (kept for 14 days)
       # -----------------------------------------------------------------------
       - name: Upload analysis results
         if: always()
