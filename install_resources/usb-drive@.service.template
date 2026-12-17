@@ -58,7 +58,7 @@ ExecStart=/usr/local/sbin/usb-drive.sh %i
 # the unit forever - and it holds the script's lock while it does, so every
 # later add/remove queues behind it.
 # Covers usb-drive.sh's worst case: LOCK_WAIT (100s) queued behind another
-# instance, then FSCK_TIMEOUT (60s), then the mount.
+# instance, then DEVICE_WAIT and the mount. There is no fsck any more.
 TimeoutStartSec=240
 
 # No RemainAfterExit: the unit must be startable again for the next event. It

@@ -41,7 +41,9 @@ from starlette.responses import RedirectResponse
 
 #### Oradio modules #######################################
 from log_service import oradio_log
-from utilities import get_serial, load_presets, store_presets, mask_secrets, ThreadTemplate
+from utilities import (
+    get_serial, load_presets, store_presets, sync_usb, usb_read_only, mask_secrets, ThreadTemplate,
+)
 from wifi_service import get_wifi_networks, get_saved_network
 from wifi_listener import WIFI_INTERFACE
 from mpd_control import MPDControl
@@ -120,6 +122,42 @@ templates = Jinja2Templates(directory=web_path+"/templates")
 
 ##### Helpers #############################################
 
+class CommandFailed(Exception):
+    """
+    A valid command that could not be carried out.
+
+    Every handler reports a failure by raising: a ValueError for a request
+    that is wrong (HTTP 400), one of these for a request that is fine but could
+    not be done (status_code). execute() is the one place that turns either
+    into an HTTP answer, and a handler returns only data. The message is shown
+    by the page under its own "... mislukt" line for that action.
+    """
+    status_code = 500
+
+class SaveError(CommandFailed):
+    """A preset or playlist change that did not reach the USB stick (issue #582, R5, decision 9)."""
+    status_code = 500
+
+class Unavailable(CommandFailed):
+    """A subsystem the command needs is not running, e.g. the WiFi event listener."""
+    status_code = 503
+
+def _save_failed(reason: str) -> SaveError:
+    """
+    Build the SaveError for a failed save, in words the user can act on.
+
+    Args:
+        reason: Why the save failed, from store_presets(), MPDControl or sync_usb().
+
+    Returns:
+        The SaveError to raise.
+    """
+    if usb_read_only():
+        return SaveError("De USB-stick is alleen-lezen; wijzigingen kunnen niet worden opgeslagen")
+    if reason == "USB stick not mounted":
+        return SaveError("Er is geen USB-stick")
+    return SaveError(f"Opslaan op de USB-stick is mislukt ({reason})")
+
 def _get_sw_info() -> dict:
     """
     Read software version metadata from the version file.
@@ -194,17 +232,16 @@ def get_networks(_args: dict[str, Any] | None):
 
     Returns:
         A list of {"ssid": str, "type": "open" | "closed"} dicts as
-        returned by get_wifi_networks(), or a JSONResponse with status 503
-        if get_wifi_networks() has no list to report.
+        returned by get_wifi_networks().
+
+    Raises:
+        Unavailable: get_wifi_networks() has no list to report (HTTP 503).
     """
     networks = get_wifi_networks()
 
     if networks is None:
         oradio_log.error("WiFi event listener is not running; cannot serve the network list")
-        return JSONResponse(
-            status_code=503,
-            content={"message": "Wifi-netwerken zijn niet beschikbaar. Herstart de Oradio"},
-        )
+        raise Unavailable("Wifi-netwerken zijn niet beschikbaar. Herstart de Oradio")
 
     return networks
 
@@ -266,6 +303,9 @@ def save_preset(args: dict[str, Any] | None):
     Raises:
         ValueError: If args is None, either required key is missing, or
             the preset key is not one of the three recognised values.
+        SaveError: The presets did not reach the USB stick. The change is then
+            not published either: the Oradio would announce a preset that a
+            restart forgets.
     """
     preset = args.get("preset") if args else None
     if not preset:
@@ -292,7 +332,9 @@ def save_preset(args: dict[str, Any] | None):
     presets = load_presets()
     presets[preset] = playlist
     oradio_log.debug("Preset '%s' playlist changed to '%s'", preset, playlist)
-    store_presets(presets)
+    error = store_presets(presets)
+    if error:
+        raise _save_failed(error)
 
     oradio_log.debug("Send web service message: %s", preset_map[preset][preset_type])
     Commands.publish(CommandMessage(WEB_SOURCE, preset_map[preset][preset_type]))
@@ -354,6 +396,8 @@ def modify_playlist(args: dict[str, Any] | None):
     Raises:
         ValueError: If args is None, a required key is missing, or
             action is not "Add" or "Remove".
+        SaveError: MPD could not make the change, or it did not reach the USB
+            stick (issue #582, R5).
     """
     action = args.get("action") if args else None
     if not action:
@@ -380,7 +424,15 @@ def modify_playlist(args: dict[str, Any] | None):
         oradio_log.debug(msg_no_song, playlist)
     else:
         oradio_log.debug(msg_with_song, song, playlist)
-    func(playlist, song)
+    error = func(playlist, song)
+    if error:
+        raise _save_failed(error)
+
+    # Right after the change, outside MPD's sequence lock, so the playlist is
+    # on the stick before the page says it is (decision 15).
+    error = sync_usb("playlist changed")
+    if error:
+        raise _save_failed(error)
 
     return mpd_control.get_playlists()
 
@@ -479,7 +531,10 @@ def execute(request: ExecuteRequest):
         The handler's return value on success (type varies by command), or a
         JSONResponse with status 400 if the command name is unknown, a
         required argument is missing, or an argument for MPD contains a line
-        break (see _reject_line_breaks()).
+        break (see _reject_line_breaks()), or with the status of a
+        CommandFailed a handler raised: 500 for a preset or playlist change
+        that did not reach the USB stick (SaveError), 503 for a subsystem that
+        is not running (Unavailable).
     """
     oradio_log.info("Executing '%s' with args '%s'", request.cmd, mask_secrets(request.args))
 
@@ -508,6 +563,8 @@ def execute(request: ExecuteRequest):
         return result
     except ValueError as ex_err:
         return JSONResponse(status_code=400, content={"message": str(ex_err)})
+    except CommandFailed as ex_err:
+        return JSONResponse(status_code=ex_err.status_code, content={"message": str(ex_err)})
 
 ##### Oradio4 #############################################
 

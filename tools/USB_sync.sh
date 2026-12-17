@@ -304,6 +304,17 @@ fi
 # Set when fsck repaired the filesystem, so the run can report it at the end
 REPAIRED=false
 
+# Set when this run changed the stick's contents: a repair, or a sync that was
+# not a dry run. The Oradio's MPD database then no longer matches the stick.
+STICK_CHANGED=false
+
+# Where the Oradio remembers which stick its MPD database belongs to (issue
+# #582, R3; LIBRARY_STICK_FILE in Main/constants.py). Removed when the stick
+# changed, so the Oradio treats it as a new stick: it scans the preset folders
+# first instead of playing presets from a database that lists files the sync
+# just deleted.
+LIBRARY_STICK_FILE="$SCRIPT_DIR/../.mpd_library_stick"
+
 function report_repair {
 	echo
 	echo -e "${YELLOW}NOTE: the filesystem was repaired during this run${NC}"
@@ -397,6 +408,14 @@ function cleanup {
 		fi
 	else
 		echo "USB not remounted"
+	fi
+
+	# Before the services start again: the Oradio reads this file when it
+	# starts. See LIBRARY_STICK_FILE above
+	if ${STICK_CHANGED:-false} && [ -n "${LIBRARY_STICK_FILE:-}" ] && [ -f "$LIBRARY_STICK_FILE" ]; then
+		if rm -f "$LIBRARY_STICK_FILE"; then
+			echo " - Oradio will scan the preset folders before playing from the changed USB"
+		fi
 	fi
 
 	# Restart services in reverse stop order, rather than rebooting: it takes
@@ -568,22 +587,82 @@ fi
 # The USB is now unmounted: keep the flag file honest for as long as that lasts
 sudo rm -f "$USB_FLAG"
 
+# Run 'fsck.fat -n' on $DEVICE and sort out its result. Prints what fsck found,
+# leaving out the dirty bit, and returns:
+#   0  clean, or nothing but the dirty bit
+#   1  errors (printed)
+#   2  fsck could not check the filesystem (its output printed)
+#
+# The dirty bit alone is routine on an Oradio since issue #582 (R1): the stick is
+# mounted read-write without fsck, so every power cut leaves the bit set, and
+# fsck.fat -n then exits 1 although nothing is wrong (dosfstools 4.2). The kernel
+# sets the bit in the primary boot sector only, so it also shows as a difference
+# with the backup boot sector at offset 65 (0x41). Repairing that would run
+# fsck -a on every healthy stick and report a repair that was not one. Left as
+# it is: the next read-write mount sets the bit again anyway.
+function fat_check {
+	local out findings rc=0
+	out="$(sudo fsck.fat -n "$DEVICE" 2>&1)" || rc=$?
+	if [ "$rc" -ge 2 ]; then
+		printf '%s\n' "$out"
+		return 2
+	fi
+	findings="$(printf '%s\n' "$out" | grep -v -E \
+		-e '^fsck\.fat [0-9]' \
+		-e '^There are differences between boot sector and its backup\.$' \
+		-e '^This is mostly harmless\. Differences: \(offset:original/backup\)$' \
+		-e '^ +65:0[01]/0[01]$' \
+		-e '^ +Not automatically fixing this\.$' \
+		-e '^Dirty bit is set\. Fs was not properly unmounted' \
+		-e '^ +Automatically removing dirty bit\.$' \
+		-e '^Leaving filesystem unchanged\.$' \
+		-e ': [0-9]+ files, [0-9]+/[0-9]+ clusters$' \
+		-e '^[[:space:]]*$' || true)"
+	if [ "$rc" -eq 0 ] || [ -z "$findings" ]; then
+		return 0
+	fi
+	printf '%s\n' "$findings"
+	return 1
+}
+
 # Filesystem check
 echo "USB Health Check for $DEVICE"
 
 # 1. Quick scan (read-only)
-if sudo fsck.fat -n "$DEVICE"; then
+CHECK_RC=0
+CHECK_OUT="$(fat_check)" || CHECK_RC=$?
+if [ "$CHECK_RC" -eq 0 ]; then
 	echo -e "${GREEN}Quick scan: no errors found${NC}"
+elif [ "$CHECK_RC" -ge 2 ]; then
+	printf '%s\n' "$CHECK_OUT"
+	echo -e "${RED}Quick scan could not check $DEVICE${NC}"
+	exit 1
 else
-	echo -e "${YELLOW}Quick scan: errors found, trying to repair${NC}"
-	REPAIRED=true
+	printf '%s\n' "$CHECK_OUT"
+	echo -e "${YELLOW}Quick scan: errors found, scanning again before repairing${NC}"
 
-	# 2. Repair.
+	# 2. Second quick scan. A read error that comes and goes makes fsck see
+	# damage that is not there, and repairing that damages healthy files (the
+	# F1.6A simulation of issue #582). Repair only what two scans agree on.
+	RECHECK_RC=0
+	RECHECK_OUT="$(fat_check)" || RECHECK_RC=$?
+	if [ "$RECHECK_RC" -ne 1 ] || [ "$RECHECK_OUT" != "$CHECK_OUT" ]; then
+		[ "$RECHECK_RC" -eq 0 ] || printf '%s\n' "$RECHECK_OUT"
+		echo -e "${RED}The two scans disagree: the USB reads differently each time${NC}"
+		echo "Not repairing: a repair on unstable reads damages healthy files."
+		echo "The USB is probably failing: replace it."
+		exit 1
+	fi
+
+	# 3. Repair.
 	# No -f: in fsck.fat that means "salvage unused chains to files", not
 	# "force". Auto mode writes orphaned clusters to FSCK0000.REC at the volume
 	# root either way, so the flag only adds confusion. No -w either: -a already
 	# writes its corrections. Exit code 1 means errors were found and corrected;
 	# 2 or more means fsck could not proceed
+	echo -e "${YELLOW}Both scans found the same errors, repairing${NC}"
+	REPAIRED=true
+	STICK_CHANGED=true
 	sudo fsck.fat -a "$DEVICE" || rc=$?
 	rc=${rc:-0}
 	if [ "$rc" -ge 2 ]; then
@@ -591,8 +670,11 @@ else
 		exit 1
 	fi
 
-	# 3. Re-check (must be clean)
-	if ! sudo fsck.fat -n "$DEVICE"; then
+	# 4. Re-check (must be clean)
+	CHECK_RC=0
+	CHECK_OUT="$(fat_check)" || CHECK_RC=$?
+	if [ "$CHECK_RC" -ne 0 ]; then
+		printf '%s\n' "$CHECK_OUT"
 		echo -e "${RED}Errors found, please repair with (low level) format${NC}"
 		exit 1
 	fi
@@ -902,6 +984,9 @@ RCLONE_ARGS=(
 [[ -n "$DRYRUN_FLAG" ]] && RCLONE_ARGS+=("$DRYRUN_FLAG")
 
 SYNC_RC=0
+
+# From here the stick's contents can change, also when rclone fails halfway
+[[ -n "$DRYRUN_FLAG" ]] || STICK_CHANGED=true
 
 if $INTERACTIVE; then
 

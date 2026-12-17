@@ -35,6 +35,7 @@ from log_service import oradio_log
 from singleton import singleton
 from mpd_service import MPDService, MPD_HOST, MPD_PORT
 from utilities import ThreadTemplate
+from usb_monitor import report_mpd_error
 from messaging import (
     Incidents,
     IncidentMessage,
@@ -103,6 +104,11 @@ class _MPDMonitorWorker(ThreadTemplate):
         # Rebuilt from scratch in setup() at the start of every run.
         self._snapshot: dict[str, set] = defaultdict(set)
 
+        # Last 'error' from MPD's status that was passed to report_mpd_error().
+        # MPD keeps an error in its status until it is cleared, so every later
+        # event batch sees the same one again; only a new text is reported.
+        self._last_error = ""
+
 ##### Helpers #############################################
 
     def _build_initial_snapshot(self) -> None:
@@ -162,6 +168,7 @@ class _MPDMonitorWorker(ThreadTemplate):
         """
         self._snapshot = defaultdict(set)
         self._build_initial_snapshot()
+        self._last_error = ""
 
     def do_work(self) -> None:
         """
@@ -216,13 +223,21 @@ class _MPDMonitorWorker(ThreadTemplate):
             oradio_log.info("MPD event: %s → %s", event, detail)
 
         # Skip further processing if MPD has reported an error.
-        if status.get("error", ""):
+        error = status.get("error", "")
+        if error:
             oradio_log.error(
                 "MPD reported an error during events %s: %s",
-                ", ".join(events), status.get("error", ""),
+                ", ".join(events), error,
             )
+            # A file MPD could not open or decode is a USB stick error (issue
+            # #582, R4): counted in usb.log, reported to RMS once per boot.
+            # Only a new text: the same error stays in the status until cleared.
+            if error != self._last_error:
+                self._last_error = error
+                report_mpd_error(error)
             sleep(1)
             return
+        self._last_error = ""
 
         oradio_log.debug(
             "MPD state for events %s: %s",

@@ -1003,10 +1003,10 @@ class WebService:
                 Incidents.publish(IncidentMessage(WEB_SOURCE, WEB_STOP_FAILED))
                 status = False
 
-        # The web interface is the only thing that writes to the USB stick, and
-        # the stick is mounted without sync. Force its writes out now, so the
-        # stick has nothing pending once the user is done. Also when the server
-        # failed to stop: whatever it wrote so far still has to reach the stick.
+        # Every preset and playlist change is already synced right after it is
+        # made (issue #582, R5). This one is the safety net: whatever else the
+        # web interface wrote, also when the server failed to stop, reaches
+        # the stick before the user walks away.
         sync_usb("web interface stopped")
 
         if not self._remove_port_redirect():
