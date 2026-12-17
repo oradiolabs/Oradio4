@@ -4,7 +4,7 @@ herkomst: "eindcontrole Oradio3, stap 01"
 verwacht: >-
   Het serienummer uit het OTP-geheugen is 8 hexadecimale tekens.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 10
 
 uitvoering: tests/real_oradio/identity.py::check_connection_identity

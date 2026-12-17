@@ -5,7 +5,7 @@ verwacht: >-
   De USB-PD-chip meldt de spanning uit supply_voltage in de config, en er is geen onderspanning
   geweest.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 30
 
 uitvoering: tests/real_oradio/system.py::check_power

@@ -4,7 +4,7 @@ herkomst: "eindcontrole Oradio3, stap 01"
 verwacht: >-
   De Oradio is verbonden met het testnetwerk uit de config.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 13
 
 uitvoering: tests/real_oradio/identity.py::check_test_wifi

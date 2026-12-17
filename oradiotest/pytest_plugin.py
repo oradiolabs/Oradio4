@@ -18,7 +18,7 @@ Created on December 9, 2026
 @summary:       pytest plugin for the regression test: sets up the simulated Oradio, gives tests the
     building blocks as fixtures, and writes the outcomes for the report afterwards.
 
-    Loaded by 'python -m oradiotest run --suite regressie' (with -p). The runner runs every test
+    Loaded by 'python -m oradiotest run --suite regression' (with -p). The runner runs every test
     file of tests/unit/ in a pytest process of its own, because those files replace modules in
     sys.modules with stubs; every process writes a part, and the runner makes one report of them.
 

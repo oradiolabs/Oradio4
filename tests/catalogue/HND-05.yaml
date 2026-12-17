@@ -4,7 +4,7 @@ herkomst: "eindcontrole Oradio3, stap 13"
 verwacht: >-
   Een PDF met de muziek op de stick staat op de stick en in de rapportmap.
 
-suites: [eindcontrole]
+suites: [acceptance]
 volgorde: 990
 
 uitvoering: tests/real_oradio/handover.py::check_handover

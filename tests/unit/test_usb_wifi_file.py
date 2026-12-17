@@ -5,7 +5,7 @@ A stick the kernel switched to read-only answers EROFS when the imported
 Wifi_invoer.json is removed. That must be logged and reported as an incident,
 not escape from the import thread. No Pi, NetworkManager or stick is needed.
 
-Runs in the regression test (python -m oradiotest run --suite regressie), in a process
+Runs in the regression test (python -m oradiotest run --suite regression), in a process
 of its own. Alone, from the root of the repo:
     python -m pytest -p oradiotest.pytest_plugin tests/unit/test_usb_wifi_file.py
 """

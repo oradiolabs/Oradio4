@@ -4,7 +4,7 @@ herkomst: "eindcontrole Oradio3, stap 01"
 verwacht: >-
   Op het apparaat staat ~/Oradio4.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 0
 
 uitvoering: oradiotest/real_oradio/choose.py::choose_oradio

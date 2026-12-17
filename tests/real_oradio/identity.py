@@ -156,10 +156,10 @@ class Identity(RmsAccess):
     def check_software_version(self):
         """SW-01, with the version check_connection_identity read.
         A suite that requires a release (requires_release in oradiotest/suites.py, such as
-        eindcontrole): a release tag is the approval of a version. The Oradio must run exactly a
+        acceptance): a release tag is the approval of a version. The Oradio must run exactly a
         release tag, and the tests must come from a checkout of that same tag without local changes,
         with the shared settings of that tag (no --config that changes them).
-        Any other suite (such as functioneel) runs on whatever is being verified, often a fresh
+        Any other suite (such as functional) runs on whatever is being verified, often a fresh
         build of main, so the version and commit only have to be readable; they go into the report, with a remark when
         the tests come from another commit than the software on the Oradio."""
         version = self.run_data.get("softwareversie")
@@ -193,8 +193,8 @@ class Identity(RmsAccess):
                                 reason="de Oradio draait geen release (alleen een release-tag is goedgekeurd)", **evidence)
         elif tag != release or not clean:
             self.record_outcome(OUTCOME_SOFTWARE_VERSION, INCOMPLETE,
-                                reason=f"de tests komen niet van release {release}: draai de eindcontrole vanuit "
-                                f"een checkout van die tag zonder lokale wijzigingen (git checkout {release})",
+                                reason=f"de tests komen niet van release {release}: draai de eindcontrole "
+                                f"(--suite acceptance) vanuit een checkout van die tag zonder lokale wijzigingen (git checkout {release})",
                                 **evidence)
         elif deviating:
             self.record_outcome(OUTCOME_SOFTWARE_VERSION, INCOMPLETE,

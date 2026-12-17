@@ -39,9 +39,9 @@ class Suite:
 
 # Every suite, by the name used in the catalogue, on the command line and in the report.
 SUITES: dict[str, Suite] = {
-    "regressie": Suite("Regressietest", SIMULATION),
-    "functioneel": Suite("Functionele test", REAL_ORADIO),
-    "eindcontrole": Suite("Eindcontrole", REAL_ORADIO, role="productiemedewerker", requires_release=True),
+    "regression": Suite("Regressietest", SIMULATION),
+    "functional": Suite("Functionele test", REAL_ORADIO),
+    "acceptance": Suite("Eindcontrole", REAL_ORADIO, role="productiemedewerker", requires_release=True),
 }
 ON_ORADIO = tuple(name for name, s in SUITES.items() if s.where == REAL_ORADIO)
 ON_SIMULATION = tuple(name for name, s in SUITES.items() if s.where == SIMULATION)

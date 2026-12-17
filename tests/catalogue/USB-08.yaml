@@ -6,7 +6,7 @@ verwacht: >-
   ontbreekt en knippert de Stop-led; steek je hem terug, dan meldt hij dat de stick er is, zonder
   muziek te spelen.
 
-suites: [functioneel]
+suites: [functional]
 volgorde: 200
 
 voorwaarde: Op Preset 3 staat een werkende webradio, de testwifi heeft internet, en de Oradio speelt Preset 3

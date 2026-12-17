@@ -192,7 +192,7 @@ def _run(tmp_path, monkeypatch, suite: str) -> tuple[dict, FakeTester]:  # pylin
     return json.loads(path.read_text(encoding="utf-8")), tester
 
 
-@pytest.mark.parametrize("suite", ["functioneel", "eindcontrole"])
+@pytest.mark.parametrize("suite", ["functional", "acceptance"])
 @pytest.mark.check("TST-23")
 def test_full_run(tmp_path, monkeypatch, suite):
     report, tester = _run(tmp_path, monkeypatch, suite)
@@ -223,6 +223,6 @@ def test_full_run(tmp_path, monkeypatch, suite):
     # The parts that must always work also work on the fake Oradio
     for cid in ("ID-01", "ID-02", "ID-03", "SW-01", "SYS-02"):
         assert checks[cid]["status"] == PASSED, f"{cid}: {checks[cid]}"
-    if suite == "eindcontrole":
+    if suite == "acceptance":
         assert any("Oradio Identifier" in v for v in tester.questions), "de oplevering is niet gedraaid"
         assert "geheim123" not in json.dumps(report), "wachtwoord van de klantwifi in het rapport"

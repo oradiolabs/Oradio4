@@ -4,7 +4,7 @@ herkomst: "eindcontrole Oradio3, stap 12"
 verwacht: >-
   Na de test geen onderspanning, temperatuur binnen de grens en alle diensten actief.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 950
 
 uitvoering: tests/real_oradio/logs.py::check_system_after_test

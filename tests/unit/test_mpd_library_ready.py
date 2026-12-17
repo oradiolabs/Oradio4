@@ -6,7 +6,7 @@ needed. Checks that preset folders are scanned first, that a new stick waits onl
 for its preset folders, that a known stick never waits, and that the stick is
 remembered once the whole-stick scan is done.
 
-Runs in the regression test (python -m oradiotest run --suite regressie), in a process
+Runs in the regression test (python -m oradiotest run --suite regression), in a process
 of its own. Alone, from the root of the repo:
     python -m pytest -p oradiotest.pytest_plugin tests/unit/test_mpd_library_ready.py
 """

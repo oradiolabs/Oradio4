@@ -5,7 +5,7 @@ verwacht: >-
   Elke knop geeft een klik, de juiste led en (bij Play, 1, 2, 3) muziek; de log toont de knopdruk
   en de toestand.
 
-suites: [regressie, eindcontrole, functioneel]
+suites: [regression, acceptance, functional]
 volgorde: 60
 
 uitvoering:

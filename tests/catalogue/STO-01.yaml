@@ -4,7 +4,7 @@ herkomst: "eindcontrole Oradio3, stap 03"
 verwacht: >-
   Het root-bestandssysteem is schrijfbaar en heeft genoeg vrije ruimte.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 32
 
 uitvoering: tests/real_oradio/system.py::check_storage

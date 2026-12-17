@@ -4,9 +4,9 @@ One test library for the three tests of the Oradio4:
 
 | Suite | Where | Command |
 |---|---|---|
-| Regression test (`regressie`) | GitHub Actions or your own Linux machine, without an Oradio | `python -m oradiotest run --suite regressie` |
-| Functional test (`functioneel`) | The tester's laptop, with an Oradio on the network | `python -m oradiotest run --suite functioneel --host oradio.local` |
-| Acceptance test (`eindcontrole`) | Production workstation, with an Oradio on the network, from a checkout of the release tag | `git checkout vX.Y.Z`, then `python -m oradiotest run --suite eindcontrole --host oradio.local` |
+| Regression test (`regression`) | GitHub Actions or your own Linux machine, without an Oradio | `python -m oradiotest run --suite regression` |
+| Functional test (`functional`) | The tester's laptop, with an Oradio on the network | `python -m oradiotest run --suite functional --host oradio.local` |
+| Acceptance test (`acceptance`) | Production workstation, with an Oradio on the network, from a checkout of the release tag | `git checkout vX.Y.Z`, then `python -m oradiotest run --suite acceptance --host oradio.local` |
 
 The suite names, the content of the catalogue (`tests/catalogue/`) and of the known log messages,
 the questions to the tester and the reports are in Dutch, for the people who test and produce the
@@ -57,7 +57,7 @@ titel: Volumeknop regelt het volume
 verwacht: >-
   Draaien aan de knop verandert het mastervolume binnen het bereik, beide kanten op.
 
-suites: [regressie, eindcontrole, functioneel]
+suites: [regression, acceptance, functional]
 volgorde: 70
 
 uitvoering:
@@ -73,7 +73,7 @@ verwacht: >-
   Met een stick zonder ORADIO-label meldt de Oradio na het opstarten dat de USB-stick ontbreekt, en
   knippert de Stop-led.
 
-suites: [functioneel]
+suites: [functional]
 volgorde: 900
 
 voorwaarde: "Testschijf USB #2, schoongemaakt volgens PREP-03"
@@ -162,7 +162,7 @@ is tested:
 |---|---|---|
 | Doing, expecting, a log message, a command on the Oradio, a question to the tester | `stappen` in the YAML | USB-03, WEB-12 |
 | Calculation, repetition, waiting for a state, an external service | Code in `tests/real_oradio/<subject>.py`, pointed to by `uitvoering` | STK-04 read test, VOL-01 |
-| Behaviour that can be tested without hardware | A pytest test in `tests/simulated_oradio/`, pointed to by `uitvoering`; `regressie` added to suites | WEB-10, BTN-02 |
+| Behaviour that can be tested without hardware | A pytest test in `tests/simulated_oradio/`, pointed to by `uitvoering`; `regression` added to suites | WEB-10, BTN-02 |
 
 First look whether a check already does (almost) the same, and extend it. When a check with
 steps outgrows its form, move the steps to code; the ID and the file stay.
@@ -266,7 +266,7 @@ Both run the checks from `tests/catalogue/` with their suite, in the order of th
 3. **Acceptance test only**, and only when everything passed: the handover (customer wifi, RMS
    settings, music overview, test wifi).
 
-The USB read test (STK-04) and the handover (HND-01 to 05) have `eindcontrole` as their only
+The USB read test (STK-04) and the handover (HND-01 to 05) have `acceptance` as their only
 suite. The functional test then runs the checks with steps: USB-01 and USB-06 to 08 (stick out
 and in), WEB-02, WEB-10 and WEB-12 with a phone through OradioAP, and finally the checks that
 restart the Oradio with another stick (USB-03, USB-02, USB-04, USB-05; order 900 to 903; USB-05
@@ -297,9 +297,9 @@ then asks whether the collected test data should be cleaned up.
 All files of a run start with the same name, for example:
 
 ```
-reports/eindcontrole_47b1a5c3_20261206-141155.json / .txt / .xlsx
-reports/eindcontrole_47b1a5c3_20261206-141155_logs_voor_test.tar.gz   (only when the test did not pass)
-reports/eindcontrole_47b1a5c3_20261206-141155_Muziek_overzicht.pdf
+reports/acceptance_47b1a5c3_20261206-141155.json / .txt / .xlsx
+reports/acceptance_47b1a5c3_20261206-141155_logs_voor_test.tar.gz   (only when the test did not pass)
+reports/acceptance_47b1a5c3_20261206-141155_Muziek_overzicht.pdf
 ```
 
 `reports/` is in `.gitignore`: the reports hold serial numbers, addresses and handover data, so
@@ -338,11 +338,12 @@ sudo apt install python3 python3-venv
 
 # Then, on every system (with python3 instead of python3.13 on Debian 12)
 rm -rf ~/.venv && python3.13 -m venv ~/.venv && source ~/.venv/bin/activate
-pip install -r requirements-host.txt     # functioneel and eindcontrole, on a real Oradio
+pip install -r requirements-host.txt     # functional and acceptance, on a real Oradio
 pip install -r requirements-test.txt     # every suite, including the regression test
 ```
 
-The requirements files build on each other:
+Which file to install. `requirements-test.txt` includes `requirements.txt` and
+`requirements-host.txt`; `requirements-dev.txt` includes `requirements-test.txt`:
 
 | File | For |
 |---|---|

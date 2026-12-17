@@ -4,7 +4,7 @@ herkomst: "Herkomst onbekend"
 verwacht: >-
   Alle stappen zijn uitgevoerd; de run is niet gestopt of afgebroken.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 0
 
 uitvoering: oradiotest/real_oradio/run.py::run

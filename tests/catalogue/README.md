@@ -19,7 +19,7 @@ Checks of the test library itself (`TST-…`) are not here; they exist only as a
 3. Copy one of the templates below to `<ID>.yaml` in this folder.
 4. Fill it in, and choose how the check is tested: steps on a real Oradio, code in the acceptance
    test, a test against the simulation, or a combination.
-5. Run the regression test (`python -m oradiotest run --suite regressie`). TST-01 and TST-03
+5. Run the regression test (`python -m oradiotest run --suite regression`). TST-01 and TST-03
    report a wrong field, a missing test or a wrong link.
 
 ## Template: steps on a real Oradio
@@ -34,7 +34,7 @@ herkomst: "VS Oradio.xlsm (TC USB Disk)"   # optional: test plan, script or issu
 verwacht: >-
   Wat er moet gebeuren, in één of twee zinnen: de afspraak die de stappen samen controleren.
 
-suites: [functioneel]                # functioneel and/or eindcontrole
+suites: [functional]                # functional and/or acceptance
 volgorde: 200                        # 200 = after the code of the acceptance test,
                                      # 900+ = at the end (restarts the Oradio or swaps the stick)
 
@@ -85,7 +85,7 @@ verwacht: >-
   Wat er moet gebeuren, in één of twee zinnen. Noem waar de grens vandaan komt als die uit
   Main/ op de Oradio komt.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 33
 
 uitvoering: tests/real_oradio/system.py::check_name   # checks with the same method share it
@@ -103,7 +103,7 @@ titel: Korte titel, zoals hij in het rapport komt
 verwacht: >-
   Wat er moet gebeuren, in één of twee zinnen.
 
-suites: [regressie]
+suites: [regression]
 
 uitvoering: tests/simulated_oradio/test_buttons_and_leds.py::test_name
 ```
@@ -142,13 +142,13 @@ A comment above `id` is for the file as a whole; a comment above or after a fiel
 | `titel` | yes | Short; this is how the check appears in the report and the Excel export |
 | `herkomst` | no | Where the check comes from: the test script or test plan it was taken from, or "nieuw voor de Oradio4". Not in comments: the history of a check belongs here |
 | `verwacht` | yes | What must happen, in one or two sentences; with `stappen`, what the steps check together |
-| `suites` | yes | One or more suites from `oradiotest/suites.py`: `regressie`, `functioneel`, `eindcontrole` |
-| `volgorde` | with a suite on a real Oradio | Order on the Oradio (see Order); a check only in regressie has none |
-| `uitvoering` | with regressie, or with code on the Oradio | A test `tests/simulated_oradio/…py::function`, a method `tests/real_oradio/…py::method`, or a list. The framework itself records CON-01, ID-01, ID-02, CON-02 and RUN-01; those point to `oradiotest/real_oradio/` |
+| `suites` | yes | One or more suites from `oradiotest/suites.py`: `regression`, `functional`, `acceptance` |
+| `volgorde` | with a suite on a real Oradio | Order on the Oradio (see Order); a check only in regression has none |
+| `uitvoering` | with regression, or with code on the Oradio | A test `tests/simulated_oradio/…py::function`, a method `tests/real_oradio/…py::method`, or a list. The framework itself records CON-01, ID-01, ID-02, CON-02 and RUN-01; those point to `oradiotest/real_oradio/` |
 | `uitslag` | with code on the Oradio | The name under which the code records the outcome: `record_outcome(...)`. For example `Volume`. Not to be confused with `stappen`, the steps a tester goes through |
 | `na_geslaagde_test` | no | `true`: the code runs only after a test that passed completely (the handover, HND-01 to 05); every check of that code has it |
 | `voorwaarde`, `testdata` | no | With steps: what must be ready |
-| `stappen` | or `uitvoering` with code on the Oradio, with functioneel/eindcontrole | See below |
+| `stappen` | or `uitvoering` with code on the Oradio, with functional/acceptance | See below |
 
 Fields of a step: `doe` and `verwacht` (required), `vraag`, `log`, `binnen`, `herstart`, `actie`,
 and `uitvoer`. `log` is one message or a list, each a message of the log contract
@@ -185,10 +185,10 @@ The link between the catalogue and the code, guarded by regression test TST-03:
 - **A check of the test library itself** has an ID starting with `TST-`, no YAML, and lives in
   `tests/self_test/`. Its marker has only the ID, `@pytest.mark.check("TST-04")`; the title is in
   `tests/self_test/titles.yaml`.
-- A suite on the simulation (`regressie`) in suites goes with a pytest test in `uitvoering`, and
+- A suite on the simulation (`regression`) in suites goes with a pytest test in `uitvoering`, and
   that test has the marker with the same ID. Forget a YAML or mistype an ID, and the regression
   test turns red.
-- A suite on a real Oradio (`functioneel`, `eindcontrole`) in suites needs `stappen` or code on
+- A suite on a real Oradio (`functional`, `acceptance`) in suites needs `stappen` or code on
   the Oradio.
 - Every `uitvoering` in `tests/real_oradio/` or `oradiotest/real_oradio/` exists: the file, with the
   method in a class.

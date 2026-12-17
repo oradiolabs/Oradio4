@@ -5,7 +5,7 @@ verwacht: >-
   Na Stop en Play, en na draaien aan de volumeknop in rust, speelt de Oradio dezelfde speellijst van
   de stick verder; na Stop en Play speelt ook de webradio verder.
 
-suites: [functioneel]
+suites: [functional]
 volgorde: 200
 
 voorwaarde: >-

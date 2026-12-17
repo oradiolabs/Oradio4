@@ -4,7 +4,7 @@ herkomst: "eindcontrole Oradio3, stap 13"
 verwacht: >-
   Het wifinetwerk van de klant is opgeslagen op de Oradio. Alleen als de hele test geslaagd is.
 
-suites: [eindcontrole]
+suites: [acceptance]
 volgorde: 990
 
 uitvoering: tests/real_oradio/handover.py::check_handover

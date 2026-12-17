@@ -5,7 +5,7 @@ verwacht: >-
   Met een stick zonder ORADIO-label meldt de Oradio na het opstarten dat de USB-stick ontbreekt, en
   knippert de Stop-led.
 
-suites: [functioneel]
+suites: [functional]
 volgorde: 900                  # at the end: restarts the Oradio and swaps the stick
 
 voorwaarde: "Testschijf USB #2, schoongemaakt volgens PREP-03"

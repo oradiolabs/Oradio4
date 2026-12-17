@@ -8,7 +8,7 @@ restart, that journalctl's output is read without blocking, and that
 mpd_monitor reports a repeated MPD error only once. No Pi, journal, MPD or
 stick is needed.
 
-Runs in the regression test (python -m oradiotest run --suite regressie), in a process
+Runs in the regression test (python -m oradiotest run --suite regression), in a process
 of its own. Alone, from the root of the repo:
     python -m pytest -p oradiotest.pytest_plugin tests/unit/test_usb_monitor.py
 """

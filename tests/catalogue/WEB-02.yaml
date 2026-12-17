@@ -7,7 +7,7 @@ verwacht: >-
   Via het captive portal van OradioAP verbindt de Oradio met het gekozen wifinetwerk; hij meldt dat
   hij verbonden is, en de portal sluit.
 
-suites: [functioneel]
+suites: [functional]
 volgorde: 200
 
 voorwaarde: Houd Play lang ingedrukt tot de Play-led knippert (OradioAP actief); de telefoon is met OradioAP verbonden en de portal is open

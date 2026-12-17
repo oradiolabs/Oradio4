@@ -38,14 +38,14 @@ jobs:
         run: playwright install --with-deps chromium
 
       - name: Regression test on the simulated Oradio
-        run: python -m oradiotest run --suite regressie
+        run: python -m oradiotest run --suite regression
 
       - name: Summary
         if: always()
         run: |
           echo '### Regression test' >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
-          cat reports/regressie_*.txt >> "$GITHUB_STEP_SUMMARY" || echo "No report" >> "$GITHUB_STEP_SUMMARY"
+          cat reports/regression_*.txt >> "$GITHUB_STEP_SUMMARY" || echo "No report" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           if [ -f reports/coverage.md ]; then
             echo '<details><summary>Coverage per module (lowest first)</summary>' >> "$GITHUB_STEP_SUMMARY"
@@ -79,7 +79,7 @@ jobs:
             echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
             echo
             echo '```'
-            cat reports/regressie_*.txt 2>/dev/null || echo "No report"
+            cat reports/regression_*.txt 2>/dev/null || echo "No report"
             echo '```'
           } > issue.md
           # One open issue for a red main: add to it while it is open, instead of opening another

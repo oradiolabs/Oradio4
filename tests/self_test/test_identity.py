@@ -44,15 +44,15 @@ def test_software_commit(gitinfo, commit):
 
 @pytest.mark.check("TST-15")
 @pytest.mark.parametrize("suite, gitinfo, checkout, expected", [
-    ("eindcontrole", "Release 'v4.0.0'", ("v4.0.0", True), PASSED),
-    ("eindcontrole", "Branch 'main' @ 540c006", ("v4.0.0", True), REJECTED),
-    ("eindcontrole", "Release 'v4.0.0-3-g540c006'", ("v4.0.0", True), REJECTED),
-    ("eindcontrole", "Release 'v4.0.0'", ("", True), INCOMPLETE),
-    ("eindcontrole", "Release 'v4.0.0'", ("v4.1.0", True), INCOMPLETE),
-    ("eindcontrole", "Release 'v4.0.0'", ("v4.0.0", False), INCOMPLETE),
-    ("functioneel", "Branch 'main' @ 540c006", ("", True), PASSED),
+    ("acceptance", "Release 'v4.0.0'", ("v4.0.0", True), PASSED),
+    ("acceptance", "Branch 'main' @ 540c006", ("v4.0.0", True), REJECTED),
+    ("acceptance", "Release 'v4.0.0-3-g540c006'", ("v4.0.0", True), REJECTED),
+    ("acceptance", "Release 'v4.0.0'", ("", True), INCOMPLETE),
+    ("acceptance", "Release 'v4.0.0'", ("v4.1.0", True), INCOMPLETE),
+    ("acceptance", "Release 'v4.0.0'", ("v4.0.0", False), INCOMPLETE),
+    ("functional", "Branch 'main' @ 540c006", ("", True), PASSED),
 ], ids=["release", "branch", "na-tag", "tests-zonder-tag", "tests-andere-tag", "tests-gewijzigd",
-        "functioneel-main"])
+        "functional-main"])
 def test_software_version(monkeypatch, suite, gitinfo, checkout, expected):
     identity = check_files.module("identity")
     monkeypatch.setattr(identity, "git_info", lambda repo: {"versie": "main", "commit": "1234abc"})
@@ -66,13 +66,13 @@ def test_software_version(monkeypatch, suite, gitinfo, checkout, expected):
     step = check.ctx.outcomes["Softwareversie"]
     assert step["status"] == expected, step.get("reden")
     assert step["commit"] == "540c006"
-    if suite == "functioneel":
+    if suite == "functional":
         # Tests of another commit than the software: in the report, does not reject
         assert "tests van commit 1234abc" in step["opmerking"]
 
 
 @pytest.mark.check("TST-15")
-@pytest.mark.parametrize("suite, expected", [("eindcontrole", INCOMPLETE), ("functioneel", PASSED)])
+@pytest.mark.parametrize("suite, expected", [("acceptance", INCOMPLETE), ("functional", PASSED)])
 def test_software_version_deviating_settings(monkeypatch, suite, expected):
     """Settings changed with --config: a suite that requires a release is incomplete, another
     suite names them in the report."""
@@ -89,13 +89,13 @@ def test_software_version_deviating_settings(monkeypatch, suite, expected):
     step = check.ctx.outcomes["Softwareversie"]
     assert step["status"] == expected, step.get("reden")
     assert step["afwijkende_instellingen"] == ["usb.read_test"]
-    assert "usb.read_test" in str(step.get("reden") if suite == "eindcontrole" else step["opmerking"])
+    assert "usb.read_test" in str(step.get("reden") if suite == "acceptance" else step["opmerking"])
 
 
 @pytest.mark.check("TST-15")
 def test_software_version_unreadable():
     check = make_check()
-    check.ctx.suite = "functioneel"
+    check.ctx.suite = "functional"
     check.ctx.run_data["softwareversie"] = "ongeldig"
     check.check_objects["identity"].check_software_version()
     assert check.ctx.outcomes["Softwareversie"]["status"] == INCOMPLETE

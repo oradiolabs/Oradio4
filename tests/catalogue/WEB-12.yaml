@@ -7,7 +7,7 @@ verwacht: >-
   Op een telefoonscherm opent elke knop onderin (Netwerk, Speellijsten, Knoppen) het juiste scherm,
   en past alles zonder zijwaarts te scrollen.
 
-suites: [regressie, functioneel]
+suites: [regression, functional]
 volgorde: 200
 
 uitvoering: tests/simulated_oradio/test_web.py::test_navigation_narrow_screen  # in the regression test; on a real Oradio the steps below

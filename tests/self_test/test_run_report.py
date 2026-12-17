@@ -36,14 +36,14 @@ from oradiotest.report import INCOMPLETE, PASSED, REJECTED, SKIPPED
 
 
 @pytest.mark.check("TST-26")
-@pytest.mark.parametrize("suite", ["functioneel", "eindcontrole"])
+@pytest.mark.parametrize("suite", ["functional", "acceptance"])
 def test_logs_after_all_checks(suite):
     names = [w if kind == "code" else w["id"] for _, kind, w in plan_module.plan(suite)]
     at_end = {"check_logs_during_test", "check_no_crash", "check_system_after_test"}   # LOG-02, LOG-03, SYS-01
     logs = min(names.index(m) for m in at_end)
     after = [n for n in names[logs + 1:] if n not in after_passed_test() and n not in at_end]
     assert not after, f"na de logs en het systeem na de test: {after}"
-    if suite == "eindcontrole":
+    if suite == "acceptance":
         assert names[-1] == "check_handover", "de oplevering hoort als allerlaatste"
 
 
@@ -61,7 +61,7 @@ def test_report_complete(situation, expected):
     else:
         check.ctx.run_data["alle_stappen_uitgevoerd"] = True   # the handover did not run
     checks = check.make_report("Testrobot").checks
-    assert {c["id"] for c in plan_module.expected_checks("eindcontrole")} <= set(checks)
+    assert {c["id"] for c in plan_module.expected_checks("acceptance")} <= set(checks)
     assert checks["ID-01"]["status"] == REJECTED   # what was recorded stays
     for cid, status in expected.items():
         assert checks[cid]["status"] == status, f"{cid}: {checks[cid]}"

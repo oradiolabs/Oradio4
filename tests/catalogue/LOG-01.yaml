@@ -5,7 +5,7 @@ verwacht: >-
   Geen afkeurmeldingen in systeem- en Oradio-log sinds het opstarten; onbekende meldingen
   beoordeelt de tester.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 50
 
 uitvoering: tests/real_oradio/logs.py::check_logs_at_start

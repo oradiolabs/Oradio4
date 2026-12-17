@@ -8,7 +8,7 @@ reading the playlist back, and that the web server answers a failed save with
 HTTP 500 and a message for the page instead of 200. No Pi, MPD or stick is
 needed.
 
-Runs in the regression test (python -m oradiotest run --suite regressie), in a process
+Runs in the regression test (python -m oradiotest run --suite regression), in a process
 of its own. Alone, from the root of the repo:
     python -m pytest -p oradiotest.pytest_plugin tests/unit/test_save_reporting.py
 """

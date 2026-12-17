@@ -4,6 +4,6 @@ herkomst: "Herkomst onbekend"
 verwacht: >-
   Aan zet de pin laag (de leds zijn actief laag), uit zet hem hoog.
 
-suites: [regressie]
+suites: [regression]
 
 uitvoering: tests/simulated_oradio/test_buttons_and_leds.py::test_led_on_off

@@ -6,7 +6,7 @@ verwacht: >-
   knippert de Stop-led; steek je hem terug, dan meldt hij dat de stick er is, zonder muziek te
   spelen.
 
-suites: [functioneel]
+suites: [functional]
 volgorde: 200
 
 voorwaarde: De originele Oradio-stick zit erin; de Oradio is uitgezet met Stop

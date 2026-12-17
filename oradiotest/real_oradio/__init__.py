@@ -18,8 +18,8 @@ Created on December 9, 2026
 @summary:       On a real Oradio: the framework for the acceptance test and the functional test of the Oradio4.
 
     Started with:
-        python -m oradiotest run --suite eindcontrole [--host oradio.local]
-        python -m oradiotest run --suite functioneel  [--host oradio.local]
+        python -m oradiotest run --suite acceptance [--host oradio.local]
+        python -m oradiotest run --suite functional  [--host oradio.local]
 
     It checks an Oradio4 over SSH with only what is already on the Oradio; nothing is installed and
     no Oradio code is changed. What runs, in which order and why is in the catalogue

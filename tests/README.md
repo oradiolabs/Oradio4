@@ -21,9 +21,9 @@ line there and a row here (see "A new suite" in
 
 | Suite | What runs | When | Start |
 |---|---|---|---|
-| Regression test (`regressie`) | `simulated_oradio/`, `self_test/` and `unit/` | On every PR, on every push to main and by hand (GitHub Actions) | `python -m oradiotest run --suite regressie` |
-| Functional test (`functioneel`) | The checks from `catalogue/` with `functioneel` in `suites`, on a real Oradio | After a merge on main (verification), or by the author before the PR | `python -m oradiotest run --suite functioneel --host <ip>` |
-| Acceptance test (`eindcontrole`) | The checks from `catalogue/` with `eindcontrole` in `suites`, on a real Oradio | Per device produced, from a checkout of the release tag | `python -m oradiotest run --suite eindcontrole --host <ip>` |
+| Regression test (`regression`) | `simulated_oradio/`, `self_test/` and `unit/` | On every PR, on every push to main and by hand (GitHub Actions) | `python -m oradiotest run --suite regression` |
+| Functional test (`functional`) | The checks from `catalogue/` with `functional` in `suites`, on a real Oradio | After a merge on main (verification), or by the author before the PR | `python -m oradiotest run --suite functional --host <ip>` |
+| Acceptance test (`acceptance`) | The checks from `catalogue/` with `acceptance` in `suites`, on a real Oradio | Per device produced, from a checkout of the release tag | `python -m oradiotest run --suite acceptance --host <ip>` |
 
 ## Adding a test
 
@@ -44,7 +44,7 @@ First choose what the test is about; that decides the folder.
    - **Steps on a real Oradio:** the YAML is all; `stappen` holds what the tester does and what
      the log must show.
    - **Against the simulation:** a test function in `simulated_oradio/test_<subject>.py` with
-     `@pytest.mark.check("<ID>")`, named under `uitvoering`, and `regressie` in `suites`. The
+     `@pytest.mark.check("<ID>")`, named under `uitvoering`, and `regression` in `suites`. The
      fixtures `gpio`, `i2c`, `commands` and `probe` give the fake hardware (see "A regression
      test" in [`oradiotest/README.md`](../oradiotest/README.md#a-regression-test)).
    - **Code on a real Oradio:** a method `check_<subject>` in the class of
@@ -68,7 +68,7 @@ A file `unit/test_<module>.py`. It runs in a process of its own, so it may put s
 
 ### Then
 
-Run the regression test: `python -m oradiotest run --suite regressie`. TST-01 and TST-03 report a
+Run the regression test: `python -m oradiotest run --suite regression`. TST-01 and TST-03 report a
 wrong field, a missing test, a wrong link between catalogue and code, and a path, link or ID in
 this README that no longer exists. The rules are in [`catalogue/README.md`](catalogue/README.md#rules).
 

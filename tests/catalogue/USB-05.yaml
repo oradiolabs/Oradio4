@@ -7,7 +7,7 @@ verwacht: >-
   met de originele stick erin meldt hij dat de stick er is, zonder muziek te spelen, en stopt het
   knipperen.
 
-suites: [functioneel]
+suites: [functional]
 volgorde: 903                  # last of all: ends with the original stick
 
 voorwaarde: De originele Oradio-stick ligt klaar

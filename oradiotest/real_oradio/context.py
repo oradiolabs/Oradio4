@@ -147,7 +147,7 @@ class RunContext:  # pylint: disable=too-many-instance-attributes
     report, the shell on the Oradio, the tester and the findings. A check reaches it as self.ctx,
     and mostly through its helpers (oradiotest.real_oradio.check.Check)."""
 
-    def __init__(self, args, cfg, suite="eindcontrole"):
+    def __init__(self, args, cfg, suite="acceptance"):
         self.args, self.cfg, self.suite = args, cfg, suite
         self.shell = OradioShell(cfg)
         self.tester = Tester()

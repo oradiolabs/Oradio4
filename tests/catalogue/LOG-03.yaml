@@ -4,7 +4,7 @@ herkomst: "eindcontrole Oradio3, stap 12"
 verwacht: >-
   Geen crash, traceback of core dump tijdens de test.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 950
 
 uitvoering: tests/real_oradio/logs.py::check_no_crash

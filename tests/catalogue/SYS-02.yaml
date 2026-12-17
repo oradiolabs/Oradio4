@@ -5,7 +5,7 @@ verwacht: >-
   De Oradio draait dezelfde Python-versie als de regressie (major.minor, bijvoorbeeld 3.13);
   de patch-versie mag verschillen.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 11
 
 uitvoering: tests/real_oradio/identity.py::check_python

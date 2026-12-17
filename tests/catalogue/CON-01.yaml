@@ -4,7 +4,7 @@ herkomst: "eindcontrole Oradio3, stap 01"
 verwacht: >-
   De test vindt de Oradio op het netwerk en kan inloggen via SSH.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 0
 
 uitvoering: oradiotest/real_oradio/choose.py::choose_oradio

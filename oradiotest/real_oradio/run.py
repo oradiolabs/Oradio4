@@ -16,7 +16,7 @@ Created on December 9, 2026
 @email:         oradioinfo@stichtingoradio.nl
 @status:        Development
 @summary:       The run: which checks run in which order (from tests/catalogue/), the loop, the report, and
-    start() for `python -m oradiotest run --suite eindcontrole|functioneel`.
+    start() for `python -m oradiotest run --suite acceptance|functional`.
 """
 
 from __future__ import annotations
@@ -196,7 +196,7 @@ class Run:
     check gets the context of the run (self.ctx, a RunContext), not the run itself; the run makes
     one object per file in tests/real_oradio/."""
 
-    def __init__(self, args, cfg, suite="eindcontrole"):
+    def __init__(self, args, cfg, suite="acceptance"):
         self.ctx = RunContext(args, cfg, suite)
         self.choosing = Choosing(self.ctx)
         self.check_objects = check_objects(self.ctx)  # subject (file name) -> its Check object

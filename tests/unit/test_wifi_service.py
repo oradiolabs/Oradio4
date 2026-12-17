@@ -34,7 +34,7 @@ Created on August 27, 2026
     tests therefore hold their own FakeListener and inject it (see WifiServiceTestCase.setUp), which is honest
     about what the object is and keeps pylint and mypy quiet without a single suppression.
 
-    Runs in the regression test (python -m oradiotest run --suite regressie), in a process
+    Runs in the regression test (python -m oradiotest run --suite regression), in a process
     of its own. Alone, from the root of the repo:
         python -m pytest -p oradiotest.pytest_plugin tests/unit/test_wifi_service.py
 """

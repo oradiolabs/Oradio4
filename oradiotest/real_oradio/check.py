@@ -74,7 +74,7 @@ class Check:  # pylint: disable=too-many-public-methods
 
     @property
     def suite(self) -> str:
-        """The suite of this run: eindcontrole or functioneel."""
+        """The suite of this run: acceptance or functional."""
         return self.ctx.suite
 
     def record_outcome(self, name: str, status: str, *, reason: str | None = None, remark: str | None = None,

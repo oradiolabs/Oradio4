@@ -5,7 +5,7 @@ verwacht: >-
   Met een stick met eigen muziek start de Oradio normaal op, en speelt hij na Play muziek van die
   stick.
 
-suites: [functioneel]
+suites: [functional]
 volgorde: 902                  # at the end: restarts the Oradio and swaps the stick
 
 voorwaarde: "Een schone stick (PREP-03) met ORADIO-label en de mappen Muziek en Systeem, met eigen muziek"

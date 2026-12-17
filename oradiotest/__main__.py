@@ -17,9 +17,9 @@ Created on December 9, 2026
 @status:        Development
 @summary:       oradiotest: one test library for the regression test, the functional test and the acceptance test.
 
-        python -m oradiotest run --suite regressie
-        python -m oradiotest run --suite functioneel  --host oradio.local
-        python -m oradiotest run --suite eindcontrole --host oradio.local
+        python -m oradiotest run --suite regression
+        python -m oradiotest run --suite functional  --host oradio.local
+        python -m oradiotest run --suite acceptance --host oradio.local
         python -m oradiotest compare reports/*.json [--format xlsx --out comparison.xlsx]
 """
 

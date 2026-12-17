@@ -36,8 +36,8 @@ REPO = Path(__file__).resolve().parents[2]
 def test_catalogue_valid():
     # load() validates every file: fields, suites, uitvoering, volgorde, stappen
     checks = catalogue.load()
-    assert catalogue.for_suite(checks, "functioneel"), "Geen checks voor de functionele test"
-    assert catalogue.for_suite(checks, "eindcontrole"), "Geen checks voor de eindcontrole"
+    assert catalogue.for_suite(checks, "functional"), "Geen checks voor de functionele test"
+    assert catalogue.for_suite(checks, "acceptance"), "Geen checks voor de eindcontrole"
     # Every file has the same layout: the fields in a fixed order, in blocks
     errors = [e for path in sorted(catalogue.FOLDER.glob("*.yaml")) for e in catalogue.layout_errors(path)]
     assert not errors, "\n".join(errors)
@@ -333,4 +333,4 @@ def test_suite_table():
     assert not errors, "\n".join(errors)
     # The handover (customer wifi, RMS, music overview) follows from the catalogue: today only
     # the acceptance test has one
-    assert has_handover("eindcontrole") and not has_handover("functioneel")
+    assert has_handover("acceptance") and not has_handover("functional")

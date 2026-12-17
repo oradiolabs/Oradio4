@@ -4,7 +4,7 @@ herkomst: "eindcontrole Oradio3, stap 08"
 verwacht: >-
   De toon in fase klinkt voller dan de toon in tegenfase.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 81
 
 uitvoering: tests/real_oradio/speakers.py::check_phase

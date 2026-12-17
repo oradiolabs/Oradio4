@@ -5,7 +5,7 @@ verwacht: >-
   Afgedekt komt de lichtsensor onder ALS_MIN en wordt het achtergrondlicht zwakker (de DAC loopt op
   naar BACKLIGHT_OFF); de grenzen komen uit Main/backlight_service.py op de Oradio.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 90
 
 uitvoering: tests/real_oradio/light.py::check_light_sensor

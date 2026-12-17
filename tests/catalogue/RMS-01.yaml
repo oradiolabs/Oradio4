@@ -4,7 +4,7 @@ herkomst: "eindcontrole Oradio3, stap 11"
 verwacht: >-
   RMS ontvangt een SYS_INFO van deze Oradio met de juiste softwareversie.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 110
 
 uitvoering: tests/real_oradio/rms.py::check_rms

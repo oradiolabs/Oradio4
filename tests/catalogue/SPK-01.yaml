@@ -4,7 +4,7 @@ herkomst: "eindcontrole Oradio3, stap 08"
 verwacht: >-
   Links speelt links en rechts speelt rechts, hoorbaar en zonder vervorming.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 80
 
 uitvoering: tests/real_oradio/speakers.py::check_speakers

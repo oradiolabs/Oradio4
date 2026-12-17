@@ -19,7 +19,7 @@
     Incidents bus are all patched, so the suite is safe to run on a
     developer machine and on a Pi alike.
 
-    Runs in the regression test (python -m oradiotest run --suite regressie), in a process
+    Runs in the regression test (python -m oradiotest run --suite regression), in a process
     of its own. Alone, from the root of the repo:
         python -m pytest -p oradiotest.pytest_plugin tests/unit/test_rms_service.py
 """

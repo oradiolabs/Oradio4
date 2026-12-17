@@ -5,7 +5,7 @@ verwacht: >-
   Versie en commit zijn leesbaar. In de eindcontrole draait de Oradio precies een release-tag
   (vX.Y.Z) en komen de tests uit een checkout van dezelfde tag, zonder lokale wijzigingen.
 
-suites: [eindcontrole, functioneel]
+suites: [acceptance, functional]
 volgorde: 12
 
 uitvoering: tests/real_oradio/identity.py::check_software_version
