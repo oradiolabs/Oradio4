@@ -1,0 +1,4 @@
+# For the suites on a real Oradio (functional, acceptance), run from a host computer.
+# The host reaches the Oradio over ssh; besides Python 3.11 or newer and ssh, this is all it needs.
+openpyxl
+pyyaml

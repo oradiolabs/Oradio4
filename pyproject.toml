@@ -1,0 +1,32 @@
+# Lint settings of the test library (oradiotest/ and tests/). The workflow
+# .github/workflows/check-lint-and-deprecated.yml reads them from here, so a local run gives the
+# same result as the CI:
+#   ruff check oradiotest tests/real_oradio tests/self_test tests/simulated_oradio
+#   mypy oradiotest tests/real_oradio tests/self_test tests/simulated_oradio
+# Pylint reads .pylintrc beside this file. The checks of Main/ in the same workflow keep their own
+# settings on the command line and do not read this file.
+
+[tool.ruff]
+# Main/ is first-party, so imports of Oradio modules (constants, messaging, ...) sort the same
+# everywhere.
+src = [".", "Main"]
+target-version = "py311"
+
+[tool.ruff.lint]
+# F: pyflakes (unused imports and variables, f-strings without placeholders, undefined names),
+# E and W: pycodestyle, B: bugbear (likely bugs), PLE: pylint errors, UP: deprecations,
+# I: import order. E501 off: line length is free, as in .pylintrc.
+select = ["F", "E", "W", "B", "PLE", "UP", "I"]
+ignore = ["E501"]
+# E301-E306 (blank lines) are preview rules: only those are switched on (explicit-preview-rules).
+preview = true
+explicit-preview-rules = true
+extend-select = ["E301", "E302", "E303", "E304", "E305", "E306"]
+
+[tool.mypy]
+ignore_missing_imports = true
+# The check methods (def check_volume(self):) and the tests have no annotations; without this
+# mypy skips their bodies.
+check_untyped_defs = true
+enable_error_code = ["deprecated"]
+report_deprecated_as_note = true

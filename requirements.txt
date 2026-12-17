@@ -1,0 +1,14 @@
+# Python packages of the Oradio4 itself. oradio_install.sh installs them with pip (uv) into
+# ~/.venv on the Oradio; one package per line, comments and blank lines are skipped. Names
+# only, without versions: the installer reports per package by name.
+#
+# Not here, because oradio_install.sh installs them with apt (LINUX_PACKAGES): python3-gi,
+# python3-dbus, python3-jinja2, python3-requests, python3-watchdog and python3-rpi-lgpio.
+# smbus2 is part of Raspberry Pi OS. requirements-test.txt adds the pip packages the tests
+# need in their place.
+nmcli
+fastapi
+uvicorn
+python-mpd2
+python-multipart
+concurrent-log-handler
