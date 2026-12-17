@@ -31,6 +31,7 @@ import os
 import platform
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from oradiotest import suites
@@ -50,14 +51,25 @@ def run_regression(args) -> int:
     from oradiotest.report import PASSED  # pylint: disable=import-outside-toplevel
 
     reports = Path(args.reports or "reports")
-    parts_folder = reports / ".parts"
-    parts_folder.mkdir(parents=True, exist_ok=True)
-    for old in parts_folder.glob("*.json"):
-        old.unlink()
+    reports.mkdir(parents=True, exist_ok=True)
     coverage = importlib.util.find_spec("pytest_cov") is not None
     if not coverage:
         print("pytest-cov niet geïnstalleerd: geen coverage-rapport")
 
+    # The parts go in a temporary folder that is removed afterwards, also when the run stops halfway
+    with tempfile.TemporaryDirectory(prefix="oradiotest-parts-") as temporary:
+        exitcodes = _run_groups(Path(temporary), args.verbose, coverage)
+        if coverage:
+            _coverage_reports(reports)
+        report = _regression_report(Path(temporary), args.suite)
+    path = report.write(reports)
+    print(f"\nRapport: {path}\nEindstatus: {report.final_status.upper()}")
+    # pytest exit code 5 = no tests collected; any other failure counts
+    return 0 if all(c in (0, 5) for c in exitcodes) and report.final_status == PASSED else 1
+
+
+def _run_groups(parts_folder: Path, verbose: bool, coverage: bool) -> list[int]:
+    """Run each group of tests in a pytest process of its own; each writes its part. Returns the exit codes."""
     groups = [["tests/simulated_oradio", "tests/self_test"]] + [[u] for u in UNIT_TESTS]
     exitcodes = []
     for nr, group in enumerate(groups):
@@ -65,19 +77,12 @@ def run_regression(args) -> int:
         # the standard library too, and does not warn about frozen modules.
         command = [sys.executable, "-Xfrozen_modules=off", "-m", "pytest", "-p", "oradiotest.pytest_plugin", *group,
                    "--oradiotest-part", str(parts_folder / f"{nr}.json"),
-                   "-q", "-rA" if args.verbose else "-rfE", "-p", "no:cacheprovider"]
+                   "-q", "-rA" if verbose else "-rfE", "-p", "no:cacheprovider"]
         if coverage:
             command += ["--cov=Main", "--cov-report="] + (["--cov-append"] if nr else [])
         print(f"\n=== {' '.join(group)} ===", flush=True)
         exitcodes.append(subprocess.run(command, cwd=REPO, check=False).returncode)
-    if coverage:
-        _coverage_reports(reports)
-
-    report = _regression_report(parts_folder, args.suite)
-    path = report.write(reports)
-    print(f"\nRapport: {path}\nEindstatus: {report.final_status.upper()}")
-    # pytest exit code 5 = no tests collected; any other failure counts
-    return 0 if all(c in (0, 5) for c in exitcodes) and report.final_status == PASSED else 1
+    return exitcodes
 
 
 def _coverage_reports(reports: Path) -> None:
