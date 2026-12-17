@@ -160,11 +160,19 @@ USB_SOURCE               = "USB message"
 USB_ABSENT               = "USB drive absent"
 USB_PRESENT              = "USB drive present"
 USB_FILE_FAILED          = "USB file import failed"
-USB_FSCK_FAILED          = "USB filesystem check reported errors it could not repair"
 USB_WIFI_DEFERRED_FAILED = "USB wifi credentials not applied: NetworkManager never came up"
 USB_START_FAILED         = "USB service failed to start"
 USB_STOPPED              = "USB service stopped"
 USB_EVENT_FAILED         = "USB insert or remove event could not be handled"
+# Errors on the stick itself, raised by usb_monitor.py (issue #582, R4):
+# one incident per kind per boot, repeats only counted in usb.log
+USB_STICK_FS_ERROR       = "USB stick filesystem error"
+USB_STICK_IO_ERROR       = "USB stick read or write error"
+USB_STICK_READ_ONLY      = "USB stick switched to read-only by the kernel"
+USB_STICK_RESET          = "USB device reset"
+USB_STICK_MPD_ERROR      = "USB stick file could not be played: MPD could not open or decode it"
+USB_MONITOR_START_FAILED = "USB monitor failed to start"
+USB_MONITOR_STOPPED      = "USB monitor stopped"
 
 # Volume
 VOLUME_SOURCE       = "Volume message"
