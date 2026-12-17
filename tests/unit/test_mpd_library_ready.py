@@ -6,7 +6,9 @@ needed. Checks that preset folders are scanned first, that a new stick waits onl
 for its preset folders, that a known stick never waits, and that the stick is
 remembered once the whole-stick scan is done.
 
-Run: python3 module_test/mpd_library_ready_test.py   (Python 3.11 or later)
+Runs in the regression test (python -m oradiotest run --suite regressie), in a process
+of its own. Alone, from the root of the repo:
+    python -m pytest -p oradiotest.pytest_plugin tests/unit/test_mpd_library_ready.py
 """
 import os
 import sys
@@ -14,7 +16,7 @@ import tempfile
 import types
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Main"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Main"))
 
 
 class _StubError(Exception):

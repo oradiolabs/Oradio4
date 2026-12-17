@@ -8,7 +8,9 @@ restart, that journalctl's output is read without blocking, and that
 mpd_monitor reports a repeated MPD error only once. No Pi, journal, MPD or
 stick is needed.
 
-Run: python3 module_test/usb_monitor_test.py   (Python 3.11 or later)
+Runs in the regression test (python -m oradiotest run --suite regressie), in a process
+of its own. Alone, from the root of the repo:
+    python -m pytest -p oradiotest.pytest_plugin tests/unit/test_usb_monitor.py
 """
 import os
 import sys
@@ -16,7 +18,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Main"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Main"))
 
 # After the path set-up above, which this import needs.
 import usb_monitor as M  # noqa: E402  pylint: disable=wrong-import-position

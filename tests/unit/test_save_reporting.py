@@ -8,9 +8,11 @@ reading the playlist back, and that the web server answers a failed save with
 HTTP 500 and a message for the page instead of 200. No Pi, MPD or stick is
 needed.
 
-Run: python3 module_test/save_reporting_test.py   (Python 3.11 or later)
+Runs in the regression test (python -m oradiotest run --suite regressie), in a process
+of its own. Alone, from the root of the repo:
+    python -m pytest -p oradiotest.pytest_plugin tests/unit/test_save_reporting.py
 """
-# The python-mpd2 stub is the one mpd_library_ready_test.py uses.
+# The python-mpd2 stub is the one test_mpd_library_ready.py uses.
 # pylint: disable=duplicate-code
 import errno
 import json
@@ -21,7 +23,7 @@ import types
 import unittest
 from unittest import mock
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Main"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Main"))
 
 
 class _StubError(Exception):
