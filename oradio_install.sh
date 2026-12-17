@@ -504,16 +504,17 @@ if [ "${1:-}" != "--continue" ]; then
 	# https://www.raspberrypi.com/documentation/computers/os.html#use-python-on-a-raspberry-pi
 
 #***************************************************************#
-#   Add any additionally required Python modules to 'PYTHON'    #
+#   Add any additionally required Python modules to             #
+#   requirements.txt in the root of the repository              #
 #***************************************************************#
-	PYTHON_PACKAGES=(
-		nmcli
-		fastapi
-		uvicorn
-		python-mpd2
-		python-multipart
-		concurrent-log-handler
-	)
+	# One list for the Oradio and its tests: requirements-test.txt builds on
+	# requirements.txt. One package per line; comments and blank lines are
+	# skipped.
+	mapfile -t PYTHON_PACKAGES < <(sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^[[:space:]]*$/d' "$SCRIPT_PATH/requirements.txt" 2>/dev/null)
+	if [ "${#PYTHON_PACKAGES[@]}" -eq 0 ]; then
+		echo -e "${RED}Aborting: no Python packages found in $SCRIPT_PATH/requirements.txt${NC}"
+		exit 1
+	fi
 
 	# Ensure Python packages are installed and up-to-date.
 	#

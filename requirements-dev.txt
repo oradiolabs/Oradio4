@@ -1,0 +1,9 @@
+# For developers and the lint workflow: everything of requirements-test.txt, plus the debugger
+# and the static checks.
+-r requirements-test.txt
+# module_test/remote_debugger.py
+pydevd
+pylint
+ruff
+mypy
+pycodestyle

@@ -1,0 +1,26 @@
+#!/bin/bash
+#
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# Created on December 9, 2026
+# @author:        Henk Stevens & Olaf Mastenbroek & Onno Janssen
+# @copyright:     Copyright 2026, Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       1
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Development
+# @summary:       fake ssh: skip the options and the host, run the command locally as "the Oradio".
+#     Oradio paths outside the home folder point to $FAKE_ORADIO/root (see ../root/).
+while [ $# -gt 0 ]; do case "$1" in -o|-O|-p|-i|-l) shift 2;; -*) shift;; *) break;; esac; done
+shift
+[ $# -eq 0 ] && exit 0
+cmd="$*"
+cmd="${cmd//\/var\/log\/oradio_sw_version.log/$FAKE_ORADIO/root/var/log/oradio_sw_version.log}"
+cmd="${cmd//\/media\/oradio/$FAKE_ORADIO/root/media/oradio}"
+HOME="$FAKE_ORADIO/home" PATH="$FAKE_ORADIO/bin:$PATH" exec bash -c "$cmd"

@@ -38,7 +38,7 @@ FILES=("$@")
 
 # fallback: no arguments → default glob
 if [ ${#FILES[@]} -eq 0 ]; then
-    FILES=($BASE/Main/*.py $BASE/module_test/*.py)
+    FILES=($BASE/Main/*.py $BASE/module_test/*.py $BASE/tests/unit/*.py)
 fi
 
 # Create empty log file capturing rclone output

@@ -1,0 +1,63 @@
+# Test settings: the limits and behaviour of the checks on a real Oradio, the same for every
+# tester. How the log checks judge a line is in tests/log_messages.yaml. They are part of the release: the acceptance test of a release judges with the settings
+# of that release. The technical defaults of the framework (I2C bus, RMS, music overview) are in
+# oradiotest/real_oradio/config.py; 'python -m oradiotest defaults' shows both together.
+# A config given with --config may change these for one run; the report names what differs.
+
+# Handover: after a passed test, remove the test wifi profile from the Oradio.
+remove_test_wifi: false
+
+# Power supply voltage the PD contract must give (V).
+supply_voltage: 12
+# SoC temperature at the end of the test (C); the Pi throttles from 80 to 85 C.
+max_temperature_c: 80
+# Free space on the root file system (MB).
+min_free_disk_mb: 500
+
+# USB stick. timeout_s: maximum waiting time (s) for the content checks (presets, invalid files).
+# The Oradio4, like the Oradio3, is a Raspberry Pi 3A+: it has USB 2 and mounts the stick as vfat;
+# filesystem and speed_mbps are what the stick must show. Read test: read_blocks blocks of
+# read_block_mb MB, spread evenly over the whole stick (start to end), read directly from the
+# device, nothing written; the average must be at least min_read_mb_s. read_test false = skip it
+# (it takes about 40 s). kernel_patterns: kernel messages since the fresh start, below priority
+# err, that point to a stick or USB problem (a reset, a disconnect, a FAT warning); each one found
+# makes "USB communicatie" incomplete. Messages of priority err and higher (I/O and FAT errors)
+# are judged by the log checks (LOG-01, LOG-02) only (tests/log_messages.yaml), so one line never
+# gets two verdicts.
+usb:
+  timeout_s: 10
+  filesystem: vfat
+  speed_mbps: 480
+  read_test: true
+  read_blocks: 5
+  read_block_mb: 256
+  min_read_mb_s: 20
+  kernel_patterns: ["reset high-speed USB", "reset full-speed USB", "USB disconnect", "FAT-fs"]
+
+# Volume test: the knob is turned down and up once; the volume must follow it.
+# timeout_s: maximum time to wait for the knob to be turned down and up (normally a few seconds).
+# Test criteria only: how long and how far the tester turns the knob. The volume range itself
+# (VOL_MIN, VOL_MAX, ADC_MIN, ADC_MAX) comes from Main/volume_control.py on the Oradio, and the
+# light sensor limits (ALS_MIN, BACKLIGHT_*) from Main/backlight_service.py.
+volume:
+  timeout_s: 20
+  min_range_adc: 300
+  min_correlation: 0.8
+
+# Speakers: which speaker (seen from the front) belongs to each ALSA channel, l or r.
+# Correct wiring: channel 1 -> left, channel 2 -> right.
+channel_test: true
+channel_to_speaker:
+  "1": l
+  "2": r
+# Phase test: a tone in phase and in antiphase; in phase must sound fuller.
+phase_test: true
+phase_test_frequency_hz: 200
+phase_test_duration_s: 3
+
+# Fresh start: logs to the test computer, stop Oradio and MPD, empty the logs, start them again.
+fresh_start: true
+# Maximum waiting time (s) until the Oradio has booted after the restart.
+fresh_start_timeout_s: 30
+# Maximum waiting time (s) until the Oradio is back on the test wifi after the web interface test.
+test_wifi_return_timeout_s: 30
