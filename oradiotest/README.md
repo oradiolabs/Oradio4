@@ -191,7 +191,7 @@ def test_knob_sets_volume(i2c, probe, commands):
 
 A suite is one line in `SUITES` in `oradiotest/suites.py`, its name in `suites` of the checks
 that belong to it, and a row in the suite table of `tests/README.md` (when it runs, how to start
-it; TST-03 checks that the row is there):
+it; TST-36 checks that the row is there):
 
 ```python
 "servicetest": Suite("Servicetest", REAL_ORADIO, role="monteur"),

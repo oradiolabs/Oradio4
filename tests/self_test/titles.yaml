@@ -4,7 +4,7 @@
 # TST-03 checks that every TST ID in a marker is here, and every ID here is used.
 # TST-02, TST-13 and TST-16 are not in use.
 TST-01: De catalogus (tests/catalogue/) is geldig
-TST-03: Catalogus, code en README's horen bij elkaar
+TST-03: Catalogus en code horen bij elkaar
 TST-04: 'Eindcontrole: de USB-leestest leest dd-uitvoer juist en oordeelt juist'
 TST-05: 'Eindcontrole: leestest staat uit = overgeslagen, zonder commando'
 TST-06: 'Op de Oradio: USB hardware keurt bestandssysteem, snelheid en serienummer'
@@ -35,3 +35,4 @@ TST-32: 'Op de Oradio: checks gebruiken alleen de helpers van Check en self.find
 TST-33: 'Op de Oradio: alleen een gewone hostnaam gaat naar de opzoeking via Windows (PowerShell, ping)'
 TST-34: 'De suites: elke suite in oradiotest/suites.py heeft een runner en checks, één suite op de simulatie'
 TST-35: 'Logs: elk patroon (afkeuren of bekend) heeft een reden en staat er één keer; het rapport telt de bekende die voorkwamen'
+TST-36: README's kloppen met de code
