@@ -256,7 +256,7 @@ def _ignored() -> set[str]:
     return {line.strip().rstrip("/") for line in lines if line.strip() and not line.startswith("#")}
 
 
-@pytest.mark.check("TST-03")
+@pytest.mark.check("TST-36")
 def test_readme_links_and_paths():
     """Every relative link in the READMEs leads to a file and, with #, to a heading in it; every
     path between backquotes exists, from the folder of the README or from the repo."""
@@ -280,7 +280,7 @@ def test_readme_links_and_paths():
     assert not errors, "\n".join(errors)
 
 
-@pytest.mark.check("TST-03")
+@pytest.mark.check("TST-36")
 def test_readme_check_ids():
     """Every check ID the READMEs name outside an example exists: a YAML in the catalogue or a TST title."""
     known = set(_checks()) | set(catalogue.self_test_titles())
@@ -289,7 +289,7 @@ def test_readme_check_ids():
     assert not errors, "\n".join(errors)
 
 
-@pytest.mark.check("TST-03")
+@pytest.mark.check("TST-36")
 def test_tests_readme_tables():
     """The folder table of tests/README.md names every folder in tests/, and the suite table every
     suite of oradiotest/suites.py: a new folder or suite is explained where a test is added."""
