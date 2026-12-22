@@ -1,0 +1,34 @@
+id: POW-01
+titel: Voeding aansluiten
+herkomst: "VS Oradio.xlsm (TC Power ON OFF); de power OFF-led van de Oradio3 is de Stop-led bij de Oradio4"
+verwacht: >-
+  Na het aansluiten van de voeding start de Oradio op met het startgeluid, zonder muziek te spelen;
+  een druk op een presetknop tijdens het opstarten gaat niet verloren.
+
+suites: [functional]
+volgorde: 21                 # at the end: restarts the Oradio; after USB-05, so with the original stick
+
+voorwaarde: >-
+  De Oradio is na het installeren van de software al minstens één keer volledig opgestart. De
+  originele Oradio-stick zit erin en op Preset 1 staat een speellijst van de stick.
+stappen:
+  - doe: |
+      Druk op Stop, wacht tot de Stop-led uit is, haal de voeding los en sluit hem weer aan. Let op de leds.
+      De test ziet zelf wanneer de Oradio weer is opgestart; Enter is niet nodig.
+    verwacht: >-
+      De Stop-led gaat aan. Na enige tijd klinkt het startgeluid en knippert de Stop-led een aantal
+      keer; daarna is alleen de achtergrondverlichting van de leds aan. Er speelt geen muziek.
+    log: "StateStartUp → StateIdle"
+    herstart: true
+    binnen: 60
+    vraag: Hoorde je het startgeluid zonder muziek, en klopten de leds?
+  - doe: |
+      Haal de voeding los en sluit hem weer aan. Druk op Preset 1 zodra de Stop-led begint te knipperen.
+      De test ziet zelf wanneer de Oradio weer is opgestart; Enter is niet nodig.
+    verwacht: >-
+      Een klik bevestigt de knopdruk, ook als de muziek nog niet meteen kan starten; de knopdruk gaat
+      niet verloren.
+    log: ["Short press:ButtonPreset1", "→ StatePreset1"]
+    herstart: true
+    binnen: 60
+    vraag: Hoorde je een klik, en begon daarna de muziek van Preset 1?
