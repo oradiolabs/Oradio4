@@ -1,0 +1,29 @@
+id: POW-04
+titel: Aanzetten met de volumeknop
+herkomst: "VS Oradio.xlsm (TC Power ON OFF)"
+verwacht: >-
+  Draaien aan de volumeknop, omhoog of omlaag, zet een uitgezette Oradio aan met het aan-geluid; de
+  muziek speelt verder waar hij gestopt was.
+
+suites: [functional]
+volgorde: 200
+
+voorwaarde: >-
+  De Oradio speelde muziek van de stick en is minstens 10 s geleden uitgezet met Stop. De volumeknop
+  staat ongeveer halverwege, zodat hij beide kanten op kan.
+stappen:
+  - doe: Draai de volumeknop omhoog.
+    verwacht: >-
+      Vrijwel meteen klinkt het aan-geluid en gaat de Play-led aan; de andere leds hebben alleen
+      achtergrondverlichting. De muziek speelt verder waar hij gestopt was.
+    log: ["Volume changed acknowledged", "→ StatePlay"]
+    vraag: Hoorde je het aan-geluid, is alleen de Play-led aan, en speelt de muziek verder waar hij gestopt was?
+  - doe: Druk op Stop en wacht tot de Stop-led uit is.
+    verwacht: De Oradio gaat uit.
+    log: ["→ StateStop", "→ StateIdle"]
+  - doe: Draai de volumeknop omlaag.
+    verwacht: >-
+      Vrijwel meteen klinkt het aan-geluid en gaat de Play-led aan; de andere leds hebben alleen
+      achtergrondverlichting. De muziek speelt verder waar hij gestopt was.
+    log: ["Volume changed acknowledged", "→ StatePlay"]
+    vraag: Hoorde je het aan-geluid, is alleen de Play-led aan, en speelt de muziek verder waar hij gestopt was?

@@ -1,0 +1,41 @@
+id: POW-02
+titel: Aanzetten met Play na het aansluiten van de voeding
+herkomst: "VS Oradio.xlsm (TC Power ON OFF); de power ON/OFF-knop van de Oradio3 is Play/Stop bij de Oradio4"
+verwacht: >-
+  Na het opstarten zet Play de Oradio aan met klik, aan-geluid en muziek; na Stop en weer Play speelt
+  hij verder waar hij gestopt was, op het volume van de volumeknop.
+
+suites: [functional]
+volgorde: 905                  # at the end: restarts the Oradio; after USB-05, so with the original stick
+
+voorwaarde: De originele Oradio-stick zit erin en op Preset 1 staat een speellijst van de stick
+stappen:
+  - doe: |
+      Druk op Stop, wacht tot de Stop-led uit is, haal de voeding los en sluit hem weer aan.
+      De test ziet zelf wanneer de Oradio weer is opgestart; Enter is niet nodig.
+    verwacht: De Oradio start normaal op.
+    log: "StateStartUp → StateIdle"
+    herstart: true
+    binnen: 60
+  - doe: Druk op Play.
+    verwacht: >-
+      Vrijwel meteen klinken een klik en het aan-geluid, en gaat de Play-led aan; de andere leds
+      hebben alleen achtergrondverlichting. De muziek speelt.
+    log: "→ StatePlay"
+    vraag: Hoorde je klik, aan-geluid en muziek, en is alleen de Play-led aan?
+  - doe: Laat de muziek even spelen, onthoud welk nummer er speelt en druk dan op Stop.
+    verwacht: >-
+      De muziek stopt, en een klik en het uit-geluid klinken. De Stop-led gaat aan; na enige tijd is
+      alleen de achtergrondverlichting van de leds aan.
+    log: ["→ StateStop", "→ StateIdle"]
+    vraag: Stopte de muziek met klik en uit-geluid, en ging de Stop-led aan en daarna weer uit?
+  - doe: Druk op Play.
+    verwacht: >-
+      Vrijwel meteen klinken een klik en het aan-geluid, en gaat de Play-led aan; de andere leds
+      hebben alleen achtergrondverlichting.
+    log: "→ StatePlay"
+    vraag: Hoorde je klik en aan-geluid, en is alleen de Play-led aan?
+  - doe: Luister naar de muziek en let op het volume.
+    verwacht: >-
+      De Oradio speelt het nummer verder waar het bij Stop gebleven was. Het volume past bij de stand
+      van de volumeknop.

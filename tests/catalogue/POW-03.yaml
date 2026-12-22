@@ -1,0 +1,30 @@
+id: POW-03
+titel: Uitzetten met Stop
+herkomst: "VS Oradio.xlsm (TC Power ON OFF); de power ON/OFF-knop van de Oradio3 is Play/Stop bij de Oradio4"
+verwacht: >-
+  Stop zet de muziek uit met klik, uit-geluid en Stop-led, en Play zet de Oradio weer aan; elke
+  volgende druk op Stop geeft opnieuw een klik en het uit-geluid.
+
+suites: [functional]
+volgorde: 200
+
+voorwaarde: De Oradio staat aan en speelt muziek
+stappen:
+  - doe: Druk op Stop.
+    verwacht: >-
+      De muziek stopt, en een klik en het uit-geluid klinken. De Stop-led gaat aan; na enige tijd is
+      alleen de achtergrondverlichting van de leds aan.
+    log: ["→ StateStop", "→ StateIdle"]
+    vraag: Stopte de muziek met klik en uit-geluid, en ging de Stop-led aan en daarna weer uit?
+  - doe: Druk op Play.
+    verwacht: >-
+      Vrijwel meteen klinken een klik en het aan-geluid, en gaat de Play-led aan; de andere leds
+      hebben alleen achtergrondverlichting.
+    log: "→ StatePlay"
+    vraag: Hoorde je klik en aan-geluid, en is alleen de Play-led aan?
+  # By design: users sometimes press Stop more than once, and each press is confirmed. Presses
+  # within 0.5 s of each other count as one (BUTTON_DEBOUNCE_TIME in Main/touch_buttons.py).
+  - doe: Druk een paar keer op Stop, met ongeveer 1 s ertussen.
+    verwacht: Bij elke druk op Stop klinken een klik en het uit-geluid.
+    log: "→ StateStop"
+    vraag: Hoorde je bij elke druk een klik en het uit-geluid?
