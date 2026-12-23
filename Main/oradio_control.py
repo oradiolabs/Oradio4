@@ -1940,6 +1940,14 @@ log_startup_step("web service")
 # Instantiate the state machine
 state_machine = StateMachine()
 
+# Experiment: backlighting off in Stop/Idle, except during configuration.
+Backlighting().set_standby_check(
+    lambda: (
+        state_machine.state in ("StateStop", "StateIdle")
+        and not web_service_active.is_set()
+    )
+)
+
 # inject the services into the Statemachine
 state_machine.set_services(oradio_web_service)
 

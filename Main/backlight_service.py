@@ -21,7 +21,8 @@ Created on Januari 17, 2025
     - Measure the light level and adapt the backlighting MCP4725
     - Ensures the backlight always starts off on boot (OFF value stored in DAC EEPROM)
 """
-from time import sleep
+from collections.abc import Callable
+from time import monotonic, sleep
 
 ##### Oradio modules ######################################
 from singleton import singleton
@@ -71,10 +72,17 @@ TRANSITION_TIME  = 10.0     # time constant (seconds) of the transition
 ADJUST_INTERVAL  = 0.5      # seconds between updates
 CHANGE_THRESHOLD = 5        # minimum DAC change to write
 
+# Experiment: state-dependent backlighting, validated variant C.
+BL_FADE_IN = 0.50
+BL_FADE_OUT = 1.00
+BL_UPDATE_INTERVAL = 0.02
+
+
 class _BacklightWorker(ThreadTemplate):
     """
     Background worker that reads the ambient light sensor and smoothly
-    adjusts the backlight DAC value once per ADJUST_INTERVAL.
+    updates the ALS target once per ADJUST_INTERVAL and the output
+    more frequently during standby fades.
 
     One instance is created per Backlighting object (see Backlighting.__init__)
     and reused across repeated start()/stop() cycles: ThreadTemplate itself is
@@ -93,18 +101,27 @@ class _BacklightWorker(ThreadTemplate):
     # Without it the backlight freezes at its last value. setup() re-applies that value, so a restart does not flash.
     restart_on_crash = True
     def __init__(self, backlighting: "Backlighting") -> None:
-        super().__init__(interval=ADJUST_INTERVAL, name="BacklightWorker")
+        super().__init__(interval=BL_UPDATE_INTERVAL, name="BacklightWorker")
         self._backlighting = backlighting
         # Transition state; float for smooth updates, persists across restarts.
         self._current_backlight_value = float(BACKLIGHT_MIN)
         self._prev_dac_value = int(round(self._current_backlight_value))
+        self.standby_check: Callable[[], bool] = lambda: False
+        self._standby = False
+        self._output_dac = self._prev_dac_value
+        self._next_als = 0.0
+        self._fade: tuple[float, int, float] | None = None
 
     def setup(self) -> None:
         """Apply current brightness before the adjust loop (re)begins."""
-        self._backlighting.write_dac(self._prev_dac_value)
+        self._standby = self.standby_check()
+        self._output_dac = BACKLIGHT_OFF if self._standby else self._prev_dac_value
+        self._next_als = 0.0
+        self._fade = None
+        self._backlighting.write_dac(self._output_dac)
 
-    def do_work(self) -> None:
-        """One adjust-loop iteration: read, interpolate, write if change exceeds threshold."""
+    def _adjust_ambient(self) -> None:
+        """Calculate the ALS output without writing to the DAC."""
         raw_visible_light = self._backlighting.read_visible_light()
         if raw_visible_light is None:
             return
@@ -117,7 +134,40 @@ class _BacklightWorker(ThreadTemplate):
         dac_value = int(round(self._current_backlight_value))
         if abs(dac_value - self._prev_dac_value) >= CHANGE_THRESHOLD:
             self._prev_dac_value = dac_value
-            self._backlighting.write_dac(dac_value)
+
+    def do_work(self) -> None:
+        """Keep ALS running; smoothly apply standby transitions."""
+        now = monotonic()
+        standby = self.standby_check()
+
+        if now >= self._next_als:
+            self._next_als = now + ADJUST_INTERVAL
+            self._adjust_ambient()
+
+        if standby != self._standby:
+            self._standby = standby
+            duration = BL_FADE_OUT if standby else BL_FADE_IN
+            self._fade = (now, self._output_dac, duration)
+            oradio_log.info(
+                "BL FADE: %s duration=%.2fs",
+                "OFF" if standby else "ALS ACTIVE", duration,
+            )
+
+        target = BACKLIGHT_OFF if standby else self._prev_dac_value
+        value = target
+        if self._fade is not None:
+            started, initial, duration = self._fade
+            t = min(1.0, max(0.0, (now - started) / duration))
+            smooth = t * t * (3.0 - 2.0 * t)
+            value = round(initial + (target - initial) * smooth)
+            if t >= 1.0:
+                value = target
+                self._fade = None
+                oradio_log.info("BL FADE: completed DAC=%s", value)
+
+        if value != self._output_dac:
+            self._backlighting.write_dac(value)
+            self._output_dac = value
 
     def on_stopped(self) -> None:
         """Report incident: Oradio never intentionally stops backlighting."""
@@ -235,6 +285,10 @@ class Backlighting:
         return int(BACKLIGHT_MID + (als_value - ALS_MID) * (BACKLIGHT_MAX - BACKLIGHT_MID) / (ALS_MAX - ALS_MID))
 
 ##### Public API ##########################################
+
+    def set_standby_check(self, check: Callable[[], bool]) -> None:
+        """Provide the condition that suppresses backlighting in standby."""
+        self._worker.standby_check = check
 
     def start(self) -> None:
         """
