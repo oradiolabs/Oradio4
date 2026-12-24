@@ -62,8 +62,10 @@ def test_button_short(gpio, buttons, probe, commands, button):  # pylint: disabl
     gpio.release(pin)
 
     assert probe.command(BUTTON_SHORT_PRESS + button), f"Geen '{BUTTON_SHORT_PRESS}{button}' op de bus"
-    time.sleep(0.2)   # aplay is started in the background
-    assert any("click.wav" in " ".join(c["args"]).lower() for c in commands("aplay")), "Geen klikgeluid via aplay"
+    deadline = time.monotonic() + 2   # aplay is started in the background
+    while not any("click.wav" in " ".join(c["args"]).lower() for c in commands("aplay")):
+        assert time.monotonic() < deadline, "Geen klikgeluid via aplay"
+        time.sleep(0.05)
 
 
 # Only the message of a long press on Play is tested here; that it starts the captive portal is

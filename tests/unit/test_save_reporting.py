@@ -82,6 +82,7 @@ class SyncTest(unittest.TestCase):
         setattr(U.os.path, "ismount", lambda _path: False)
         self.assertEqual(U.sync_usb("test"), "USB stick not mounted")
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "syncfs(2) exists only on Linux")
     def test_syncfs(self) -> None:
         """A mounted stick is synced with syncfs and reports success."""
         setattr(U.os.path, "ismount", lambda _path: True)

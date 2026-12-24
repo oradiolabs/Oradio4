@@ -600,7 +600,7 @@ def _run_remote_command(command: str) -> None:
             stderr=subprocess.STDOUT,
             # executable must be set explicitly; without it Python falls
             # back to /bin/sh which may lack bash-specific features.
-            executable="/usr/bin/bash",
+            executable="/bin/bash",
             # Its own session, so process-group signals to the service do not
             # reach it. systemd still kills it with the service's cgroup.
             start_new_session=True,
