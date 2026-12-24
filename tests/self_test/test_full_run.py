@@ -116,7 +116,7 @@ class FakeTester:
         (r"\[p=", "t"),        # RMS environment: test
         (r"\[a=", "m"),        # retention: last month
         (r"Naam van de", "Testrobot"),
-        (r"\[j/n/q\]", "j"),
+        (r"\[j/n(/h)?/q\]", "j"),   # the question of a step also takes h (herhaal)
     ]
     MAX_QUESTIONS = 200   # a question that keeps coming back fails the test instead of hanging it
 

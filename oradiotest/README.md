@@ -246,6 +246,10 @@ AFGEKEURD  BTN-01  06 Knoppen — led of muziek niet in orde
 ```
 
 - **j** = yes, **n** = no, **q** = stop (like Ctrl-C).
+- At the question of a step from the catalogue, also **h** = herhaal: the whole step is done
+  again (with its restart, action and log), as often as needed. Only the last answer counts, and
+  the report shows the step once. SPK-02 (phase) has h as well, to play the tones again; the
+  other checks in code keep j/n/q.
 - In a verdict on the Oradio, **n** goes on to ask what the tester saw and for a GitHub issue;
   both go into the report (Excel columns Actual and GitHub Issue).
 - There is no "not applicable" answer: a check that does not fit does not belong in the run.

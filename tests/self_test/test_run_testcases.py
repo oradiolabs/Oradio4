@@ -52,6 +52,7 @@ class FakeOradio:
         self.actions: list[str] = []
         self.since: str | float | None = None   # from wait_for_log
         self.restart_waited: tuple | None = None   # (before, within) from wait_for_restart
+        self.log_reads = self.restart_waits = 0   # how often the log was read, a restart awaited
 
     def now(self) -> int:
         return 1000
@@ -62,6 +63,7 @@ class FakeOradio:
 
     def wait_for_log(self, messages, since, within):  # pylint: disable=unused-argument
         self.since = since
+        self.log_reads += 1
         lines = [r for r in self.log if any(m in r for m in messages)]
         return all(any(m in r for r in lines) for m in messages), lines
 
@@ -72,6 +74,7 @@ class FakeOradio:
 
     def wait_for_restart(self, before, within):  # pylint: disable=unused-argument
         self.restart_waited = (before, within)
+        self.restart_waits += 1
         return self.restart
 
 
@@ -90,7 +93,7 @@ def test_questions_and_answers():
     [r] = testcases.execute([case(step)], tester, values=VALUES)
     assert r["status"] == PASSED
     assert "   Verwacht: Serienummer 47b1a5c3." in tester.screen  # filled in with what the test read
-    assert ">> Klopt dit? [j/n/q] " in tester.screen
+    assert ">> Klopt dit? [j/n/h/q] " in tester.screen
     assert any(line.startswith("\033[32mGESLAAGD") and "TC-01" in line for line in tester.screen)
     # n = rejected, with what the tester saw and an issue
     [r] = testcases.execute([case(step)], FakeTester("n", "ander nummer", "#57"), values=VALUES)
@@ -105,6 +108,34 @@ def test_questions_and_answers():
     with pytest.raises(StopRequested) as stop:
         testcases.execute([case(step), case(step, id="TC-02")], FakeTester("q"), raise_on_stop=True)
     assert [r["id"] for r in stop.value.results] == ["TC-01"] and stop.value.results[0]["status"] == INCOMPLETE
+
+
+@pytest.mark.check("TST-17")
+def test_repeat_a_step():
+    step = {"doe": "Druk op Play.", "verwacht": "Muziek."}
+    # h shows the step again and asks again; only the last answer counts, the step is there once
+    tester = FakeTester("h", "h", "j")
+    [r] = testcases.execute([case(step)], tester)
+    assert r["status"] == PASSED and len(r["stappen"]) == 1
+    assert tester.screen.count("   Druk op Play.") == 3
+    [r] = testcases.execute([case(step)], FakeTester("h", "n", "geen muziek", ""))
+    assert (r["status"], r["opmerking"]) == (REJECTED, "stap 1: geen muziek")
+    [r] = testcases.execute([case(step)], FakeTester("n", "x", ""))   # no h after an answer: n stands
+    assert r["status"] == REJECTED
+    # With log: the log is read again from the repeat, and only that log counts
+    log_step = {**step, "log": "→ StatePlay", "vraag": "Speelt er muziek?"}
+    oradio = FakeOradio(["→ StatePlay"])
+    [r] = testcases.execute([case(log_step)], FakeTester("", "h", "", "j"), oradio)
+    assert r["status"] == PASSED and oradio.log_reads == 2
+    # With herstart: the test waits for a restart again
+    restart = {**step, "herstart": True, "log": "→ StatePlay", "vraag": "Speelt er muziek?"}
+    oradio = FakeOradio(["→ StatePlay"])
+    [r] = testcases.execute([case(restart)], FakeTester("h", "j"), oradio)
+    assert r["status"] == PASSED and oradio.restart_waits == 2 and oradio.log_reads == 2
+    # The checks in code keep j/n/q: h is no answer there
+    tester = FakeTester("h", "j")
+    assert tester.judge("Klopt dit?").yes
+    assert ">> Klopt dit? [j/n/q] " in tester.screen and "   Antwoord met j, n of q." in tester.screen
 
 
 @pytest.mark.check("TST-18")
