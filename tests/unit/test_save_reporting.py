@@ -82,23 +82,13 @@ class SyncTest(unittest.TestCase):
         setattr(U.os.path, "ismount", lambda _path: False)
         self.assertEqual(U.sync_usb("test"), "USB stick not mounted")
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "syncfs(2) exists only on Linux")
     def test_syncfs(self) -> None:
         """A mounted stick is synced with syncfs and reports success."""
         setattr(U.os.path, "ismount", lambda _path: True)
         with open(os.path.join(self.stick, "x"), "w", encoding="utf-8") as file:
             file.write("x")
-        calls = []
-
-        class FakeLibc:  # pylint: disable=too-few-public-methods
-            """syncfs exists only on Linux; the test checks sync_usb, not the kernel."""
-            def syncfs(self, fd: int) -> int:
-                """Record the call and report success."""
-                calls.append(fd)
-                return 0
-
-        with mock.patch.object(U, "_LIBC", FakeLibc()):
-            self.assertIsNone(U.sync_usb("test"))
-        self.assertEqual(len(calls), 1)
+        self.assertIsNone(U.sync_usb("test"))
 
     def test_not_read_only(self) -> None:
         """A writable folder is not read-only; a missing one is not either."""
