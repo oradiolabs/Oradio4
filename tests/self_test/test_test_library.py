@@ -22,6 +22,7 @@ import ast
 import importlib
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -250,6 +251,19 @@ def _anchors(path: Path) -> set[str]:
             for m in re.finditer(r"^#+\s+(.*)$", _prose(path), re.MULTILINE)}
 
 
+def _folders(root: Path) -> set[str]:
+    """The folders directly in root that hold a file git knows, committed or staged. A folder left
+    behind by an old checkout, with only ignored files such as __pycache__/ in it, is not in the
+    repository. Without git, or outside a checkout: every folder on disk."""
+    try:
+        listed = subprocess.run(["git", "ls-files", "-z", "--", "."], cwd=root,
+                                capture_output=True, check=True).stdout.decode("utf-8")
+    except (OSError, subprocess.CalledProcessError):
+        return {p.name for p in root.iterdir() if p.is_dir() and not p.name.startswith((".", "__"))}
+    names = {f.split("/")[0] for f in listed.split("\0") if "/" in f}
+    return {n for n in names if not n.startswith((".", "__"))}
+
+
 def _ignored() -> set[str]:
     """The folders in .gitignore: made by a run, so a README may name them."""
     lines = (REPO / ".gitignore").read_text(encoding="utf-8").splitlines()
@@ -295,7 +309,7 @@ def test_tests_readme_tables():
     suite of oradiotest/suites.py: a new folder or suite is explained where a test is added."""
     from oradiotest.suites import SUITES  # pylint: disable=import-outside-toplevel
     text = _prose(REPO / "tests" / "README.md")
-    folders = {p.name for p in (REPO / "tests").iterdir() if p.is_dir() and not p.name.startswith((".", "__"))}
+    folders = _folders(REPO / "tests")
     in_table = set(re.findall(r"^\| `([^`/]+)/` \|", text, re.MULTILINE))
     suites = set(re.findall(r"--suite (\w+)", text))
     errors = [f"tests/{f}/ staat niet in de mappentabel van tests/README.md" for f in sorted(folders - in_table)]
@@ -303,6 +317,24 @@ def test_tests_readme_tables():
     errors += [f"suite {s} staat niet in de suitetabel van tests/README.md" for s in sorted(set(SUITES) - suites)]
     errors += [f"tests/README.md noemt suite {s}, maar die staat niet in oradiotest/suites.py" for s in sorted(suites - set(SUITES))]
     assert not errors, "\n".join(errors)
+
+
+@pytest.mark.check("TST-36")
+def test_folders_git_knows(tmp_path):
+    """Only a folder with a file git knows counts; one with only __pycache__/ in it does not.
+    Outside a checkout every folder counts."""
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=tmp_path,
+                       check=True, capture_output=True)
+    for file in ("committed/a.py", "staged/b.py", "left/__pycache__/c.pyc"):
+        (tmp_path / file).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / file).write_text("x", encoding="utf-8")
+    assert _folders(tmp_path) == {"committed", "staged", "left"}   # not a checkout: what is on disk
+    git("init", "-q")
+    git("add", "committed")
+    git("commit", "-q", "-m", "x")
+    git("add", "staged")
+    assert _folders(tmp_path) == {"committed", "staged"}
 
 
 @pytest.mark.check("TST-32")
