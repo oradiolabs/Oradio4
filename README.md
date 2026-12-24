@@ -20,11 +20,11 @@ The purpose, users, design principles and constraints of Oradio4 are in
 (in Dutch); the longlist works them out.
 
 1. **Pick.** Take an item from the longlist, a bug or an idea. Open an issue with the
-   *Change* template (or *Bug report*) and assign yourself.
+   *Change* template (or *Bug report*). An issue nobody is assigned to is the backlog.
 2. **Scope.** Two sentences in the issue: the problem we solve, and what we
    deliberately do *not* do. In doubt? Ask for a reaction in the issue before building.
-3. **Build.** In your own branch, with AI where it helps. Keep it small: two pull
-   requests of a few days rather than one of a month.
+3. **Build.** Assign yourself to the issue, then work in your own branch, with AI where
+   it helps. Keep it small: two pull requests of a few days rather than one of a month.
 4. **Deliver.** The pull request holds the code *and* the functional test, new or
    changed (see [`tests/README.md`](tests/README.md) and
    [`oradiotest/README.md`](oradiotest/README.md)). The description follows the

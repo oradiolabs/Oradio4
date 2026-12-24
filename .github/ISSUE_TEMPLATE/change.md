@@ -7,7 +7,7 @@ assignees: ''
 
 ---
 
-<!-- Step 1: assign yourself. Step 2: two sentences, no more. -->
+<!-- Two sentences, no more. Assign yourself when you start building; unassigned is the backlog. -->
 
 **Problem**
 One sentence: what do we solve, for whom?
