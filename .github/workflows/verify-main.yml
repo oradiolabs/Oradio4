@@ -1,9 +1,13 @@
 name: Verify main
 
 # Step 6 of "How we work": after every merge to main a "Verify main" issue appears.
-# A tester, or any team member other than the maker, runs the functional tests on a
-# real Oradio4 and closes the issue. Three days without verification: a reminder to the
-# team (repository variable VERIFIERS: GitHub logins, comma separated), except the maker.
+# A tester, or any team member other than the maker, verifies it and closes the issue.
+# When the merge touches what runs on the Oradio or the functional test, that means the
+# functional tests on a real Oradio4. When every changed file is on the list of light
+# paths below (documentation, CI, the regression test), the issue asks only for what the
+# pull request names under "For the verifier". In doubt, test: any other file, or no diff,
+# gets the full instruction. Three days without verification: a reminder to the team
+# (repository variable VERIFIERS: GitHub logins, comma separated), except the maker.
 
 on:
   push:
@@ -25,10 +29,15 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
+      - name: Check out main and the commit before it
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
       - name: Open a "Verify main" issue, close the previous one
         run: |
           gh label create verify --repo "$REPO" --color FBCA04 \
-            --description "main waiting for verification on a real Oradio4" --force
+            --description "main waiting for verification" --force
           gh label create reminded --repo "$REPO" --color C5DEF5 \
             --description "reminder sent" --force
 
@@ -39,8 +48,28 @@ jobs:
           TITLE=$(git log -1 --format=%s 2>/dev/null || true)
           [ -z "$TITLE" ] && TITLE=$(gh api "repos/$REPO/commits/$GITHUB_SHA" --jq '.commit.message' | head -1)
 
+          # A squash merge is one commit: its diff is what the pull request changed.
+          # Light: every changed file is on this list, so the functional test tells us nothing new.
+          LIGHT=0
+          FILES=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)
+          if [ -n "$FILES" ]; then
+            LIGHT=1
+            while IFS= read -r f; do
+              case "$f" in
+                .github/*|*.md|Documents/*|tests/unit/*|tests/simulated_oradio/*|tests/self_test/*) ;;
+                oradiotest/simulated_oradio/*|requirements-dev.txt|.gitignore) ;;
+                *) LIGHT=0 ;;
+              esac
+            done <<< "$FILES"
+          fi
+          COUNT=$(printf '%s\n' "$FILES" | grep -c . || true)
+
           {
-            echo "\`main\` @ $SHA is waiting for verification on a real Oradio4."
+            if [ "$LIGHT" = 1 ]; then
+              echo "\`main\` @ $SHA is waiting for verification. No functional test needed."
+            else
+              echo "\`main\` @ $SHA is waiting for verification on a real Oradio4."
+            fi
             echo
             echo "Change: $TITLE${PR:+ (#$PR)}"
             echo "Maker: $MAKER"
@@ -48,11 +77,28 @@ jobs:
             echo "**Who:** a tester, or otherwise any team member other than the maker."
             echo
             echo "**What:**"
-            echo "1. Install \`main\` @ $SHA on an Oradio4."
-            echo "2. Run the functional tests: \`python -m oradiotest run --suite functional --host <oradio>\` (see \`oradiotest/README.md\`), plus what the PR asks under *For the verifier*."
-            echo "3. Close this issue with a comment: passed, or the reverts and bug issues that followed. Attach the report."
+            if [ "$LIGHT" = 1 ]; then
+              echo "Every changed file is documentation, CI or the regression test, which ran on the pull request; nothing that runs on the Oradio or in the functional test changed."
+              echo "1. Check what the PR asks under *For the verifier*."
+              echo "2. Close this issue with a short comment: checked, or the reverts and bug issues that followed."
+            else
+              echo "1. Install \`main\` @ $SHA on an Oradio4."
+              echo "2. Run the functional tests: \`python -m oradiotest run --suite functional --host <oradio>\` (see \`oradiotest/README.md\`), plus what the PR asks under *For the verifier*."
+              echo "3. Close this issue with a comment: passed, or the reverts and bug issues that followed. Attach the report."
+            fi
             echo
             echo "Fails because of one pull request? Revert it and reopen its issue. No single cause? Open a bug issue; it starts again at step 1."
+            echo
+            if [ -n "$FILES" ]; then
+              echo "<details><summary>Changed files ($COUNT)</summary>"
+              echo
+              printf '%s\n' "$FILES" | head -100 | sed 's/.*/- `&`/'
+              [ "$COUNT" -gt 100 ] && echo "- … and $((COUNT - 100)) more"
+              echo
+              echo "</details>"
+            else
+              echo "Changed files: not available, so the full functional test applies."
+            fi
           } > body.md
 
           NEW=$(gh issue create --repo "$REPO" --title "Verify main @ $SHA" --label verify --body-file body.md)
@@ -87,6 +133,6 @@ jobs:
               [ "$login" != "$MAKER" ] && MENTIONS="$MENTIONS @$login"
             done
             gh issue comment "$NUMBER" --repo "$REPO" \
-              --body "Reminder: this \`main\` has not been verified for three days.$MENTIONS, can one of you verify it on a real Oradio4?"
+              --body "Reminder: this \`main\` has not been verified for three days.$MENTIONS, can one of you verify it?"
             gh issue edit "$NUMBER" --repo "$REPO" --add-label reminded
           done

@@ -37,7 +37,9 @@ The purpose, users, design principles and constraints of Oradio4 are in
    issue "Regression test red on main" (or adds to the one that is still open).
 6. **Verify.** After every merge a *Verify main* issue appears. A tester, or otherwise
    any team member other than the maker, runs the functional tests on a real Oradio4
-   and closes the issue with the report; the report names the commit.
+   and closes the issue with the report; the report names the commit. A merge that
+   changes only documentation, CI or the regression test needs no functional test: the
+   issue says so, and the verifier checks only what the pull request asks.
    If the test fails because of one pull request: revert it and reopen its issue.
    No single cause: open a bug issue, which starts again at step 1. After three days
    without verification the team gets a reminder.
