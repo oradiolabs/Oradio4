@@ -16,7 +16,7 @@ and/or functional (`tests/catalogue/<ID>.yaml`, with steps or with code in `test
 No test? Explain why (e.g. documentation only).
 
 **For the verifier**
-What to look at on a real Oradio4 after the merge, besides the standard functional test.
+What to look at after the merge: on a real Oradio4 besides the standard functional test, or, for a change without a functional test (documentation, CI), what to check instead.
 
 **Checklist**
 - [ ] The issue states the problem and what is out of scope for this change
