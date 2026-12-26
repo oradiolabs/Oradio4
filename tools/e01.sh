@@ -1,6 +1,25 @@
 #!/bin/bash
-# Keep one service stop/start pair for the entire SSH session.
+# Run one PN7160 test with a single service stop/start pair.
 set -euo pipefail
+usage() {
+    echo 'Usage: bash e01.sh {poll|listen|ndef-url|session} [--url URL]'
+}
+case "${1:-}" in
+    -h|--help) usage; exit 0 ;;
+    poll|listen|ndef-url|session) mode="$1"; shift ;;
+    *) usage >&2; exit 2 ;;
+esac
+case "$mode" in
+    poll|listen)
+        (( $# == 0 )) || { usage >&2; exit 2; }
+        ;;
+    ndef-url|session)
+        if (( $# != 0 )) && { (( $# != 2 )) || [[ "$1" != --url ]]; }; then
+            usage >&2
+            exit 2
+        fi
+        ;;
+esac
 cd "$(dirname "$0")"
 python="$HOME/.venv/bin/python3"
 export PYTHONPATH="$PWD/../Main"
@@ -33,6 +52,9 @@ trap 'exit 130' INT TERM HUP
 sudo systemctl stop "$unit"
 [[ "$(systemctl show -p ActiveState --value "$unit")" == inactive ]]
 umask 077
-file="$HOME/e01-$(date -u +%Y%m%dT%H%M%SZ).jsonl"
+file=$(mktemp "$HOME/e01-$mode-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
+mv -- "$file" "$file.jsonl"
+file="$file.jsonl"
+echo "Mode: $mode. Ctrl-C ends the test and restores Oradio."
 echo "Log: $file"
-"$python" -u e01.py session "$@" | (trap '' INT; exec tee "$file")
+"$python" -u e01.py "$mode" "$@" | (trap '' INT; exec tee "$file")
