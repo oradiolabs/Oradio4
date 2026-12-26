@@ -27,17 +27,22 @@ class TouchConnectTests(unittest.TestCase):
         self.control.usb_present.set()
         self.content = e03.open_wifi_file('OradioAP')
 
-    def test_completed_read_queues_existing_play_long_press_once(self):
+    def test_repeat_read_during_portal_does_not_request_ap_again(self):
         def read(mode, content, stopping, *, on_read):
             self.assertEqual(mode, 'touch-connect')
             self.assertEqual(content, self.content)
             self.assertFalse(stopping())
             on_read()
+            self.now += 3
+            self.assertFalse(stopping())
+            self.control.web_service_active.set()
+            self.assertFalse(stopping())
+            self.now += e03.ARM_SECONDS
+            self.assertFalse(stopping())
             on_read()
             self.assertFalse(stopping())
-            self.now += e03.RF_DRAIN_SECONDS
+            self.control.web_service_active.clear()
             self.assertTrue(stopping())
-            self.control.web_service_active.set()
             return 0
 
         self.runner.side_effect = read
@@ -45,7 +50,9 @@ class TouchConnectTests(unittest.TestCase):
         self.control.CommandMessage.assert_called_once_with('button', 'play long')
         self.control.Commands.publish.assert_called_once_with(self.control.CommandMessage.return_value)
         self.events.assert_any_call('e03_ap_requested')
-        self.events.assert_any_call('e03_ap_active', delay_seconds=1)
+        self.events.assert_any_call('e03_ap_active', delay_seconds=3)
+        self.events.assert_any_call('e03_repeat_read', portal_active=True)
+        self.events.assert_any_call('e03_portal_closed')
 
     def test_without_completed_read_does_not_request_ap(self):
         e03.experiment(self.control, self.content, self.stop)
@@ -79,6 +86,7 @@ class TouchConnectTests(unittest.TestCase):
         def read(mode, content, stopping, *, on_read):
             on_read()
             self.now += e03.AP_REPORT_SECONDS
+            self.assertTrue(stopping())
             return 0
 
         self.runner.side_effect = read
