@@ -87,7 +87,7 @@ ssh -t "$PI" "bash '$E01/tools/e01.sh' listen"
 
 Gebruik `poll` voor muziekkaarten, `listen` voor passief luisteren of `ndef-url --url https://example.org/oradio` voor een URI. Elke run toont de gekozen modus en schrijft een eigen JSONL-bestand met de modus in de naam. Na `discovery_started` voer je de ene afgesproken aanbieding uit. Met Ctrl-C beëindig je die run en probeert de wrapper Oradio te herstellen. Plan geen snelle opeenvolgende stop/start-cycli, omdat systemd twee starts per 900 s toestaat.
 
-De afzonderlijke Android-proef in `listen` registreerde veldmeldingen en acht ISO-DEP-activaties bij één aanbieding. De controller herstelde de instellingen bij afsluiting. De volgende korte proef controleert of een tweede aanbieding in `ndef-url` slaagt nadat de eerste vroeg is afgebroken.
+De afzonderlijke Android-proef in `listen` registreerde veldmeldingen en acht ISO-DEP-activaties bij één aanbieding. De controller herstelde de instellingen bij afsluiting. Bij een afzonderlijke Android-proef in `ndef-url` opende de webpagina meteen bij de eerste fysieke aanbieding. Het log toont ISO-DEP-activatie op 18,155 s, deactivatie naar slaap op 18,170 s vóór de eerste APDU, heractivatie op 18,179 s en een voltooide NDEF-read op 18,254 s. Daarmee is heractivatie na slaap binnen één aanbieding waargenomen. Een afzonderlijk afgebroken fysieke aanbieding is niet waargenomen.
 
 ## Uitgevoerde SSH-sessie zonder push
 
@@ -120,7 +120,7 @@ De wrapper controleert gebruiker, I²C, GPIO, actieve service en AP-profiel. Hij
 | E01-06 | beide luistermodi | Observeer Wallet bij elke iPhone-aanbieding, geef aantal/totaal en schermstatus. Bij onverwachte Wallet telefoon weghalen en tijd noteren. Druk na Listen Enter. | OPEN · Wallet opende bij de eerste Listen-aanbieding en bleef gesloten bij de tweede |
 | E01-07 | ndef-url | iPhone XR opnieuw aanbieden. Verwacht NDEF-selecties, ndef_read_completed en URI-melding. Meld wat echt op het scherm kwam. | PASS · URL geopend volgens Olaf |
 | E01-08 | ndef-url | Android opnieuw aanbieden. Noteer selecties, leesresultaat en getoonde URL of browseractie. | PASS · URL geopend volgens Olaf |
-| E01-09 | ndef-url | Probeer 5 keer per toestel met minimaal 3 s afstand tussen pogingen. Breek ook één aanbieding vroeg af. Noteer deactivatie, hervatting, aantal successen, vertraging en fouten. Verwijder telefoon en druk Enter. | PASS voor herhaalde reads · afgebroken poging niet apart herkenbaar |
+| E01-09 | ndef-url | Probeer 5 keer per toestel met minimaal 3 s afstand tussen pogingen. Breek ook één aanbieding vroeg af. Noteer deactivatie, hervatting, aantal successen, vertraging en fouten. Verwijder telefoon en druk Enter. | PASS voor herhaalde reads en heractivatie na slaap · fysieke afbreekproef OPEN |
 | E01-10 | na afsluiting, commando hieronder | Verwacht active en nieuwe READY met USB gereed. Bied dezelfde muziekkaart aan en controleer herkenning en afspelen. | PASS · service active en muziek startte normaal |
 
 Een rf_field bewijst alleen een veld. listen_activated bewijst ISO-DEP. Selectie en ndef_read_completed zijn afgeleid uit APDU’s en succesvolle I²C-overdracht van alle berichtbytes binnen één selectie, ook bij deelreads. Dit bewijst geen ontvangst of schermactie. Vergelijk met de telefoon. JSONL bevat UTC, monotone seconden en bron nci, software of derived. Geen APDU-inhoud of wachtwoorden. Kaart-UID’s mogen vóór delen worden geanonimiseerd.
