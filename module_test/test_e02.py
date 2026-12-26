@@ -41,7 +41,7 @@ class ProfileTests(unittest.TestCase):
         for security in ('', '--'):
             with patch.object(e02, 'query', side_effect=[
                 'Home:other\nOradioAP:expected',
-                f'ap\nOradioAP\n{security}',
+                'ap', 'OradioAP', security,
             ]) as query:
                 self.assertEqual(e02.active_ap(), 'OradioAP')
                 self.assertEqual(query.call_args.args[-2:], ('uuid', 'expected'))
@@ -54,9 +54,10 @@ class ProfileTests(unittest.TestCase):
                 query.assert_called_once()
 
     def test_reject_secure_malformed_or_client_profile(self):
-        for fields in ('ap\nOradioAP\nwpa-psk', 'ap\nOradioAP\nnone',
-                       'infrastructure\nOradioAP\n--', 'ap\nWrong\n--', 'ap'):
-            with patch.object(e02, 'query', side_effect=['OradioAP:id', fields]):
+        for fields in (('ap', 'OradioAP', 'wpa-psk'), ('ap', 'OradioAP', 'none'),
+                       ('infrastructure', 'OradioAP', '--'), ('ap', 'Wrong', '--'),
+                       ('ap', '', ''), ('ap', 'OradioAP', 'ap:OradioAP')):
+            with patch.object(e02, 'query', side_effect=['OradioAP:id', *fields]):
                 with self.assertRaises(ValueError):
                     e02.active_ap()
 

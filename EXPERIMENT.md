@@ -152,6 +152,8 @@ Hardwaretest **OPEN**. Referentie is de ontgrendelde Samsung Galaxy A54 5G met A
 
 `tools/e02.py` zoekt het unieke actieve profiel op via NetworkManager en leest de werkelijke modus, SSID en beveiliging. De eerste proef ondersteunt het standaard open OradioAP-profiel uit Main/wifi_service.py:926–939. Bij een afwijkend of beveiligd profiel stopt de proef. De test gebruikt dezelfde Type 4-emulatie en procesvergrendeling als E01 en eindigt na 60 seconden of Ctrl-C. Het NDEF MIME-record bevat een WSC Credential voor open authenticatie en geen encryptie of sleutel. [AOSP Android 14](https://android.googlesource.com/platform/packages/apps/Nfc/+/refs/tags/android-14.0.0_r73/src/com/android/nfc/NfcWifiProtectedSetup.java) bevat een parser voor deze variant en start voor een geldige configuratie een bevestigingsdialoog. Het gedrag van dit Samsung-toestel moet blijken uit de proef. Zie ook de [NetworkManager-handleiding voor nmcli](https://networkmanager.pages.freedesktop.org/NetworkManager/NetworkManager/nmcli.html).
 
+De eerste Pi-check stopte bij het inlezen van de profielvelden. De aangepaste parser vraagt modus, SSID en beveiliging afzonderlijk op. Een lege beveiligingswaarde is mogelijk als het open profiel geen beveiligingsinstelling bevat. De aangepaste check moet op de Pi opnieuw worden uitgevoerd. De SSH-verbinding van deze Pi loopt via USB-Ethernet en blijft beschikbaar wanneer de wifi-interface naar OradioAP wisselt.
+
 Voer de handelingen één voor één uit. Leg de kopie klaar terwijl de Pi op het normale netwerk bereikbaar is.
 
 ```bash
@@ -171,12 +173,11 @@ ssh -t "$PI" 'sudo install -d /run/systemd/system/oradio.service.d &&
   systemctl is-active oradio.service'
 ```
 
-Activeer OradioAP via de gebruikelijke lange druk op Play. Als de Pi daarbij van het normale wifi-netwerk verdwijnt, verbind de Mac met OradioAP. Via het standaard AP-adres 108.156.60.1 is daarna opnieuw SSH mogelijk als de Pi SSH op die interface toelaat. Gebruik dat adres alleen terwijl de Mac met OradioAP verbonden is. Controleer het AP, de service en de toegang tot de test vóór het starten.
+Activeer OradioAP via de gebruikelijke lange druk op Play. Gebruik voor de test de bestaande SSH-verbinding via USB-Ethernet. Controleer het AP, de service en de toegang tot de test vóór het starten.
 
 ```bash
-AP_PI=pi@108.156.60.1
-ssh "$AP_PI" "cd '$E01/tools' && ~/.venv/bin/python3 e02.py --check"
-ssh -t "$AP_PI" "cd '$E01/tools' && ~/.venv/bin/python3 -u e02.py"
+ssh "$PI" "cd '$E01/tools' && ~/.venv/bin/python3 e02.py --check"
+ssh -t "$PI" "cd '$E01/tools' && ~/.venv/bin/python3 -u e02.py"
 ```
 
 Wacht op `discovery_started`, bied de ontgrendelde Galaxy eenmaal aan en accepteer zo nodig één wifi-bevestiging. Rapporteer de drie waarnemingen. Sluit af met Ctrl-C als de proef nog draait. Sluit de portal via de gebruikelijke bediening of wacht tot de bestaande portal-timeout verstreken is. Schakel terug naar het normale netwerk en herstel productie-NFC.

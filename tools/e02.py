@@ -49,12 +49,14 @@ def active_ap():
     ids = [entry[1] for entry in active_profiles if len(entry) == 2 and entry[0] == AP_PROFILE]
     if len(ids) != 1 or not ids[0]:
         raise ValueError('Expected one active OradioAP profile')
-    fields = ('802-11-wireless.mode,802-11-wireless.ssid,802-11-wireless-security.key-mgmt')
-    values = query('nmcli', '-e', 'no', '-g', fields, 'connection', 'show', 'uuid', ids[0])
-    profile = values.split('\n')
-    if len(profile) != 3:
-        raise ValueError('Unexpected OradioAP profile fields')
-    mode, ssid, security = profile
+    def profile_value(field):
+        return query('nmcli', '-e', 'no', '-g', field, 'connection', 'show', 'uuid', ids[0])
+
+    # A missing security setting can produce no output. Query each property
+    # separately so its absence does not shift values from other settings.
+    mode = profile_value('802-11-wireless.mode')
+    ssid = profile_value('802-11-wireless.ssid')
+    security = profile_value('802-11-wireless-security.key-mgmt')
     if mode != 'ap' or ssid != AP_PROFILE or security not in ('', '--'):
         raise ValueError('E02 requires the standard open OradioAP profile')
     return ssid
