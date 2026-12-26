@@ -274,3 +274,12 @@ ssh -t "$PI" 'sudo rm -- /etc/systemd/system/oradio.service.d/96-nfc-touch-conne
   sudo systemctl restart oradio.service &&
   systemctl is-active oradio.service'
 ```
+
+
+### Eerste Pi-resultaat en handoff naar Listen
+
+De eerste E04-test op commit `7d149b1` meldde `combined: true`. Een muziekkaart startte normaal en liet OradioAP uit. Bij het aanbieden van de Galaxy meldde de PN7160 herhaaldelijk `Unsupported NFC-A Poll activation`. Er waren geen ISO-DEP Listen-uitlezingen of `TOUCH_CONNECT`-aanvragen in de aangeleverde log. De herstart naar hetzelfde gecombineerde profiel maakte telkens opnieuw Poll mogelijk, waardoor de telefoon geen gelegenheid kreeg om de Oradio-tag uit te lezen. De PMU-afwijking is dezelfde soort waarschuwing als bij het eerdere NXP-board en er is geen PMU-instelling gewijzigd.
+
+De correctie schakelt na een niet-ondersteunde passieve NFC-A Poll-activatie tijdelijk over naar uitsluitend Listen. Het venster duurt 2,5 s en onderbreekt een lopende ISO-DEP-uitwisseling niet. Na het venster keert gecombineerde discovery terug. Een echte Type 2-muziekkaart blijft onmiddellijk naar het kaartpad gaan. `LISTEN_WINDOW_STARTED` vermeldt bij een afgewezen activatie de NCI-interface en het protocol. De WSC-read blijft een voorwaarde voor `TOUCH_CONNECT`. De Galaxy-proef met deze correctie is OPEN.
+
+Gebruik `grep -a` wanneer grep de NFC-log als binair aanmerkt. Daarmee worden de tekstregels toch getoond.

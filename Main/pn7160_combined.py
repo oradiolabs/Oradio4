@@ -1,10 +1,11 @@
 """Experimental NFC-A Type 2 Poll and ISO-DEP Listen on one PN7160."""
 import time
 
-from nfc_listen import Listen, command, read_config, restore_config
+from nfc_listen import LISTEN, Listen, command, read_config, restore_config
 from pn7160_reader import CARD_POLL_INTERVAL, NFCError, Observation, PN7160Reader, ReaderOffline
 
 SELECT_TIMEOUT = 0.75
+LISTEN_WINDOW_SECONDS = 2.5
 TYPE2_POLL_A = b'\x02\x00'          # protocol, technology and mode
 TYPE2_ACTIVATION = b'\x01\x02\x00'  # interface, protocol, technology and mode
 LISTEN_ACTIVATION = b'\x02\x04\x80'
@@ -24,6 +25,7 @@ class CombinedPN7160Reader(PN7160Reader):
         self._saved_config = None
         self._candidate = None
         self._select_deadline = None
+        self._listen_until = None
 
     @property
     def poll_interval(self):
@@ -43,6 +45,11 @@ class CombinedPN7160Reader(PN7160Reader):
         bus = self._transport
         self._listen = Listen(bus, self._content, on_read=self._on_read,
                               report=self._on_event, combined=True)
+        if self._listen_until is not None:
+            if time.monotonic() < self._listen_until:
+                self._listen.discovery = LISTEN
+            else:
+                self._listen_until = None
         if not after_reset:
             # Let the normal recovery try a VEN reset before falling back.
             self._listen.discover()
@@ -62,7 +69,7 @@ class CombinedPN7160Reader(PN7160Reader):
     def _fallback(self, error):
         self._report(f'Combined discovery unavailable; falling back to card polling: {error}')
         self.combined = self._listening = False
-        self._listen = None
+        self._listen = self._listen_until = None
         if self._saved_config is not None:
             self._restore_configuration()
         else:
@@ -90,10 +97,26 @@ class CombinedPN7160Reader(PN7160Reader):
         finally:
             super().__exit__(*exc)
 
+    def _begin_listen_window(self, **fields):
+        """Give a peer a chance to become reader after it was seen as a target."""
+        self._uid = None
+        self._transport.deact_to_idle()
+        self._listen_until = time.monotonic() + LISTEN_WINDOW_SECONDS
+        self._start_discovery()
+        if self._listen_until is not None:
+            self._on_event('listen_window_started', seconds=LISTEN_WINDOW_SECONDS, **fields)
+        return Observation('uncertain')
+
     def _poll_rf(self):
-        if self.combined and self._select_deadline is not None:
-            if time.monotonic() >= self._select_deadline:
-                raise NFCError('NFC-A Poll selection timed out')
+        now = time.monotonic()
+        if self._listen_until is not None and not self._listening and now >= self._listen_until:
+            self._listen_until = None
+            self._transport.deact_to_idle()
+            self._start_discovery()
+            self._on_event('listen_window_ended')
+            return Observation('uncertain')
+        if self.combined and self._select_deadline is not None and now >= self._select_deadline:
+            raise NFCError('NFC-A Poll selection timed out')
         if not self._listening:
             observation = super()._poll_rf()
             if self._select_deadline is not None and observation.state == 'absent':
@@ -126,7 +149,10 @@ class CombinedPN7160Reader(PN7160Reader):
                 # A non-Type 2 poll target (for example phone card emulation)
                 # cannot be a music card or trigger a Wi-Fi request.
                 self._transport.state = 'ACTIVE'
-                self._schedule('Unsupported NFC-A Poll activation', delay=0.20)
+                if len(activation) == 3 and activation[2] == 0:
+                    return self._begin_listen_window(interface=activation[0],
+                                                     protocol=activation[1])
+                self._schedule(f'Unsupported activation {activation.hex()}', delay=0.20)
                 return Observation('uncertain')
         return super()._discovery_packet(packet)
 
@@ -142,6 +168,6 @@ class CombinedPN7160Reader(PN7160Reader):
         candidate, self._candidate = self._candidate, None
         if candidate is None:
             self._select_deadline = None
-            self._schedule('No compatible NFC-A Poll target', delay=0.20)
+            self._begin_listen_window(reason='no_compatible_poll_target')
             return
         command(self._transport, bytes((0x21, 0x04, 3, candidate, 2, 1)))

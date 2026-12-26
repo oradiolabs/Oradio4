@@ -8,10 +8,10 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'Main'))
 from nfc_bridge import TOUCH_CONNECT_EVENT
-from nfc_listen import COMBINED_DISCOVERY, COMBINED_MAP, CONFIG, ROUTE
+from nfc_listen import COMBINED_DISCOVERY, COMBINED_MAP, CONFIG, LISTEN, ROUTE
 import nfc_service
 from nfc_wifi import open_wifi_file
-from pn7160_combined import CombinedPN7160Reader
+from pn7160_combined import CombinedPN7160Reader, LISTEN_WINDOW_SECONDS
 from pn7160_reader import CMD_DISCOVER_A, Observation, _NCITransport
 
 PHONE = bytes.fromhex('61 05 0B 01 02 04 80 FF FF 00 80 00 00 00')
@@ -134,11 +134,42 @@ class CombinedReaderTests(unittest.TestCase):
         self.assertTrue(self.reader.combined)
         self.assertIsNone(self.reader._recovery)
 
-    def test_unsupported_poll_target_cannot_request_ap(self):
+    def activate_non_type2_poll_target(self):
         unknown = bytearray(CARD)
         unknown[4:7] = b'\x02\x04\x00'
-        self.assertEqual(self.poll(unknown), Observation('uncertain'))
-        self.assertIsNotNone(self.reader._recovery)
+        return self.poll(unknown, '41060100', '6106020000', '41030100')
+
+    def test_poll_target_switches_to_listen_and_only_completed_read_requests_ap(self):
+        self.assertEqual(self.activate_non_type2_poll_target(), Observation('uncertain'))
+        self.bus.write.assert_called_with(LISTEN)
+        self.events.assert_any_call('listen_window_started', seconds=LISTEN_WINDOW_SECONDS,
+                                    interface=2, protocol=4)
+        self.on_read.assert_not_called()
+        self.poll(PHONE)
+        self.data(bytes.fromhex('00A4040007D2760000850101'))
+        self.data(bytes.fromhex('00A4000C02E104'))
+        self.on_read.assert_not_called()
+        self.data(bytes([0, 0xB0, 0, 0, len(self.content)]))
+        self.on_read.assert_called_once()
+
+    def test_listen_window_completes_exchange_before_restoring_card_polling(self):
+        self.activate_non_type2_poll_target()
+        self.poll(PHONE)
+        self.reader._listen_until = 0
+        # The window has expired but the active RF exchange is still routed to Listen.
+        self.data(bytes.fromhex('00A4040007D2760000850101'))
+        self.data(bytes.fromhex('00A4000C02E104'))
+        self.data(bytes([0, 0xB0, 0, 0, len(self.content)]))
+        self.on_read.assert_called_once()
+        self.poll('6106020302')
+        self.poll('41060100', None, '41030100')
+        self.bus.write.assert_called_with(COMBINED_DISCOVERY)
+        self.events.assert_any_call('listen_window_ended')
+        self.assertEqual(self.poll(CARD), Observation('present', UID))
+
+    def test_no_compatible_poll_target_opens_listen_without_selecting_it(self):
+        self.poll('6103050404000000', '41060100', None, '41030100')
+        self.bus.write.assert_called_with(LISTEN)
         self.on_read.assert_not_called()
 
 
