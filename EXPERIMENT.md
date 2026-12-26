@@ -73,7 +73,7 @@ Log op de Pi: `/home/pi/e01-20261226T074749Z.jsonl`. Firmware volgens de control
 
 Passief Listen gaf 64 veldmeldingen en 14 ISO-DEP-activaties. In NDEF-URL registreerde de Pi vijf activaties en drie voltooide NDEF-reads. Olaf zag `https://example.org/oradio` openen op zowel Android als iPhone. Het log bevat geen toestelmarkeringen. Een activatie kan bij dezelfde aanbieding worden herhaald, dus deze tellingen geven geen slagingspercentage. De twee gewijzigde NFC-instellingen zijn hersteld en systemd meldde `active`. Olaf bood daarna een muziekkaart aan en bevestigde dat de muziek normaal startte.
 
-**Vervolg per korte proef.** Eén handeling met één verwacht resultaat per ronde. De eerstvolgende proef is één aanbieding met de ontgrendelde iPhone XR in NDEF-URL om te observeren of Wallet opent. De aantallen voor latere acceptatietesten blijven gelden.
+**Vervolg per korte proef.** Eén handeling met één verwacht resultaat per ronde. Bij één vervolgproef in NDEF-URL toonde de ontgrendelde iPhone XR een URL-melding en bleef Wallet gesloten. De volgende proef is één aanbieding met de iPhone XR in Listen om de veldmelding en ISO-DEP-activatie aan dit toestel te koppelen. De aantallen voor latere acceptatietesten blijven gelden.
 
 ## Uitgevoerde SSH-sessie zonder push
 
@@ -103,7 +103,7 @@ De wrapper controleert gebruiker, I²C, GPIO, actieve service en AP-profiel. Hij
 | E01-03 | poll | Bied bekende NTAG213 aan, neem 3 s weg en herhaal. Verwacht type2_detected per aanbieding. Noteer uitval en hersteltijd. Verwijder kaart, druk Enter. | PASS · drie Type 2-detecties |
 | E01-04 | listen | Houd bovenkant ontgrendelde iPhone XR 3 s bij antenne, haal 3 s weg. Sluit camera en Wallet. Noteer rf_field state 1/0 en listen_activated afzonderlijk. Geen URI verwacht. | OPEN · Listen-activaties zonder toestelmarkering |
 | E01-05 | listen | Herhaal met ontgrendelde Android, NFC aan. Meld model, OS, antennepositie, veld en activatie. | OPEN · Listen-activaties zonder toestelmarkering |
-| E01-06 | beide luistermodi | Observeer Wallet bij elke iPhone-aanbieding, geef aantal/totaal en schermstatus. Bij onverwachte Wallet telefoon weghalen en tijd noteren. Druk na Listen Enter. | OPEN · geen Wallet-waarneming gerapporteerd |
+| E01-06 | beide luistermodi | Observeer Wallet bij elke iPhone-aanbieding, geef aantal/totaal en schermstatus. Bij onverwachte Wallet telefoon weghalen en tijd noteren. Druk na Listen Enter. | OPEN · Wallet bleef gesloten bij 1/1 iPhone-aanbieding in NDEF-URL |
 | E01-07 | ndef-url | iPhone XR opnieuw aanbieden. Verwacht NDEF-selecties, ndef_read_completed en URI-melding. Meld wat echt op het scherm kwam. | PASS · URL geopend volgens Olaf |
 | E01-08 | ndef-url | Android opnieuw aanbieden. Noteer selecties, leesresultaat en getoonde URL of browseractie. | PASS · URL geopend volgens Olaf |
 | E01-09 | ndef-url | Probeer 5 keer per toestel met minimaal 3 s afstand tussen pogingen. Breek ook één aanbieding vroeg af. Noteer deactivatie, hervatting, aantal successen, vertraging en fouten. Verwijder telefoon en druk Enter. | PASS voor herhaalde reads · afgebroken poging niet apart herkenbaar |
