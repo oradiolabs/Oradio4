@@ -17,6 +17,7 @@ PMU_CFG_RESPONSE_PREFIX = bytes.fromhex("40 03 10 00 01 A0 0E 0B")
 ELECHOUSE_5V_PMU_CFG = bytes.fromhex("11 01 C2 B2 00 B2 1E 1F 00 D0 0C")
 CMD_DISCOVER_A = bytes.fromhex("21 03 03 01 00 01")
 CMD_DEACT_IDLE = bytes.fromhex("21 06 01 00")
+CARD_POLL_INTERVAL = 0.2
 
 
 class NFCError(Exception):
@@ -336,6 +337,8 @@ class ReaderOffline(RuntimeError):
 class PN7160Reader:
     """Single-owner reader. Call poll and read_ndef from the same thread."""
 
+    poll_interval = CARD_POLL_INTERVAL
+
     def __init__(self, bus=8, address=0x28, chip='/dev/gpiochip0', ven=17, irq=27,
                  trace=None, report=None):
         self._transport = _NCITransport(bus, address, chip, ven, irq, trace or (lambda *_: None))
@@ -353,7 +356,7 @@ class PN7160Reader:
         try:
             transport.reset_init()
             self._check_pmu_config()
-            transport.discover()
+            self._start_discovery(after_reset=True)
         except BaseException:
             transport.__exit__(*sys.exc_info())
             raise
@@ -361,6 +364,9 @@ class PN7160Reader:
 
     def __exit__(self, *exc):
         return self._transport.__exit__(*exc)
+
+    def _start_discovery(self, *, after_reset=False):
+        self._transport.discover()
 
     def _check_pmu_config(self):
         transport = self._transport
@@ -396,13 +402,13 @@ class PN7160Reader:
             if not reset:
                 try:
                     transport.deact_to_idle()
-                    transport.discover()
+                    self._start_discovery()
                     self._report('RF_DISCOVERY')
                 except (OSError, NFCError):
                     reset = True
             if reset:
                 transport.reset_init()
-                transport.discover()
+                self._start_discovery(after_reset=True)
                 self._report('VEN_RESET')
         except (OSError, NFCError) as exc:
             self._recovery_failures += 1
@@ -431,36 +437,44 @@ class PN7160Reader:
         if self._recovery is not None:
             self._recover()
             return Observation('uncertain')
-        transport = self._transport
         try:
-            if transport.state == 'ACTIVE':
-                transport.read_four_pages(4, timeout=0.25)
-                return Observation('present', self._uid)
-            if transport.state != 'DISCOVERY':
-                raise NFCError(f'Unexpected PN7160 state: {transport.state}')
-            packet = transport.read_packet(0.075)
-            if packet is None:
-                return Observation('absent')
-            if packet[:2] == b'\x61\x05':
-                tag = parse_activation(packet)
-                transport.credits = tag.credits
-                transport.state = 'ACTIVE'
-                self._uid = tag.uid
-                self._a1_start = None
-                self._a1_count = self._a1_bursts = 0
-                return Observation('present', self._uid)
-            if packet == b'\x60\x07\x01\xa1':
-                self._activation_failure()
-            else:
-                kind = transport.handle_aux(packet)
-                if kind == 'rf_deactivated' and transport.state == 'DISCOVERY':
-                    self._uid = None
-                elif kind != 'credits':
-                    raise NFCError(f'Unexpected discovery notification: {hexstr(packet)}')
+            return self._poll_rf()
         except TagReadTimeout as exc:
             self._schedule(str(exc), delay=0.20)
         except (OSError, NFCError) as exc:
             self._schedule(str(exc))
+        return Observation('uncertain')
+
+    def _poll_rf(self):
+        transport = self._transport
+        if transport.state == 'ACTIVE':
+            transport.read_four_pages(4, timeout=0.25)
+            return Observation('present', self._uid)
+        if transport.state != 'DISCOVERY':
+            raise NFCError(f'Unexpected PN7160 state: {transport.state}')
+        packet = transport.read_packet(0.075)
+        if packet is None:
+            return Observation('absent')
+        return self._discovery_packet(packet)
+
+    def _discovery_packet(self, packet):
+        transport = self._transport
+        if packet[:2] == b'\x61\x05':
+            tag = parse_activation(packet)
+            transport.credits = tag.credits
+            transport.state = 'ACTIVE'
+            self._uid = tag.uid
+            self._a1_start = None
+            self._a1_count = self._a1_bursts = 0
+            return Observation('present', self._uid)
+        if packet == b'\x60\x07\x01\xa1':
+            self._activation_failure()
+        else:
+            kind = transport.handle_aux(packet)
+            if kind == 'rf_deactivated' and transport.state == 'DISCOVERY':
+                self._uid = None
+            elif kind != 'credits':
+                raise NFCError(f'Unexpected discovery notification: {hexstr(packet)}')
         return Observation('uncertain')
 
     def read_ndef(self, expected_uid):

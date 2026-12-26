@@ -3,8 +3,8 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from e01_type4 import Type4, uri_file
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'Main'))
+from nfc_type4 import Type4, uri_file
 
 APP = '00A4040007D2760000850101'
 FILE = '00A4000C02E104'

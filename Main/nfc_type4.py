@@ -1,4 +1,4 @@
-"""E01 read-only NFC Forum Type 4 Tag, short APDUs only."""
+"""Read-only NFC Forum Type 4 Tag with short APDUs."""
 from urllib.parse import urlsplit
 
 AID = bytes.fromhex('D2760000850101')

@@ -1,4 +1,4 @@
-"""Own the standalone NFC reader process; forward only CARD events to Oradio.
+"""Own the standalone NFC reader process; forward CARD and opt-in Touch & Connect events.
 
 Bounded reader-process restart after a fault; no bus reset, Pi reboot or
 power cycling. Oradio keeps running. The reader reports card identity for the current USB mount.
@@ -12,15 +12,22 @@ from pathlib import Path
 
 
 NFC_UNAVAILABLE_EXIT = 3
+TOUCH_CONNECT_EVENT = 'TOUCH_CONNECT'
 
 
 class NFCBridge:
-    def __init__(self, publish, log, ready=lambda: True, command=None, log_path=None, restart_delays=(2, 5, 10)):
+    def __init__(self, publish, log, ready=lambda: True, command=None, log_path=None,
+                 restart_delays=(2, 5, 10), *, touch_connect=False):
         self.publish = publish
         self.log = log
         self.ready = ready
-        self.command = command or [sys.executable, '-u',
-                                  str(Path(__file__).with_name('nfc_service.py')), '--identify-only']
+        self.touch_connect = touch_connect
+        if command is None:
+            command = [sys.executable, '-u', str(Path(__file__).with_name('nfc_service.py')),
+                       '--identify-only']
+            if touch_connect:
+                command.append('--touch-connect')
+        self.command = command
         self.log_path = Path(log_path) if log_path else Path.home() / '.local/state/oradio/nfc_bridge.log'
         # Lifetime budget: READY alone never resets it, preventing an endless
         # crash/reopen cycle. A deliberate Oradio restart starts a new budget.
@@ -85,6 +92,8 @@ class NFCBridge:
                     self.log.warning('NFC reader reopened after failure; READY received; awaiting card detection')
                 elif kind == 'REMOVED':
                     self._last_uid = None
+                elif kind == TOUCH_CONNECT_EVENT and self.touch_connect:
+                    self.publish(event)
                 elif kind == 'CARD':
                     if awaiting_card:
                         self.log.info('NFC recovery confirmed by card detection: %s', event.get('uid'))

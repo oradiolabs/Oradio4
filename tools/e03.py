@@ -9,7 +9,7 @@ from threading import Event, Thread
 import time
 
 from e01 import LOCK_NAME, log, run
-from e02 import open_wifi_file, oradio_ap_profile
+from nfc_wifi import open_wifi_file, oradio_ap_profile
 
 ARM_SECONDS = 120
 AP_REPORT_SECONDS = 30

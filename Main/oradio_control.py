@@ -25,7 +25,7 @@ import threading
 import os
 import signal
 from os.path import ismount
-from time import sleep
+from time import monotonic, sleep
 
 from log_service import oradio_log
 from backlight_service import Backlighting
@@ -48,7 +48,7 @@ from rpi_monitor import RPiThrottlingMonitor
 from power_service import get_power_status
 from music_card_config import usb_mount_id
 from music_card_control import handle_card_event
-from nfc_bridge import NFCBridge
+from nfc_bridge import NFCBridge, TOUCH_CONNECT_EVENT
 
 # Message identifiers
 from messaging import (
@@ -1830,6 +1830,30 @@ HANDLERS = {
 
 }
 
+# Bound stale and repeated requests independently of the physical button path.
+TOUCH_CONNECT_MAX_AGE = 5.0
+TOUCH_CONNECT_RETRY_DELAY = 3.0
+_last_touch_connect_start = -float('inf')
+
+
+def _on_touch_connect(event):
+    global _last_touch_connect_start
+    if (os.environ.get("ORADIO_TOUCH_CONNECT_ENABLED") != "1"
+            or not usb_present.is_set()
+            or state_machine.state in ("StateStartUp", "StateError")
+            or web_service_active.is_set() or oradio_web_service.state == WEB_ACTIVE):
+        return
+    received = event.get('monotonic') if isinstance(event, dict) else None
+    now = monotonic()
+    if (not isinstance(received, (int, float))
+            or not 0 <= now - received <= TOUCH_CONNECT_MAX_AGE
+            or now - _last_touch_connect_start < TOUCH_CONNECT_RETRY_DELAY):
+        return
+    _last_touch_connect_start = now
+    oradio_log.info("Touch & Connect: starting OradioAP after an NFC Wi-Fi record read")
+    state_machine.start_webservice()
+
+
 def handle_message(message: CommandMessage) -> None:
     """
     Handle a received command message.
@@ -1837,6 +1861,9 @@ def handle_message(message: CommandMessage) -> None:
     Args:
         message: The CommandMessage to be processed.
     """
+    if message.source == "NFC" and message.message == TOUCH_CONNECT_EVENT:
+        _on_touch_connect(message.data)
+        return
     if message.source == "NFC" and message.message == "CARD":
         if (usb_present.is_set() and _nfc_library_mount is not None
                 and message.data.get("mount_id") == _nfc_library_mount
@@ -1939,9 +1966,10 @@ def main() -> None:
     bridge = None
     if os.environ.get("ORADIO_NFC_ENABLED") == "1":
         bridge = NFCBridge(
-            lambda event: Commands.publish(CommandMessage("NFC", "CARD", event)),
+            lambda event: Commands.publish(CommandMessage("NFC", event["event"], event)),
             oradio_log,
             ready=lambda: usb_present.is_set() and mpd_control.wait_for_library(0),
+            touch_connect=os.environ.get("ORADIO_TOUCH_CONNECT_ENABLED") == "1",
         )
         bridge.start()
 

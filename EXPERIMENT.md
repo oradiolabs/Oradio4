@@ -1,6 +1,6 @@
 # Oradio4 · Touch & Connect
 
-**26 december 2026 · E01 getest op de Pi. De NDEF-URL opent op Android en iPhone XR.** E00 PASS volgens de proef van Olaf met het officiële NXP-board en de ongewijzigde Multiple Playlists-software. E02 PASS voor één verbinding met Galaxy A54 5G via Android WSC en een reeds actief OradioAP. E03 PASS voor één Android Touch & Connect-proef op de Pi. E04 (combineren met muziekkaarten) en E05 (optimalisatie en acceptatie) blijven OPEN.
+**26 december 2026 · E01 getest op de Pi. De NDEF-URL opent op Android en iPhone XR.** E00 PASS volgens de proef van Olaf met het officiële NXP-board en de ongewijzigde Multiple Playlists-software. E02 PASS voor één verbinding met Galaxy A54 5G via Android WSC en een reeds actief OradioAP. E03 PASS voor één Android Touch & Connect-proef op de Pi. E04 is geïmplementeerd als opt-in. De E04-hardwareproef en E05 (optimalisatie en acceptatie) blijven OPEN.
 
 Het doel is één aanraking en maximaal één bevestiging voor lokaal verbinden met OradioAP en de bestaande captive portal, zonder app, internet, vooraf ingestelde telefoon of ongewenste Wallet. Android mag eerst. Behoud muziek, long-press, AP-timeout en configuratiekaart met QR als terugval. E01 biedt alleen een test-URI aan. Geen wijziging aan productie, wifi, portal of kaartgegevens.
 
@@ -100,11 +100,11 @@ read -r PI
 ssh "$PI" 'cd ~/Oradio4 && git rev-parse --short HEAD && systemctl is-active oradio.service'
 ```
 
-Controleer 799f8cc en active. Kopieer alleen de drie scripts naar een tijdelijke map naast de bestaande installatie. De symlink gebruikt de geïnstalleerde Main. Geen herinstallatie, netwerkactie op de Pi of wijziging van de checkout nodig.
+Controleer 799f8cc en active. Kopieer de testbestanden naar een tijdelijke map naast de bestaande installatie. De symlink gebruikt de geïnstalleerde Main. Geen herinstallatie, netwerkactie op de Pi of wijziging van de checkout nodig.
 
 ```bash
 E01=$(ssh "$PI" 'set -e; d=$(mktemp -d "$HOME/e01.XXXXXXXX"); ln -s "$HOME/Oradio4/Main" "$d/Main"; mkdir "$d/tools"; echo "$d"')
-test -n "$E01" && scp tools/e01.py tools/e01_type4.py tools/e01.sh "$PI:$E01/tools/" &&
+test -n "$E01" && scp tools/e01.py Main/nfc_type4.py Main/nfc_listen.py tools/e01.sh "$PI:$E01/tools/" &&
 ssh -t "$PI" "bash '$E01/tools/e01.sh' session --url https://example.org/oradio"
 ```
 
@@ -159,7 +159,7 @@ Voer de handelingen één voor één uit. Leg de kopie klaar terwijl de Pi op he
 ```bash
 cd ~/Documents/GitHub/Oradio4
 test -n "$PI" && test -n "$E01" &&
-scp tools/e02.py "$PI:$E01/tools/" &&
+scp tools/e02.py Main/nfc_wifi.py "$PI:$E01/tools/" &&
 ssh "$PI" "cd '$E01/tools' && ~/.venv/bin/python3 e02.py --help && systemctl is-active oradio.service"
 ```
 
@@ -219,7 +219,7 @@ cd ~/Documents/GitHub/Oradio4
 PI=pi@192.168.1.190
 E03=$(ssh "$PI" 'set -e; d=$(mktemp -d "$HOME/e03.XXXXXXXX"); ln -s "$HOME/Oradio4/Main" "$d/Main"; mkdir "$d/tools"; echo "$d"')
 test -n "$E03" &&
-scp tools/e01.py tools/e01_type4.py tools/e02.py tools/e03.py tools/e03_service.sh "$PI:$E03/tools/" &&
+scp tools/e01.py Main/nfc_type4.py Main/nfc_listen.py Main/nfc_wifi.py tools/e02.py tools/e03.py tools/e03_service.sh "$PI:$E03/tools/" &&
 ssh "$PI" "test ! -e /run/systemd/system/oradio.service.d/99-e02-no-nfc.conf &&
   cd '$E03/tools' && ~/.venv/bin/python3 e03.py --check &&
   systemctl is-active oradio.service"
@@ -241,4 +241,36 @@ ssh -t "$PI" 'tail -n 40 -f ~/Oradio4/logging/traceback.log'
 
 ```bash
 ssh -t "$PI" "bash '$E03/tools/e03_service.sh' restore"
+```
+
+## E04 · één NFC-service voor muziekkaarten en Touch & Connect
+
+**Hardwaretest OPEN.** E04 is opt-in. Zonder `ORADIO_TOUCH_CONNECT_ENABLED=1` blijft de PN7160-reader in het oorspronkelijke Poll A-pad. De bestaande `ORADIO_NFC_ENABLED=1` blijft de hoofdschakelaar voor NFC.
+
+- De bestaande NFCBridge start één kindproces en het kind houdt hetzelfde NFC-slot vast. `Main/pn7160_combined.py` combineert NFC-A passief Poll voor Type 2 en NFC-A passief Listen voor ISO-DEP in één discoveryprofiel. De gewone kaartidentificatie, de cache, USB-mountcontrole en kaartpresentaties blijven via het bestaande pad lopen. De PN7160 heeft één actieve RF-verbinding. Neem daarom de muziekkaart weg voordat je de telefoon bovenop de Oradio4 bij de antenne houdt. [PN7160 UM11495 §10.2 en §8.1.2](https://www.nxp.com/docs/en/user-manual/UM11495.pdf)
+- De tools voor E01–E03 en de gecombineerde reader delen nu `Main/nfc_listen.py`, `Main/nfc_type4.py` en `Main/nfc_wifi.py`. Alle NDEF-berichtbytes moeten aan de PN7160 zijn verstuurd voor het kindproces een `TOUCH_CONNECT`-event afgeeft. Een losse veldmelding, UID, onvolledige read of Poll-target van een telefoon kan geen AP-start aanvragen. Bij ontbrekende of ongeschikte configuratie voor gecombineerd ontdekken blijft een Poll A-terugval beschikbaar. Een opgeslagen, beveiligd of afwijkend OradioAP-profiel schakelt Touch & Connect uit en laat de kaartlezer draaien.
+- Oradio verwerkt de NFC-aanvraag op dezelfde opdrachtenwachtrij als lang indrukken van Play. De handler weert verouderde en snel herhaalde aanvragen en controleert USB, opstart/foutstatus en de actuele portalstatus. De WSC-tag blijft leesbaar tijdens de portal. Er is geen wijziging aan de captive portal. Een bewuste portalstart gebruikt het bestaande gedrag dat bij het openen de muziek kan pauzeren. Een muziekkaart neemt het gewone afspeelpad en start geen AP.
+- Een WSC-uitlezing bevat geen betrouwbare Android/iOS-identificatie. iPhone XR bood in E02 geen wifi-verbinding aan. Bij gecombineerd ontdekken kan de actieve Poll-fase bovendien Wallet beïnvloeden. Daarom volgt een afzonderlijke iPhone-waarneming voordat een standaardinstelling of brede uitrol wordt overwogen.
+- Lokale E04-verificatie: 47 experimenttests, 15 bestaande PN7160-tests, 11 bridge-tests en 14 state-machine-racetests geslaagd. Volledige unittest-discovery: 281 geslaagd, twee bekende RMS-fouten op macOS en één skip, 284 totaal. De E04-bestanden staan lokaal ongecommit voor review en commit door Olaf.
+
+### Installeren en kort testen
+
+Push na je review en eigen commit de experimentele branch en installeer die via het gebruikelijke branch-argument. De installer blijft dezelfde productie-NFC-configuratie gebruiken. Activeer E04 op de Pi met het meegeleverde extra drop-inbestand. Controleer vooraf dat OradioAP uit is en dat er geen oude E02- of E03-runtimeoverride actief is.
+
+```bash
+ssh -t "$PI" 'sudo install -D -m 0644 "$HOME/Oradio4/install_resources/96-nfc-touch-connect.conf" /etc/systemd/system/oradio.service.d/96-nfc-touch-connect.conf &&
+  sudo systemctl daemon-reload &&
+  sudo systemctl restart oradio.service &&
+  systemctl is-active oradio.service'
+```
+
+Voer de handelingen één voor één uit. Begin met één gewone muziekkaart en controleer dat die afspeelt zonder AP te starten. Haal de kaart weg en bied vervolgens één keer de ontgrendelde Galaxy bovenop de Oradio4 bij de antenne aan terwijl OradioAP uit is. Controleer dat de telefoon met OradioAP kan verbinden en de portal opent. Sluit de portal en bied dezelfde kaart opnieuw aan. Voor de NFC-gebeurtenissen gebruik je `~/.local/state/oradio/nfc_bridge.log`. Controleer bij problemen of de `READY`-regel `"combined": true` meldt of aangeeft dat het kind terugviel op kaartpolling.
+
+Terug naar de standaard kaartmodus:
+
+```bash
+ssh -t "$PI" 'sudo rm -- /etc/systemd/system/oradio.service.d/96-nfc-touch-connect.conf &&
+  sudo systemctl daemon-reload &&
+  sudo systemctl restart oradio.service &&
+  systemctl is-active oradio.service'
 ```

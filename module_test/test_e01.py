@@ -10,6 +10,7 @@ from unittest.mock import patch, Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import e01
+import nfc_listen
 from pn7160_reader import _NCITransport, NFCError, CMD_DISCOVER_A
 
 ACTIVATE = '61 05 0B 01 02 04 80 FF 01 00 80 00 00 00'
@@ -22,7 +23,7 @@ class ListenTests(unittest.TestCase):
         self.log = self.enterContext(patch.object(e01, 'log'))
         self.bus = _NCITransport(8, 40, '', 17, 27, e01.trace)
         self.bus.write = Mock()
-        self.session = e01.Listen(self.bus, e01.uri_file('https://x'))
+        self.session = e01.Listen(self.bus, e01.uri_file('https://x'), report=e01.log)
 
     def feed(self, *frames):
         for frame in frames:
@@ -46,7 +47,7 @@ class ListenTests(unittest.TestCase):
         self.bus.read_packet = Mock(return_value=bytes.fromhex('41000103'))
         with self.assertRaises(NFCError):
             self.session.start()
-        self.bus.write.assert_called_once_with(e01.MAP)
+        self.bus.write.assert_called_once_with(nfc_listen.MAP)
 
     def test_listen_without_ndef(self):
         self.session.content = None
@@ -90,7 +91,7 @@ class ListenTests(unittest.TestCase):
     def test_idle_restart(self):
         self.bus.read_packet = Mock(side_effect=[bytes.fromhex('6106020000'), bytes.fromhex('41030100')])
         self.session.step()
-        self.bus.write.assert_called_once_with(e01.LISTEN)
+        self.bus.write.assert_called_once_with(nfc_listen.LISTEN)
 
     def test_wrong_interface(self):
         with self.assertRaises(NFCError):
@@ -115,11 +116,12 @@ class ListenTests(unittest.TestCase):
         e01.restore_config(bus, {0x32: 0, 0x80: 0})
         self.assertEqual(bus.write.call_args_list[1].args[0], bytes.fromhex('20020702320100800100'))
 
-    @patch.object(e01, 'read_config', return_value={0x32: 0, 0x80: 0})
+    @patch.object(nfc_listen, 'read_config', return_value={0x32: 0, 0x80: 0})
     def test_stop_releases_transport(self, config):
-        with patch.object(e01, 'PN7160Reader') as reader, patch.object(e01.Listen, 'start'):
+        with (patch.object(e01, 'PN7160Reader') as reader, patch.object(e01.Listen, 'start'),
+              patch.object(e01, 'read_config', return_value={0x32: 0, 0x80: 0})):
             self.assertEqual(e01.run('listen', None, lambda: True), 0)
-            self.assertEqual(config.call_count, 2)
+            config.assert_called_once()
             reader.return_value._transport.__exit__.assert_called_once()
             reader.return_value.__enter__.assert_not_called()
 

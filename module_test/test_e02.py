@@ -6,7 +6,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import e02
-from e01_type4 import Type4
+import nfc_wifi
+from nfc_type4 import Type4
 
 
 class WifiRecordTests(unittest.TestCase):
@@ -39,7 +40,7 @@ class WifiRecordTests(unittest.TestCase):
 class ProfileTests(unittest.TestCase):
     def test_open_active_profile(self):
         for security in ('', '--'):
-            with patch.object(e02, 'query', side_effect=[
+            with patch.object(nfc_wifi, 'query', side_effect=[
                 'Home:other\nOradioAP:expected',
                 'ap', 'OradioAP', security,
             ]) as query:
@@ -47,15 +48,21 @@ class ProfileTests(unittest.TestCase):
                 self.assertEqual(query.call_args.args[-2:], ('uuid', 'expected'))
 
     def test_saved_open_profile_without_active_ap(self):
-        with patch.object(e02, 'query', side_effect=[
+        with patch.object(nfc_wifi, 'query', side_effect=[
             'Home:other\nOradioAP:expected', 'ap', 'OradioAP', '',
         ]) as query:
-            self.assertEqual(e02.oradio_ap_profile(active_only=False), 'OradioAP')
+            self.assertEqual(nfc_wifi.oradio_ap_profile(active_only=False), 'OradioAP')
             self.assertEqual(query.call_args_list[0].args[-1], 'show')
+
+    def test_missing_profile_only_allowed_for_the_default_first_start(self):
+        with patch.object(nfc_wifi, 'query', return_value='Home:other') as query:
+            self.assertEqual(nfc_wifi.oradio_ap_profile(active_only=False, allow_missing=True),
+                             'OradioAP')
+            query.assert_called_once()
 
     def test_reject_inactive_or_ambiguous_profile(self):
         for profiles in ('Home:other', 'OradioAP:one\nOradioAP:two'):
-            with patch.object(e02, 'query', return_value=profiles) as query:
+            with patch.object(nfc_wifi, 'query', return_value=profiles) as query:
                 with self.assertRaises(ValueError):
                     e02.active_ap()
                 query.assert_called_once()
@@ -64,7 +71,7 @@ class ProfileTests(unittest.TestCase):
         for fields in (('ap', 'OradioAP', 'wpa-psk'), ('ap', 'OradioAP', 'none'),
                        ('infrastructure', 'OradioAP', '--'), ('ap', 'Wrong', '--'),
                        ('ap', '', ''), ('ap', 'OradioAP', 'ap:OradioAP')):
-            with patch.object(e02, 'query', side_effect=['OradioAP:id', *fields]):
+            with patch.object(nfc_wifi, 'query', side_effect=['OradioAP:id', *fields]):
                 with self.assertRaises(ValueError):
                     e02.active_ap()
 

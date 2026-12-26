@@ -30,6 +30,19 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(events,[lines[1]])
         self.assertIn('exited: 1',bridge.log_path.read_text())
 
+    def test_touch_connect_is_opt_in_and_does_not_change_card_deduplication(self):
+        lines = [
+            {'event': 'CARD', 'uid': 'A'}, {'event': 'TOUCH_CONNECT', 'monotonic': 12.0},
+            {'event': 'CARD', 'uid': 'A'}, {'event': 'RF_FIELD'},
+        ]
+        source = ''.join(f'print({json.dumps(event)!r})\n' for event in lines)
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled):
+                bridge, events = self.make_bridge(source, touch_connect=enabled)
+                bridge.start()
+                bridge.thread.join(5)
+                self.assertEqual(events, lines[:2] if enabled else lines[:1])
+
     def test_stop_before_ready_does_not_spawn(self):
         bridge,events=self.make_bridge('raise Exception("must not run")',ready=lambda:False)
         bridge.start(); bridge.stop()

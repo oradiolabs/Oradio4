@@ -7,17 +7,18 @@ import tempfile
 from pathlib import Path
 import re
 import signal
+import subprocess
 import threading
 import time
 import fcntl
 
 from music_card_config import CARD_CODE as CODE
 from music_card_config import MUSIC_CARDS_PATH, USB_MOUNT, parse_music_cards, usb_mount_id
-from nfc_bridge import NFC_UNAVAILABLE_EXIT
-from pn7160_reader import NFCError, PN7160Reader, ReaderUnavailable
+from nfc_bridge import NFC_UNAVAILABLE_EXIT, TOUCH_CONNECT_EVENT
+from pn7160_reader import CARD_POLL_INTERVAL, NFCError, PN7160Reader, ReaderUnavailable
 
 INVALID_AFTER = 3
-POLL_INTERVAL = 0.2
+POLL_INTERVAL = CARD_POLL_INTERVAL
 
 
 def decode_text(value):
@@ -151,8 +152,9 @@ class UIDCache:
 
 class NFCService:
     """Blocking reader loop. Callback receives dictionaries with event details."""
-    def __init__(self, cards_path, emit, cache_path=None, *, identify_only=False):
+    def __init__(self, cards_path, emit, cache_path=None, *, identify_only=False, touch_connect=False):
         self.identify_only = identify_only
+        self.touch_connect = touch_connect
         self.cards = None
         if not identify_only:
             with open(cards_path, encoding='utf-8') as source:
@@ -181,16 +183,40 @@ class NFCService:
             # Keep reading tags if the cache cannot be trusted or written.
             self.cache = None
 
+    def _reader(self):
+        def report(message):
+            self.emit({'event': 'READER', 'message': message})
+
+        if self.touch_connect:
+            from nfc_wifi import open_wifi_file, oradio_ap_profile
+            from pn7160_combined import CombinedPN7160Reader
+
+            try:
+                ssid = oradio_ap_profile(active_only=False, allow_missing=True)
+                content = open_wifi_file(ssid)
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                reason = str(error) if isinstance(error, ValueError) else type(error).__name__
+                report(f'Touch & Connect disabled; card polling only: {reason}')
+            else:
+                def on_event(event, source='software', **fields):
+                    self.emit({'event': event.upper(), 'source': source, **fields})
+
+                def on_read():
+                    self.emit({'event': TOUCH_CONNECT_EVENT, 'monotonic': time.monotonic()})
+
+                return CombinedPN7160Reader(content, report=report, on_read=on_read,
+                                            on_event=on_event)
+        return PN7160Reader(report=report)
+
     def run(self):
         with open(Path.home() / LOCK_NAME, 'a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             if not self.identify_only:
                 self.cache.load()
-            with PN7160Reader(report=lambda message: self.emit(
-                {'event': 'READER', 'message': message}
-            )) as reader:
+            with self._reader() as reader:
                 self.emit({'event': 'READY', 'cards': len(self.cards) if self.cards is not None else None,
-                           'reader': 'PN7160', 'cache_file': str(self.cache.path),
+                           'reader': 'PN7160', 'combined': getattr(reader, 'combined', False),
+                           'cache_file': str(self.cache.path),
                            'cached_uids': len(self.cache.entries),
                            'removal_seconds': REMOVAL_SECONDS})
                 try:
@@ -314,7 +340,8 @@ class NFCService:
                             self._emit_retry(uid, attempts, error)
             else:
                 raise RuntimeError(f'Ongeldige readerwaarneming: {observation}')
-            self.stop_event.wait(max(0, start + POLL_INTERVAL - time.monotonic()))
+            interval = reader.poll_interval if self.touch_connect else POLL_INTERVAL
+            self.stop_event.wait(max(0, start + interval - time.monotonic()))
         self.stats['pending_without_card'] = int(previous is not None and not card_delivered)
 
 
@@ -322,6 +349,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--identify-only', action='store_true',
                         help='Geef kaartcodes door zonder vaste kaartkoppelingen')
+    parser.add_argument('--touch-connect', action='store_true',
+                        help='Gebruik gecombineerd NFC-A Poll/Listen voor Android Touch & Connect')
     parser.add_argument('--cards', default=str(DEFAULT_CARDS))
     parser.add_argument('--cache', default=None, help='Cachebestand; standaard naast --cards op USB')
     parser.add_argument('--forget-uid', help='Verwijder één UID uit de cache en stop; geen NFC-verkeer')
@@ -338,7 +367,7 @@ def main():
     if not args.identify_only and Path(args.cards).expanduser() == DEFAULT_CARDS:
         seed_default_cards()
     service = NFCService(args.cards, lambda event: print(json.dumps(event, ensure_ascii=False), flush=True), cache_path=args.cache,
-                         identify_only=args.identify_only)
+                         identify_only=args.identify_only, touch_connect=args.touch_connect)
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: service.stop())
     service.run()
