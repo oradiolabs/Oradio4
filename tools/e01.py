@@ -78,9 +78,10 @@ def restore_config(bus, saved):
 
 class Listen:
     """One static RF connection. No active poll technologies."""
-    def __init__(self, bus, content):
+    def __init__(self, bus, content, *, on_read=None):
         self.bus = bus
         self.content = content
+        self.on_read = on_read
         self.deadline = None
         self.tag = None
         self.pending = None
@@ -150,6 +151,8 @@ class Listen:
             self.pending = (rest, event) if rest else None
             if event and not rest:
                 log(event, 'derived')
+                if event == 'ndef_read_completed' and self.on_read is not None:
+                    self.on_read()
 
 
 def report(message):
@@ -161,7 +164,7 @@ def report(message):
         log('timeout' if 'timeout' in message.lower() else 'recovery', reason=message)
 
 
-def run(mode, content, stopping):
+def run(mode, content, stopping, *, on_read=None):
     saved = None
     for attempt in range(4):
         reader = PN7160Reader(trace=trace, report=report)
@@ -184,7 +187,7 @@ def run(mode, content, stopping):
                     if saved is None:
                         saved = read_config(bus)
                     try:
-                        session = Listen(bus, content)
+                        session = Listen(bus, content, on_read=on_read)
                         session.start()
                         while not stopping():
                             session.step()

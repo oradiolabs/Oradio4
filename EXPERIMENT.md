@@ -1,6 +1,6 @@
 # Oradio4 · Touch & Connect
 
-**26 december 2026 · E01 getest op de Pi. De NDEF-URL opent op Android en iPhone XR.** E00 PASS volgens de proef van Olaf met het officiële NXP-board en de ongewijzigde Multiple Playlists-software. E02 PASS voor één verbinding met Galaxy A54 5G via Android WSC en een reeds actief OradioAP. E03 (AP starten), E04 (combineren met muziekkaarten) en E05 (optimalisatie en acceptatie) blijven OPEN.
+**26 december 2026 · E01 getest op de Pi. De NDEF-URL opent op Android en iPhone XR.** E00 PASS volgens de proef van Olaf met het officiële NXP-board en de ongewijzigde Multiple Playlists-software. E02 PASS voor één verbinding met Galaxy A54 5G via Android WSC en een reeds actief OradioAP. E03 is gebouwd en lokaal getest. De E03-Pi-proef, E04 (combineren met muziekkaarten) en E05 (optimalisatie en acceptatie) blijven OPEN.
 
 Het doel is één aanraking en maximaal één bevestiging voor lokaal verbinden met OradioAP en de bestaande captive portal, zonder app, internet, vooraf ingestelde telefoon of ongewenste Wallet. Android mag eerst. Behoud muziek, long-press, AP-timeout en configuratiekaart met QR als terugval. E01 biedt alleen een test-URI aan. Geen wijziging aan productie, wifi, portal of kaartgegevens.
 
@@ -196,4 +196,49 @@ Als een serviceherstart na de geplande wijziging op `start-limit-hit` stuit, geb
 
 Herstel de gewone NFC-kaartbediening en controleer die met één muziekkaart. E03 is daarna een afzonderlijke Android-proef waarbij de NFC-aanbieding zelf OradioAP start. Gebruik de bestaande AP-startprocedure en verifieer of de Galaxy verbinding maakt als het AP pas na de aanraking beschikbaar komt. E04 onderzoekt de combinatie met muziekkaartdetectie. E05 meet betrouwbaarheid, Wallet-gedrag, energieverbruik en regressies.
 
-Een optionele iPhone XR-proef kan met hetzelfde open WSC-record en een reeds actief OradioAP. Controleer eerst of OradioAP op de iPhone als bekend netwerk is opgeslagen. Test met een iPhone zonder opgeslagen OradioAP-profiel, zodat Auto-Join de uitkomst niet vertroebelt. Registreer NDEF-uitlezing, wifi-aanbod en verbinding afzonderlijk. Apple documenteert [URI-records voor achtergrondlezen](https://developer.apple.com/documentation/CoreNFC/adding-support-for-background-tag-reading) en een [wifi-configuratie-API voor apps met gebruikerstoestemming](https://developer.apple.com/documentation/networkextension/nehotspotconfigurationmanager). In deze documentatie is geen systeemroute voor app-loos verbinden via een WSC MIME-record gevonden. In die proef was het bekende open OradioAP-profiel van de ontgrendelde iPhone XR verwijderd en was OradioAP actief. De controller registreerde ISO-DEP-activatie en stuurde het volledige WSC-record (`ndef_read_completed`). Olaf zag geen wifi-melding of webinterface op de iPhone. Direct verbinden via dit WSC-record is op deze iPhone dus niet bevestigd. De eerdere NDEF-URL-proef slaagde wel.
+Een optionele iPhone XR-proef kan met hetzelfde open WSC-record en een reeds actief OradioAP. Controleer eerst of OradioAP op de iPhone als bekend netwerk is opgeslagen. Test met een iPhone zonder opgeslagen OradioAP-profiel, zodat Auto-Join de uitkomst niet vertroebelt. Registreer NDEF-uitlezing, wifi-aanbod en verbinding afzonderlijk. Apple documenteert [URI-records voor achtergrondlezen](https://developer.apple.com/documentation/CoreNFC/adding-support-for-background-tag-reading) en een [wifi-configuratie-API voor apps met gebruikerstoestemming](https://developer.apple.com/documentation/networkextension/nehotspotconfigurationmanager). In deze documentatie is geen systeemroute voor app-loos verbinden via een WSC MIME-record gevonden. In die proef was het bekende open OradioAP-profiel van de ontgrendelde iPhone XR verwijderd en was OradioAP actief. De controller registreerde ISO-DEP-activatie en stuurde het volledige WSC-record (`ndef_read_completed`). Olaf zag geen wifi-melding of webinterface op de iPhone. Direct verbinden via dit WSC-record is op deze iPhone dus niet bevestigd. De eerdere NDEF-URL-proef slaagde wel. Na afloop meldde Olaf dat OradioAP uit was en de gewone NFC-kaartbediening weer werkte. De precieze foutmelding bij herstel is niet vastgelegd.
+
+## E03 · Android start OradioAP via NFC
+
+Pi-test **OPEN**. De Galaxy A54 5G is ontgrendeld, wifi en NFC staan aan en OradioAP staat aanvankelijk uit. Verwijder zo nodig eerst het bekende OradioAP-profiel van de Galaxy terwijl het AP uitstaat. Daarmee is een verbinding na de aanraking beter toe te schrijven aan het NFC-record.
+
+- De tijdelijke testlauncher `tools/e03.py` importeert de geïnstalleerde Oradio-besturing met haar gewone diensten en biedt via dezelfde PN7160-transportlaag het bewezen open WSC-record aan. De naam en beveiliging worden gecontroleerd aan de hand van het opgeslagen NetworkManager-profiel. Een ontbrekend, ambigu of afwijkend profiel blokkeert de proef.
+- `tools/e01.py` levert een callback pas na het versturen van alle NDEF-berichtbytes aan de controller. De launcher zet dan één bestaande Play-long-press-opdracht op de Oradio-opdrachtenwachtrij. Het normale AP-startpad, de portal en de USB-controle blijven in gebruik. Een veldmelding, ISO-DEP-activatie of onvolledige uitlezing levert geen AP-aanvraag op.
+- De proef stopt met luisteren na één aanvraag en geeft de RF-link daarvoor nog één seconde. Zonder aanvraag verloopt de armperiode na twee minuten. Logregels geven aan wanneer de AP-aanvraag is gedaan en wanneer Oradio de portal actief meldt. Hiermee meten we of Android nog verbindt wanneer het AP na de NFC-uitlezing opkomt.
+- Een volledige WSC-uitlezing onthult het besturingssysteem van de lezer niet. Een iPhone die hetzelfde record leest kan ook een AP-aanvraag uitlokken. Voor Android is de wifi-route aangetoond in E02, terwijl de iPhone XR bij dezelfde WSC-proef geen wifi-aanbod toonde. Houd andere telefoons en kaarten weg tijdens de E03-proef. De gecombineerde muziekkaartmodus volgt in E04.
+- `tools/e03_service.sh` schakelt via één tijdelijke systemd-drop-in de productie-NFC uit en gebruikt de testlauncher als ExecStart. Automatisch opnieuw starten en de normale OnFailure-handler zijn tijdens de proef uitgeschakeld, zodat een mislukte experimentele start de proef niet opnieuw bewapent of de Pi onverwacht herstart. Verwijderen van de drop-in en herstarten herstelt het gewone startpad. Het script weigert te wisselen terwijl OradioAP actief is.
+
+Lokaal zijn 35 E01–E03-tests en 15 bestaande PN7160-tests geslaagd. De shellsimulatie dekt actief AP, installeren, startlimiet, bestaande override en herstel. Er is nog geen E03-start of wifi-verbinding op de Pi gemeten.
+
+### Pi-proef
+
+1. Kopieer de scripts en voer de profielcheck uit op de gewone USB-Ethernet-verbinding. OradioAP blijft voor deze stap uit.
+
+```bash
+cd ~/Documents/GitHub/Oradio4
+PI=pi@192.168.1.190
+E03=$(ssh "$PI" 'set -e; d=$(mktemp -d "$HOME/e03.XXXXXXXX"); ln -s "$HOME/Oradio4/Main" "$d/Main"; mkdir "$d/tools"; echo "$d"')
+test -n "$E03" &&
+scp tools/e01.py tools/e01_type4.py tools/e02.py tools/e03.py tools/e03_service.sh "$PI:$E03/tools/" &&
+ssh "$PI" "test ! -e /run/systemd/system/oradio.service.d/99-e02-no-nfc.conf &&
+  cd '$E03/tools' && ~/.venv/bin/python3 e03.py --check &&
+  systemctl is-active oradio.service"
+```
+
+2. Zet de Galaxy klaar zonder opgeslagen OradioAP-profiel. Schakel daarna de tijdelijke proefstart in met het AP uit.
+
+```bash
+ssh -t "$PI" "bash '$E03/tools/e03_service.sh' enable"
+```
+
+3. Volg de E03-regels. Wacht op `e03_armed` en `discovery_started`. Houd de Galaxy eenmaal drie seconden bij de antenne. Accepteer hoogstens één bevestiging als Android daarom vraagt. Meld `ndef_read_completed`, `e03_ap_requested`, `e03_ap_active`, wifi-verbinding en of de webinterface opende.
+
+```bash
+ssh -t "$PI" 'tail -n 40 -f ~/Oradio4/logging/traceback.log'
+```
+
+4. Stop het volgen met Ctrl-C. Sluit de portal als deze is gestart en controleer dat OradioAP uit is. Herstel dan Oradio en bied één muziekkaart aan.
+
+```bash
+ssh -t "$PI" "bash '$E03/tools/e03_service.sh' restore"
+```

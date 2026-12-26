@@ -46,6 +46,13 @@ class ProfileTests(unittest.TestCase):
                 self.assertEqual(e02.active_ap(), 'OradioAP')
                 self.assertEqual(query.call_args.args[-2:], ('uuid', 'expected'))
 
+    def test_saved_open_profile_without_active_ap(self):
+        with patch.object(e02, 'query', side_effect=[
+            'Home:other\nOradioAP:expected', 'ap', 'OradioAP', '',
+        ]) as query:
+            self.assertEqual(e02.oradio_ap_profile(active_only=False), 'OradioAP')
+            self.assertEqual(query.call_args_list[0].args[-1], 'show')
+
     def test_reject_inactive_or_ambiguous_profile(self):
         for profiles in ('Home:other', 'OradioAP:one\nOradioAP:two'):
             with patch.object(e02, 'query', return_value=profiles) as query:

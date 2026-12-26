@@ -64,6 +64,16 @@ class ListenTests(unittest.TestCase):
         self.feed('6106020302', ACTIVATE, '00000500B0000206')
         self.bus.write.assert_called_with(bytes.fromhex('0000026986'))
 
+    def test_read_hook_waits_until_response_is_sent(self):
+        on_read = Mock()
+        self.session.on_read = on_read
+        self.feed(ACTIVATE, SELECT, CREDIT, '00000700A4000C02E104', '00000500B0000206')
+        on_read.assert_not_called()
+        self.feed(CREDIT)
+        on_read.assert_called_once()
+        self.feed('00000500B0000206')
+        on_read.assert_called_once()
+
     def test_fragments_and_credit(self):
         self.feed(ACTIVATE.replace('FF', '01'), '10000400A40400', '00000807D2760000850101')
         self.bus.write.assert_called_once_with(bytes.fromhex('10000190'))

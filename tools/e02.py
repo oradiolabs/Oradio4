@@ -43,12 +43,17 @@ def query(*args):
     return result.stdout.removesuffix('\n')
 
 
-def active_ap():
-    profiles = query('nmcli', '-t', '-f', 'NAME,UUID', 'connection', 'show', '--active')
+def oradio_ap_profile(*, active_only):
+    command = ['nmcli', '-t', '-f', 'NAME,UUID', 'connection', 'show']
+    if active_only:
+        command.append('--active')
+    profiles = query(*command)
     active_profiles = (line.rsplit(':', 1) for line in profiles.splitlines())
     ids = [entry[1] for entry in active_profiles if len(entry) == 2 and entry[0] == AP_PROFILE]
     if len(ids) != 1 or not ids[0]:
-        raise ValueError('Expected one active OradioAP profile')
+        kind = 'active' if active_only else 'saved'
+        raise ValueError(f'Expected one {kind} OradioAP profile')
+
     def profile_value(field):
         return query('nmcli', '-e', 'no', '-g', field, 'connection', 'show', 'uuid', ids[0])
 
@@ -58,8 +63,12 @@ def active_ap():
     ssid = profile_value('802-11-wireless.ssid')
     security = profile_value('802-11-wireless-security.key-mgmt')
     if mode != 'ap' or ssid != AP_PROFILE or security not in ('', '--'):
-        raise ValueError('E02 requires the standard open OradioAP profile')
+        raise ValueError('The experiment requires the standard open OradioAP profile')
     return ssid
+
+
+def active_ap():
+    return oradio_ap_profile(active_only=True)
 
 
 def check_oradio():
