@@ -1,0 +1,125 @@
+# Oradio4 · Touch & Connect
+
+**26 december 2026 · E01 klaar voor de Pi, hardware OPEN.** E00 PASS volgens de proef van Olaf met het officiële NXP-board en de ongewijzigde Multiple Playlists-software. Eerst E01 meten en beoordelen. E02 (Android WSC met reeds actief AP), E03 (AP starten), E04 (combineren met muziekkaarten) en E05 (optimalisatie en acceptatie) blijven OPEN.
+
+Het doel is één aanraking en maximaal één bevestiging voor lokaal verbinden met OradioAP en de bestaande captive portal, zonder app, internet, vooraf ingestelde telefoon of ongewenste Wallet. Android mag eerst. Behoud muziek, long-press, AP-timeout en configuratiekaart met QR als terugval. E01 biedt alleen een test-URI aan. Geen wijziging aan productie, wifi, portal of kaartgegevens.
+
+## Hardware en uitgangspunt
+
+Pi 3A+, NXP PN7160 I²C Application Test Board SCH-47941 REV A2 / 700-47941 REV A. Bestaande bedrading volgens de proefopstelling, fysiek niet opnieuw gecontroleerd.
+
+| Signaal | Kleur | Connector | Pi |
+|---|---|---|---|
+| DWL_REQ | rood | J3-5 | |
+| SDA | zwart | J2-1 | GPIO12 |
+| SCL | geel | J2-2 | GPIO13 |
+| IRQ | groen | J3-3 | GPIO27 |
+| VEN | blauw | J3-4 | GPIO17 |
+| VDD | wit | J1-1 | |
+| GND | oranje | J3-2 | |
+| VBAT | paars | J1-2 | |
+
+`install_resources/config.txt:14` configureert software-I²C 8 (delay 5 µs). `Main/pn7160_reader.py:339` bevestigt bus 8, adres 0x28, gpiochip0, VEN en IRQ. Bus 1 blijft buiten deze proef. De PMU-controle (365) vergelijkt met Elechouse 5 V en schrijft niets. Een afwijking op NXP vraagt beoordeling, geen automatische correctie.
+
+## Codekaart op 799f8cc
+
+| Bestand en regels | Verantwoordelijkheid |
+|---|---|
+| Main/pn7160_reader.py:12–19,125–238 | NCI 2.0-frames, _NCITransport, exclusieve gpiod-lijnen, smbus2, IRQ, pakketlengte, credits en responses |
+| Main/pn7160_reader.py:239–288,350–383 | reset_init pulst VEN, CORE_RESET met behoud van configuratie, CORE_INIT en NXP proprietary activation. De driver controleert CORE_RESET_NTF zonder versiedecodering. discover start uitsluitend Poll A. |
+| Main/pn7160_reader.py:50,289,385–488 | parse_activation accepteert Type 2 Frame, poll doet presence READ, _recover herstart discovery of VEN, read_ndef leest TLV. Een UID alleen bewijst geen NTAG213-model. |
+| Main/nfc_service.py:65,184–229,321–344 | NFCService.run vergrendelt ~/.oradio_nfc_service.lock. _poll verwerkt presentatie en verwijdering (0,6 s). SIGTERM stopt de service. |
+| Main/nfc_bridge.py:18–26,57–99,106–142 | NFCBridge start nfc_service.py --identify-only en stuurt CARD door. Herstart na 2/5/10 s, uitzondering bij eerste exit 3. Alleen het kind beëindigen geeft geen vrije testperiode. |
+| Main/oradio_control.py:453,759,930,1015,1840–1846,1940–1947 | StateMachine, play_music_card, transition en run_state_method. USB-mount en MPD-bibliotheek bepalen of de bridge leest en CARD geldig is. Main/music_card_control.py:6 handle_card_event gebruikt de actuele bronconfiguratie (Main/music_card_config.py:67–102). |
+| Main/oradio_control.py:543,1781–1787,1828 | _on_play_long_pressed roept start_webservice aan. |
+| Main/constants.py:126, Main/web_service.py:766–833,937–991 | OradioAP, WebService.start/_start_locked, wifi_connect en teardown. Main/wifi_service.py:577,642,729 beheert NetworkManager en await_access_point. Main/web_server.py:655 beschrijft de portal-timeouts. |
+| tools/install:85–87,679–701,815–865 | Clone van gekozen remote branch, vervanging van ~/Oradio4 en aanroep van oradio_install.sh. Lokale commits zijn vóór push onzichtbaar. |
+| oradio_install.sh:915–922, install_resources/95-nfc-demo.conf:1–2, oradio.service.template:40–41,91,115–136 in dezelfde map | ~/.venv/bin/python3 met gpiod v2 en smbus2, ORADIO_NFC_ENABLED=1, servicegebruiker, twee starts per 900 s en Restart=on-failure. |
+| module_test/test_pn7160_reader.py, test_pn7160_nfc_service.py, test_nfc_bridge.py, test_music_card*.py | unittest met pakketvoorbeelden, mocks en proces-/kaarttests. state_machine_race_test.py:20 e.v. gebruikt AST en fakes. Geen uitvoerbare volledige simulatiesuite aangetroffen onder tests/ of oradiotest/ in deze checkout. |
+
+Historie op de beschikbare refs: `d748483:Documents/NFC_ontwikkellessen.md:7` beschrijft dat de eerdere demo iPhone-detectie en kaartemulatie wegliet ten gunste van kaarten. Dat was de PN532-lijn. `4bd0048` introduceerde de PN7160, `651d9e3` de PMU-waarschuwing, `d8d6560` meerdere bronnen en `799f8cc` doorwerken zonder NFC. De v0.4-referentie in Oradio4_NFC_Referentie/Main/pn7160_continu_test_v0_4.py:394,664 bevat Poll en vastgelegde Type 2-pakketten. Geen reproduceerbare Elechouse-iPhone-proef of meetreeks gevonden. Schermgevoeligheid, Wallet, polling en wisselende detectie komen uit Olafs eerdere waarnemingen.
+
+## Technische keuzes en bronnen
+
+- [NXP UM11495 rev. 1.8](https://www.nxp.com/docs/en/user-manual/UM11495.pdf), tabellen 34, 35, 81 en §8.1.2 beschrijven reset, hardware/ROM/flashversie en hostemulatie. [AOSP nci_defs.h](https://android.googlesource.com/platform/packages/modules/Nfc/+/13f5e018b6013226248c985c32c8396b826b812f/libnfc-nci/src/include/nci_defs.h) geeft de NCI-identifiers. Listen gebruikt ISO-DEP (04) op interface 02, LA_SEL_INFO=20 hex, RF_FIELD_INFO=01, protocolroute naar host 00 bij ingeschakelde voeding en precies één discovery-technologie (80 hex, passive Listen A). De Pi bewaart en controleert beide SET_CONFIG-waarden rond elke proef. De mapping en routering gelden voor Listen. Productie gebruikt alleen Poll A. Herstel op de Pi moet nog blijken.
+- [UM11496](https://www.nxp.com/docs/en/user-manual/UM11496.pdf) behandelt beide evaluatievarianten. [NXP datasheet](https://docs.nxp.com/bundle/PN7160_PN7161_SDS/page/topics/introduction.html) onderscheidt Apple ECP op PN7161. E01 gebruikt geen ECP. [AN13287](https://www.nxp.com/docs/en/application-note/AN13287.pdf) beschrijft Linux met libnfc-nci. De bestaande transportlaag volstaat hier.
+- [NXP-voorbeelden](https://github.com/NXPNFCLinux/linux_libnfc-nci_examples) bevatten card-emulation, [NDEF via de host](https://github.com/NXPNFCLinux/linux_libnfc-nci_examples/blob/master/ndef-emulation_example/main.c) en [autonome T4T op PN7160](https://github.com/NXPNFCLinux/linux_libnfc-nci_examples/tree/master/t4t-ndef-emulation_example). De host ziet de afzonderlijke APDU’s. We gebruiken geen interne NDEF-NFCEE-route uit tabel 30. De [NXP-discussie](https://community.nxp.com/t5/NFC/Card-emulation-on-PN7160/m-p/1458104) koppelt iPhone Wallet aan gelijktijdige actieve polling. Daarom blijft de telefoon bij Poll weg. Wallet-vrij gedrag is nog onbewezen.
+- [Apple achtergrondlezen](https://developer.apple.com/documentation/CoreNFC/adding-support-for-background-tag-reading) beschrijft URI’s en schermvoorwaarden. Geen bewijs voor iOS-wificonfiguratie via WSC. [AOSP NfcWifiProtectedSetup.java](https://android.googlesource.com/platform/packages/modules/Nfc/+/refs/heads/main/NfcNci/src/com/android/nfc/NfcWifiProtectedSetup.java) bevat application/vnd.wfa.wsc, beleidscontroles en ConfirmConnectToWifiNetworkActivity. Beschikbaarheid op een specifiek toestel blijft open. Geen WSC-code of wifi-sleutels in E01.
+
+## Nieuwe bestanden en lokale stappen
+
+- `3f0cb95` voegt tools/e01_type4.py en module_test/test_e01_type4.py toe. Type4.exchange verwerkt SELECT D2760000850101, CC E103, NDEF E104 en READ BINARY met offset, NLEN en statuswoorden. Alleen korte APDU’s, één HTTP(S)-URI, max. 240 bytes inclusief NLEN, geen schrijven.
+- `6920bf6` voegt tools/e01.py, tools/e01.sh en module_test/test_e01.py toe. Poll gebruikt PN7160Reader. Listen gebruikt direct hetzelfde transport om de automatische Poll van __enter__ te vermijden. Zonder NDEF antwoordt het met 6A82. Met NDEF verwerkt het fragmenten en credits per activatie. Bij deactivatie type 3 hervat de controller discovery, type 0 geeft een nieuw Listen-commando, slaap wacht op reactivatie. Na 3 s inactiviteit binnen een sessie of een communicatiefout volgen maximaal drie heropeningen per modus. Stilte zonder activatie is normaal.
+- Dit bestand EXPERIMENT.md is het centrale verslag. Branch `Exp-NFC-PN7160-Smartphone-Connect-Olaf` vanaf `799f8cc` op `NFC-PN7160-Multiple-Playlists-Olaf`. Geen push of wijziging aan de basisbranch.
+
+## Mac-resultaten
+
+Uit de repository, Python 3.13 in de bestaande venv.
+
+```bash
+PYTHONPATH=Main ~/.venv/bin/python3 -m unittest discover -s module_test -p 'test_e01*.py'
+PYTHONPATH=Main ~/.venv/bin/python3 -m unittest discover -s module_test -v
+~/.venv/bin/python3 module_test/state_machine_race_test.py
+bash -n tools/e01.sh
+```
+
+- E01 **20/20 PASS** met 4 URI/APDU-tests en 16 sessie-, log- en NCI-tests, inclusief echte SIGINT binnen een gesimuleerde sessie, busy lock, credits, deactivatie, timeout en herstel. Bash-syntax OK. Losse shellsimulatie met vervangende systeemcommando’s en hardwarechecks gaf stop/start bij succes en fout, en weigerde actief OradioAP.
+- Volledige discovery vóór E01 233/236 geslaagd, erna 253/256. Beide keren 2 fouten en 1 skip. test_rms_service mist /usr/bin/bash bij test_command_output_lands_in_the_command_log en lsb_release bij test_messages_are_posted_in_submission_order. test_survives_the_bus wordt overgeslagen wegens een messaging-stub. Apart in een schoon proces met /bin/bash en gesimuleerde OS-versie slagen die drie. Ongewijzigde suite blijft dus rood op de Mac. State-machine-races **14/14 PASS**.
+- De oude v0.4 --self-test komt door de NFC-asserties en stopt op Linux /proc/stat. Pi-zelftest OPEN. Geen nieuwe hardwaremeting op de Mac.
+
+## Eerste SSH-sessie zonder push
+
+Gebruik de werkende E00-installatie op 799f8cc met USB en normale LAN-verbinding. Stop muziek vooraf, laat de portal uit, verwijder kaarten en houd telefoons weg. Gedurende de proef staat **de hele oradio.service tijdelijk stil**, inclusief knoppen en kaartbediening. MPD en NetworkManager krijgen geen stopcommando. Begin bij voorkeur na 15 minuten stabiele werking wegens de startlimiet. Voer dit op de Mac uit en vul bij de prompt de gebruikelijke SSH-login in, bijvoorbeeld pi@hostnaam.
+
+```bash
+cd /Users/olafmastenbroek/Documents/GitHub/Oradio4
+printf 'SSH-login van de Pi: '
+read -r PI
+ssh "$PI" 'cd ~/Oradio4 && git rev-parse --short HEAD && systemctl is-active oradio.service'
+```
+
+Controleer 799f8cc en active. Kopieer alleen de drie scripts naar een tijdelijke map naast de bestaande installatie. De symlink gebruikt de geïnstalleerde Main. Geen herinstallatie, netwerkactie op de Pi of wijziging van de checkout nodig.
+
+```bash
+E01=$(ssh "$PI" 'set -e; d=$(mktemp -d "$HOME/e01.XXXXXXXX"); ln -s "$HOME/Oradio4/Main" "$d/Main"; mkdir "$d/tools"; echo "$d"')
+test -n "$E01" && scp tools/e01.py tools/e01_type4.py tools/e01.sh "$PI:$E01/tools/" &&
+ssh -t "$PI" "bash '$E01/tools/e01.sh' --url https://example.org/oradio"
+```
+
+De wrapper controleert gebruiker, I²C, GPIO, actieve service en AP-profiel. Hij stopt Oradio één keer, vergrendelt de proef en gebruikt ook het productieslot. Het JSONL-bestand staat in de thuismap. Wacht per modus op discovery_started. **Enter** gaat door naar de volgende modus. **Ctrl-C** beëindigt de hele sessie. Gebruik een openbare test-URL zonder geheimen. Het openen van de site is overbodig.
+
+| Test | Commando of moment in bovenstaande sessie | Handeling en terugmelding | Status |
+|---|---|---|---|
+| E01-01 | start, poll | Antenne vrij. Meld initialized en discovery_started of de eerste fout. | OPEN |
+| E01-02 | zelfde start | Geef firmware met version_hex, hardware, rom, major en minor door. Meld firmware_unknown expliciet. | OPEN |
+| E01-03 | poll | Bied bekende NTAG213 aan, neem 3 s weg en herhaal. Verwacht type2_detected per aanbieding. Noteer uitval en hersteltijd. Verwijder kaart, druk Enter. | OPEN |
+| E01-04 | listen | Houd bovenkant ontgrendelde iPhone XR 3 s bij antenne, haal 3 s weg. Sluit camera en Wallet. Noteer rf_field state 1/0 en listen_activated afzonderlijk. Geen URI verwacht. | OPEN |
+| E01-05 | listen | Herhaal met ontgrendelde Android, NFC aan. Meld model, OS, antennepositie, veld en activatie. | OPEN |
+| E01-06 | beide luistermodi | Observeer Wallet bij elke iPhone-aanbieding, geef aantal/totaal en schermstatus. Bij onverwachte Wallet telefoon weghalen en tijd noteren. Druk na Listen Enter. | OPEN |
+| E01-07 | ndef-url | iPhone XR opnieuw aanbieden. Verwacht NDEF-selecties, ndef_read_completed en URI-melding. Meld wat echt op het scherm kwam. | OPEN |
+| E01-08 | ndef-url | Android opnieuw aanbieden. Noteer selecties, leesresultaat en getoonde URL of browseractie. | OPEN |
+| E01-09 | ndef-url | Probeer 5 keer per toestel met minimaal 3 s afstand tussen pogingen. Breek ook één aanbieding vroeg af. Noteer deactivatie, hervatting, aantal successen, vertraging en fouten. Verwijder telefoon en druk Enter. | OPEN |
+| E01-10 | na afsluiting, commando hieronder | Verwacht active en nieuwe READY met USB gereed. Bied dezelfde muziekkaart aan en controleer herkenning en afspelen. | OPEN |
+
+Een rf_field bewijst alleen een veld. listen_activated bewijst ISO-DEP. Selectie en ndef_read_completed zijn afgeleid uit APDU’s en succesvolle I²C-overdracht van alle berichtbytes binnen één selectie, ook bij deelreads. Dit bewijst geen ontvangst of schermactie. Vergelijk met de telefoon. JSONL bevat UTC, monotone seconden en bron nci, software of derived. Geen APDU-inhoud of wachtwoorden. Kaart-UID’s mogen vóór delen worden geanonimiseerd.
+
+### Herstel en terugkoppeling
+
+De wrapper probeert bij normaal einde, Ctrl-C, fout en HUP de actieve service terug te starten. Na een verbroken SSH-verbinding opnieuw inloggen en eerst controleren. Voer op de Mac uit met dezelfde PI-variabele.
+
+```bash
+ssh "$PI" 'systemctl is-active oradio.service; pgrep -af "[e]01[.]py session" || true; tail -n 8 ~/.local/state/oradio/nfc_bridge.log'
+scp "$PI:e01-*.jsonl" /tmp/
+```
+
+Alleen als E01 beëindigd is en Oradio inactief blijft, herstel handmatig. Bij startlimiet eerst de oorzaak bekijken. Geen geforceerde herstarts tijdens een actieve proef.
+
+```bash
+ssh -t "$PI" 'sudo systemctl start oradio.service && systemctl is-active oradio.service'
+```
+
+Na een harde onderbreking is herstel niet gegarandeerd. Bij twijfel ook `sudo systemctl status oradio.service` controleren. De installatie via `bash <(curl -fsSL https://oradiolabs.nl/Oradio4/install) Exp-NFC-PN7160-Smartphone-Connect-Olaf` is pas bruikbaar na toegestane push. Voor volledige herinstallatie van de referentie is het argument `NFC-PN7160-Multiple-Playlists-Olaf`. De installer vervangt de checkout en kan de SSH-sessie onderbreken. Voor deze proef volstaat de serviceprocedure.
+
+Stuur JSONL, schermwaarnemingen, model/OS, aantallen en het resultaat van de muziekkaart na herstel. Open vragen zijn de echte NCI-responses en veldmeldingen, timing van Python op de 3A+, herhaalde activatie, Wallet en gedrag per schermstatus. Eerst deze gegevens beoordelen en eventuele E01-fouten corrigeren.
+
+Latere doelen, nog ongemeten: detectie binnen 2 s bij minstens 95% van geschikte pogingen, 0/50 ongewenste Wallet, 0/100 foutieve AP-starts met muziekkaarten, geen reactie op metaal, herstel bij onderbreking, behoud van kaartprestaties, muziek en standbyverbruik, regressies groen, 24 uur duurtest en twee weken grace testing vóór integratie.
