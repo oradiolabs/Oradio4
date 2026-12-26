@@ -1,6 +1,6 @@
 # Oradio4 · Touch & Connect
 
-**26 december 2026 · E01 getest op de Pi. De NDEF-URL opent op Android en iPhone XR.** E00 PASS volgens de proef van Olaf met het officiële NXP-board en de ongewijzigde Multiple Playlists-software. Eerst E01 meten en beoordelen. E02 (Android WSC met reeds actief AP), E03 (AP starten), E04 (combineren met muziekkaarten) en E05 (optimalisatie en acceptatie) blijven OPEN.
+**26 december 2026 · E01 getest op de Pi. De NDEF-URL opent op Android en iPhone XR.** E00 PASS volgens de proef van Olaf met het officiële NXP-board en de ongewijzigde Multiple Playlists-software. E02 PASS voor één verbinding met Galaxy A54 5G via Android WSC en een reeds actief OradioAP. E03 (AP starten), E04 (combineren met muziekkaarten) en E05 (optimalisatie en acceptatie) blijven OPEN.
 
 Het doel is één aanraking en maximaal één bevestiging voor lokaal verbinden met OradioAP en de bestaande captive portal, zonder app, internet, vooraf ingestelde telefoon of ongewenste Wallet. Android mag eerst. Behoud muziek, long-press, AP-timeout en configuratiekaart met QR als terugval. E01 biedt alleen een test-URI aan. Geen wijziging aan productie, wifi, portal of kaartgegevens.
 
@@ -148,11 +148,11 @@ Latere doelen, nog ongemeten: detectie binnen 2 s bij minstens 95% van geschikte
 
 ## E02 · één wifi-aanbieding op Android
 
-Hardwaretest **OPEN**. Referentie is de ontgrendelde Samsung Galaxy A54 5G met Android 14 en wifi en NFC aan. De telefoon mag bij de aanbieding nog niet verbonden zijn met OradioAP. De uitslag bestaat uit drie aparte waarnemingen: `ndef_read_completed` in de log, het al dan niet verschijnen van een wifi-aanbod op de Galaxy en de uiteindelijke wifi-verbinding. De bestaande captive portal kan openen na een geslaagde verbinding.
+Hardwaretest **PASS voor één verbinding**. Referentie is de ontgrendelde Samsung Galaxy A54 5G met Android 14 en wifi en NFC aan. De telefoon mag bij de aanbieding nog niet verbonden zijn met OradioAP. De uitslag bestaat uit drie aparte waarnemingen: `ndef_read_completed` in de log, het al dan niet verschijnen van een wifi-aanbod op de Galaxy en de uiteindelijke wifi-verbinding. Olaf zag `ndef_read_completed`, bevestigde dat de Galaxy met OradioAP verbond en zag de webinterface openen. Of Android vooraf om bevestiging vroeg, is niet gemeld. Het herstellen van de tijdelijke systeemconfiguratie moet nog worden bevestigd.
 
 `tools/e02.py` zoekt het unieke actieve profiel op via NetworkManager en leest de werkelijke modus, SSID en beveiliging. De eerste proef ondersteunt het standaard open OradioAP-profiel uit Main/wifi_service.py:926–939. Bij een afwijkend of beveiligd profiel stopt de proef. De test gebruikt dezelfde Type 4-emulatie en procesvergrendeling als E01 en eindigt na 60 seconden of Ctrl-C. Het NDEF MIME-record bevat een WSC Credential voor open authenticatie en geen encryptie of sleutel. [AOSP Android 14](https://android.googlesource.com/platform/packages/apps/Nfc/+/refs/tags/android-14.0.0_r73/src/com/android/nfc/NfcWifiProtectedSetup.java) bevat een parser voor deze variant en start voor een geldige configuratie een bevestigingsdialoog. Het gedrag van dit Samsung-toestel moet blijken uit de proef. Zie ook de [NetworkManager-handleiding voor nmcli](https://networkmanager.pages.freedesktop.org/NetworkManager/NetworkManager/nmcli.html).
 
-De eerste Pi-check stopte bij het inlezen van de profielvelden. De aangepaste parser vraagt modus, SSID en beveiliging afzonderlijk op. Een lege beveiligingswaarde is mogelijk als het open profiel geen beveiligingsinstelling bevat. De aangepaste check moet op de Pi opnieuw worden uitgevoerd. De SSH-verbinding van deze Pi loopt via USB-Ethernet en blijft beschikbaar wanneer de wifi-interface naar OradioAP wisselt.
+De eerste Pi-check stopte bij het inlezen van de profielvelden. De aangepaste parser vraagt modus, SSID en beveiliging afzonderlijk op. Een lege beveiligingswaarde is mogelijk als het open profiel geen beveiligingsinstelling bevat. De aangepaste check gaf op de Pi `e02_ready` met `OradioAP` en `open`. De SSH-verbinding van deze Pi loopt via USB-Ethernet en blijft beschikbaar wanneer de wifi-interface naar OradioAP wisselt.
 
 Voer de handelingen één voor één uit. Leg de kopie klaar terwijl de Pi op het normale netwerk bereikbaar is.
 
