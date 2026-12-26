@@ -71,9 +71,9 @@ bash -n tools/e01.sh
 
 Log op de Pi: `/home/pi/e01-20261226T074749Z.jsonl`. Firmware volgens de controller: hardware 0x71, ROM 0x12, flash 0x50.05, NCI 2.0. Poll zag drie Type 2-presentaties en registreerde drie READ-timeouts, telkens gevolgd door een herstart van discovery. De log legt het moment van fysiek wegnemen niet vast.
 
-Passief Listen gaf 64 veldmeldingen en 14 ISO-DEP-activaties. In NDEF-URL registreerde de Pi vijf activaties en drie voltooide NDEF-reads. Olaf zag `https://example.org/oradio` openen op zowel Android als iPhone. Het log bevat geen toestelmarkeringen. Een activatie kan bij dezelfde aanbieding worden herhaald, dus deze tellingen geven geen slagingspercentage. De twee gewijzigde NFC-instellingen zijn hersteld en systemd meldde `active`.
+Passief Listen gaf 64 veldmeldingen en 14 ISO-DEP-activaties. In NDEF-URL registreerde de Pi vijf activaties en drie voltooide NDEF-reads. Olaf zag `https://example.org/oradio` openen op zowel Android als iPhone. Het log bevat geen toestelmarkeringen. Een activatie kan bij dezelfde aanbieding worden herhaald, dus deze tellingen geven geen slagingspercentage. De twee gewijzigde NFC-instellingen zijn hersteld en systemd meldde `active`. Olaf bood daarna een muziekkaart aan en bevestigde dat de muziek normaal startte.
 
-**Vervolg per korte proef.** Eén handeling met één verwacht resultaat per ronde. Eerst één gewone muziekkaart aanbieden in de huidige bedrijfsmodus, als het afspeelresultaat nog niet is vastgelegd. De service kan daarvoor aanblijven. Wallet krijgt zo nodig een aparte korte observatie. De aantallen voor latere acceptatietesten blijven gelden.
+**Vervolg per korte proef.** Eén handeling met één verwacht resultaat per ronde. De eerstvolgende proef is één aanbieding met de ontgrendelde iPhone XR in NDEF-URL om te observeren of Wallet opent. De aantallen voor latere acceptatietesten blijven gelden.
 
 ## Uitgevoerde SSH-sessie zonder push
 
@@ -107,7 +107,7 @@ De wrapper controleert gebruiker, I²C, GPIO, actieve service en AP-profiel. Hij
 | E01-07 | ndef-url | iPhone XR opnieuw aanbieden. Verwacht NDEF-selecties, ndef_read_completed en URI-melding. Meld wat echt op het scherm kwam. | PASS · URL geopend volgens Olaf |
 | E01-08 | ndef-url | Android opnieuw aanbieden. Noteer selecties, leesresultaat en getoonde URL of browseractie. | PASS · URL geopend volgens Olaf |
 | E01-09 | ndef-url | Probeer 5 keer per toestel met minimaal 3 s afstand tussen pogingen. Breek ook één aanbieding vroeg af. Noteer deactivatie, hervatting, aantal successen, vertraging en fouten. Verwijder telefoon en druk Enter. | PASS voor herhaalde reads · afgebroken poging niet apart herkenbaar |
-| E01-10 | na afsluiting, commando hieronder | Verwacht active en nieuwe READY met USB gereed. Bied dezelfde muziekkaart aan en controleer herkenning en afspelen. | OPEN · service active, afspelen nog te bevestigen |
+| E01-10 | na afsluiting, commando hieronder | Verwacht active en nieuwe READY met USB gereed. Bied dezelfde muziekkaart aan en controleer herkenning en afspelen. | PASS · service active en muziek startte normaal |
 
 Een rf_field bewijst alleen een veld. listen_activated bewijst ISO-DEP. Selectie en ndef_read_completed zijn afgeleid uit APDU’s en succesvolle I²C-overdracht van alle berichtbytes binnen één selectie, ook bij deelreads. Dit bewijst geen ontvangst of schermactie. Vergelijk met de telefoon. JSONL bevat UTC, monotone seconden en bron nci, software of derived. Geen APDU-inhoud of wachtwoorden. Kaart-UID’s mogen vóór delen worden geanonimiseerd.
 
