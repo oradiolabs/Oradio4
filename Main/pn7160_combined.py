@@ -5,7 +5,7 @@ from nfc_listen import LISTEN, Listen, command, read_config, restore_config
 from pn7160_reader import CARD_POLL_INTERVAL, NFCError, Observation, PN7160Reader, ReaderOffline
 
 SELECT_TIMEOUT = 0.75
-LISTEN_WINDOW_SECONDS = 2.5
+LISTEN_WINDOW_SECONDS = 4.0
 TYPE2_POLL_A = b'\x02\x00'          # protocol, technology and mode
 TYPE2_ACTIVATION = b'\x01\x02\x00'  # interface, protocol, technology and mode
 LISTEN_ACTIVATION = b'\x02\x04\x80'
@@ -111,9 +111,9 @@ class CombinedPN7160Reader(PN7160Reader):
         now = time.monotonic()
         if self._listen_until is not None and not self._listening and now >= self._listen_until:
             self._listen_until = None
-            self._transport.deact_to_idle()
+            retries = self._transport.deact_to_idle(retry_nack=True)
             self._start_discovery()
-            self._on_event('listen_window_ended')
+            self._on_event('listen_window_ended', i2c_retries=retries)
             return Observation('uncertain')
         if self.combined and self._select_deadline is not None and now >= self._select_deadline:
             raise NFCError('NFC-A Poll selection timed out')

@@ -1,5 +1,6 @@
 """Simulated PN7160 traffic and Oradio dispatch for combined NFC-A discovery."""
 import ast
+import errno
 from pathlib import Path
 import sys
 import unittest
@@ -12,7 +13,7 @@ from nfc_listen import COMBINED_DISCOVERY, COMBINED_MAP, CONFIG, LISTEN, ROUTE
 import nfc_service
 from nfc_wifi import open_wifi_file
 from pn7160_combined import CombinedPN7160Reader, LISTEN_WINDOW_SECONDS
-from pn7160_reader import CMD_DISCOVER_A, Observation, _NCITransport
+from pn7160_reader import CMD_DEACT_IDLE, CMD_DISCOVER_A, Observation, _NCITransport
 
 PHONE = bytes.fromhex('61 05 0B 01 02 04 80 FF FF 00 80 00 00 00')
 CARD = bytes.fromhex(
@@ -164,8 +165,40 @@ class CombinedReaderTests(unittest.TestCase):
         self.poll('6106020302')
         self.poll('41060100', None, '41030100')
         self.bus.write.assert_called_with(COMBINED_DISCOVERY)
-        self.events.assert_any_call('listen_window_ended')
+        self.events.assert_any_call('listen_window_ended', i2c_retries=0)
         self.assertEqual(self.poll(CARD), Observation('present', UID))
+
+    def test_listen_expiry_resends_deactivation_after_address_nack(self):
+        self.activate_non_type2_poll_target()
+        self.reader._listen_until = 0
+        self.bus.write.reset_mock()
+        self.bus.write.side_effect = [OSError(errno.ENXIO, 'NACK'), None, None]
+        self.poll('41060100', None, '41030100')
+        self.assertEqual([call.args[0] for call in self.bus.write.call_args_list],
+                         [CMD_DEACT_IDLE, CMD_DEACT_IDLE, COMBINED_DISCOVERY])
+        self.assertIsNone(self.reader._recovery)
+        self.events.assert_any_call('listen_window_ended', i2c_retries=1)
+        self.assertEqual(self.poll(CARD), Observation('present', UID))
+
+    def test_listen_expiry_bounds_nack_retries(self):
+        self.activate_non_type2_poll_target()
+        self.reader._listen_until = 0
+        self.bus.write.reset_mock()
+        self.bus.write.side_effect = OSError(errno.ENXIO, 'NACK')
+        self.poll()
+        self.assertEqual([call.args[0] for call in self.bus.write.call_args_list],
+                         [CMD_DEACT_IDLE] * 3)
+        self.assertIsNotNone(self.reader._recovery)
+        self.on_read.assert_not_called()
+
+    def test_listen_expiry_leaves_non_nack_errors_to_normal_recovery(self):
+        self.activate_non_type2_poll_target()
+        self.reader._listen_until = 0
+        self.bus.write.reset_mock()
+        self.bus.write.side_effect = OSError(errno.EIO, 'bus error')
+        self.poll()
+        self.bus.write.assert_called_once_with(CMD_DEACT_IDLE)
+        self.assertIsNotNone(self.reader._recovery)
 
     def test_no_compatible_poll_target_opens_listen_without_selecting_it(self):
         self.poll('6103050404000000', '41060100', None, '41030100')

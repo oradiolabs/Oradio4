@@ -18,6 +18,7 @@ ELECHOUSE_5V_PMU_CFG = bytes.fromhex("11 01 C2 B2 00 B2 1E 1F 00 D0 0C")
 CMD_DISCOVER_A = bytes.fromhex("21 03 03 01 00 01")
 CMD_DEACT_IDLE = bytes.fromhex("21 06 01 00")
 CARD_POLL_INTERVAL = 0.2
+I2C_NACK_ERRNOS = {errno.ENXIO, getattr(errno, "EREMOTEIO", errno.ENXIO)}
 
 
 class NFCError(Exception):
@@ -247,7 +248,7 @@ class _NCITransport:
         try:
             self.write(CMD_RESET)
         except OSError as exc:
-            if exc.errno in (errno.ENXIO, getattr(errno, "EREMOTEIO", errno.ENXIO)):
+            if exc.errno in I2C_NACK_ERRNOS:
                 raise ReaderUnavailable(
                     f"No reset acknowledgement on I²C bus {self.bus_id} at 0x{self.address:02x}"
                 ) from exc
@@ -269,10 +270,21 @@ class _NCITransport:
         self.wait_for(b"\x41\x03")
         self.state = "DISCOVERY"
 
-    def deact_to_idle(self) -> None:
+    def deact_to_idle(self, *, retry_nack=False) -> int:
+        """Return the number of I²C retries needed to send RF_DEACTIVATE."""
         if self.state == "IDLE":
-            return
-        self.write(CMD_DEACT_IDLE)
+            return 0
+        # The controller may be in standby after Listen-only discovery.
+        # UM11495 §4.2.3 calls for resending the full frame on an I²C NACK.
+        max_retries = 2 if retry_nack else 0
+        for retries in range(max_retries + 1):
+            try:
+                self.write(CMD_DEACT_IDLE)
+                break
+            except OSError as exc:
+                if exc.errno not in I2C_NACK_ERRNOS or retries == max_retries:
+                    raise
+                time.sleep(0.01)
         self.wait_for(b"\x41\x06")
         # In POLL_ACTIVE the controller may send a separate RF_DEACTIVATE_NTF.
         # Consume it before starting discovery; in DISCOVERY it may be omitted.
@@ -286,6 +298,7 @@ class _NCITransport:
                 break
         self.state = "IDLE"
         self.credits = 0
+        return retries
 
     def read_four_pages(self, page: int, timeout: float = 0.85) -> bytes:
         if self.state != "ACTIVE":
