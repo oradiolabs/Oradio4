@@ -31,7 +31,10 @@ export PYTHONPATH="$PWD/../Main"
 exec 9>"$HOME/.oradio-e01.lock"
 flock -n 9 || exit 1
 unit=oradio.service
-systemctl is-active --quiet "$unit"
+if ! systemctl is-active --quiet "$unit"; then
+    echo 'Oradio is not active. Check systemctl status oradio.service before running E01.' >&2
+    exit 1
+fi
 [[ "$(systemctl show -p User --value "$unit")" == "$(id -un)" ]] || exit 1
 connections=$(nmcli -g NAME connection show --active)
 if grep -Fxq OradioAP <<<"$connections"; then
@@ -39,18 +42,28 @@ if grep -Fxq OradioAP <<<"$connections"; then
     exit 1
 fi
 sudo -v
+stopped_for_test=false
 restore_oradio() {
     trap - EXIT
     trap '' HUP TERM INT
-    sudo systemctl start "$unit" && systemctl is-active "$unit" || {
-        echo 'Restore failed. Check sudo systemctl status oradio.service' >&2
-        exit 1
-    }
+    if sudo systemctl start "$unit" && systemctl is-active "$unit"; then
+        return 0
+    fi
+    if "$stopped_for_test" && [[ "$(systemctl show -p Result --value "$unit")" == start-limit-hit ]]; then
+        echo 'Restore hit the systemd start limit. Resetting the counter and retrying once.' >&2
+        if sudo systemctl reset-failed "$unit" && sudo systemctl start "$unit" &&
+            systemctl is-active "$unit"; then
+            return 0
+        fi
+    fi
+    echo 'Restore failed. Check sudo systemctl status oradio.service' >&2
+    exit 1
 }
 trap restore_oradio EXIT
 trap 'exit 130' INT TERM HUP
 sudo systemctl stop "$unit"
 [[ "$(systemctl show -p ActiveState --value "$unit")" == inactive ]]
+stopped_for_test=true
 umask 077
 file=$(mktemp "$HOME/e01-$mode-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
 mv -- "$file" "$file.jsonl"

@@ -73,7 +73,7 @@ Log op de Pi: `/home/pi/e01-20261226T074749Z.jsonl`. Firmware volgens de control
 
 Passief Listen gaf 64 veldmeldingen en 14 ISO-DEP-activaties. In NDEF-URL registreerde de Pi vijf activaties en drie voltooide NDEF-reads. Olaf zag `https://example.org/oradio` openen op zowel Android als iPhone. Het log bevat geen toestelmarkeringen. Een activatie kan bij dezelfde aanbieding worden herhaald, dus deze tellingen geven geen slagingspercentage. De twee gewijzigde NFC-instellingen zijn hersteld en systemd meldde `active`. Olaf bood daarna een muziekkaart aan en bevestigde dat de muziek normaal startte.
 
-**Vervolg per korte proef.** Eén handeling met één verwacht resultaat per ronde. Bij één vervolgproef in NDEF-URL toonde de ontgrendelde iPhone XR een URL-melding en bleef Wallet gesloten. In de volgende gecombineerde runs meldde Olaf dat Wallet bij de eerste Listen-aanbieding opende en bij de tweede gesloten bleef. Het log toont ISO-DEP-activaties met SELECT-status 6A82 in Listen. De website opende bij de derde aanbieding en het log bevestigt volledige NDEF-uitlezing in NDEF-URL. De Wallet-melding komt van de schermwaarneming. De oorzaak is nog onbekend. De aantallen voor latere acceptatietesten blijven gelden.
+**Vervolg per korte proef.** Eén handeling met één verwacht resultaat per ronde. Bij één vervolgproef in NDEF-URL toonde de ontgrendelde iPhone XR een URL-melding en bleef Wallet gesloten. In de volgende gecombineerde runs meldde Olaf dat Wallet bij de eerste Listen-aanbieding opende en bij de tweede gesloten bleef. Het log toont ISO-DEP-activaties met SELECT-status 6A82 in Listen. De website opende bij de derde aanbieding en het log bevestigt volledige NDEF-uitlezing in NDEF-URL. De Wallet-melding komt van de schermwaarneming. De oorzaak is nog onbekend. Bij een latere serie korte tests weigerde systemd het herstel omdat de startlimiet was bereikt. De wrapper is daarop aangepast en met gesimuleerde systemd-uitkomsten getest. De aantallen voor latere acceptatietesten blijven gelden.
 
 ## Korte SSH-proef per modus
 
@@ -85,13 +85,13 @@ test -n "$E01" && scp tools/e01.sh "$PI:$E01/tools/" &&
 ssh -t "$PI" "bash '$E01/tools/e01.sh' listen"
 ```
 
-Gebruik `poll` voor muziekkaarten, `listen` voor passief luisteren of `ndef-url --url https://example.org/oradio` voor een URI. Elke run toont de gekozen modus en schrijft een eigen JSONL-bestand met de modus in de naam. Na `discovery_started` voer je de ene afgesproken aanbieding uit. Met Ctrl-C beëindig je die run en probeert de wrapper Oradio te herstellen. Plan geen snelle opeenvolgende stop/start-cycli, omdat systemd twee starts per 900 s toestaat.
+Gebruik `poll` voor muziekkaarten, `listen` voor passief luisteren of `ndef-url --url https://example.org/oradio` voor een URI. Elke run toont de gekozen modus en schrijft een eigen JSONL-bestand met de modus in de naam. Na `discovery_started` voer je de ene afgesproken aanbieding uit. Met Ctrl-C beëindig je die run en probeert de wrapper Oradio te herstellen. Na een bewuste teststop mag de wrapper bij systemd-resultaat `start-limit-hit` de teller één keer wissen en opnieuw starten. Andere startfouten worden direct gemeld. Bij een inactieve service vóór de test meldt de wrapper dat eerst herstel nodig is.
 
 De afzonderlijke Android-proef in `listen` registreerde veldmeldingen en acht ISO-DEP-activaties bij één aanbieding. De controller herstelde de instellingen bij afsluiting. Bij een afzonderlijke Android-proef in `ndef-url` opende de webpagina meteen bij de eerste fysieke aanbieding. Het log toont ISO-DEP-activatie op 18,155 s, deactivatie naar slaap op 18,170 s vóór de eerste APDU, heractivatie op 18,179 s en een voltooide NDEF-read op 18,254 s. Daarmee is heractivatie na slaap binnen één aanbieding waargenomen. Een afzonderlijk afgebroken fysieke aanbieding is niet waargenomen.
 
 ## Uitgevoerde SSH-sessie zonder push
 
-Gebruik de werkende E00-installatie op 799f8cc met USB en normale LAN-verbinding. Stop muziek vooraf, laat de portal uit, verwijder kaarten en houd telefoons weg. Gedurende de proef staat **de hele oradio.service tijdelijk stil**, inclusief knoppen en kaartbediening. MPD en NetworkManager krijgen geen stopcommando. Begin bij voorkeur na 15 minuten stabiele werking wegens de startlimiet. Voer dit op de Mac uit en vul bij de prompt de gebruikelijke SSH-login in, bijvoorbeeld pi@hostnaam.
+Gebruik de werkende E00-installatie op 799f8cc met USB en normale LAN-verbinding. Stop muziek vooraf, laat de portal uit, verwijder kaarten en houd telefoons weg. Gedurende de proef staat **de hele oradio.service tijdelijk stil**, inclusief knoppen en kaartbediening. MPD en NetworkManager krijgen geen stopcommando. Voer dit op de Mac uit en vul bij de prompt de gebruikelijke SSH-login in, bijvoorbeeld pi@hostnaam.
 
 ```bash
 cd /Users/olafmastenbroek/Documents/GitHub/Oradio4
@@ -134,7 +134,7 @@ ssh "$PI" 'systemctl is-active oradio.service; pgrep -af "[e]01[.]py session" ||
 scp "$PI:e01-*.jsonl" /tmp/
 ```
 
-Alleen als E01 beëindigd is en Oradio inactief blijft, herstel handmatig. Bij startlimiet eerst de oorzaak bekijken. Geen geforceerde herstarts tijdens een actieve proef.
+Alleen als E01 beëindigd is en Oradio inactief blijft, herstel handmatig. Bij startlimiet na de bewuste teststop kun je eerst `sudo systemctl reset-failed oradio.service` uitvoeren. Bij andere startfouten bekijk je de status en het journal.
 
 ```bash
 ssh -t "$PI" 'sudo systemctl start oradio.service && systemctl is-active oradio.service'
