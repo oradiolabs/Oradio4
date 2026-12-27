@@ -1,3 +1,23 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Automated regression test
+# @summary:       Poll A baseline, captured frames and reader recovery tests
+#
+# Exercise real frame formats with a fake transport. Keep these tests
+# passing as the default Poll A reader gains shared transport helpers.
+# A green run does not qualify RF sensitivity or handset timing.
+
 """Hardware-free tests for the standalone reader."""
 import errno
 import sys

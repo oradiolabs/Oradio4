@@ -400,6 +400,9 @@ def _mpd_library_ready() -> bool:
     """True once MPD answers and the music directory is actually mounted."""
     return mpd_is_ready() and ismount(USB_MOUNT_POINT)
 
+# CARD events use Linux mount identity and the MPD library for that
+# mount. A queued event from an ejected stick must not select audio
+# on the next stick, even when both were mounted at the same path.
 _nfc_library_mount = None
 
 
@@ -1831,6 +1834,10 @@ HANDLERS = {
 }
 
 # Bound stale and repeated requests independently of the physical button path.
+# E04 keeps both reads and retries on one existing service. The bridge
+# queues a fresh completed NDEF read on the same command thread as the
+# physical Play button. These bounds suppress stale requests and
+# bursts while keeping a later deliberate presentation possible.
 TOUCH_CONNECT_MAX_AGE = 5.0
 TOUCH_CONNECT_RETRY_DELAY = 3.0
 _last_touch_connect_start = -float('inf')
@@ -1838,6 +1845,10 @@ _last_touch_connect_start = -float('inf')
 
 def _on_touch_connect(event):
     global _last_touch_connect_start
+    # The NFC child has no portal state and may complete another read while
+    # the portal is active. The live WebService state closes the gap before
+    # its WEB_ACTIVE message is consumed. Skip duplicates without replaying
+    # the long-press sound or restarting the AP.
     if (os.environ.get("ORADIO_TOUCH_CONNECT_ENABLED") != "1"
             or not usb_present.is_set()
             or state_machine.state in ("StateStartUp", "StateError")
@@ -1850,6 +1861,11 @@ def _on_touch_connect(event):
             or now - _last_touch_connect_start < TOUCH_CONNECT_RETRY_DELAY):
         return
     _last_touch_connect_start = now
+    # WSC does not identify the reader's OS. Starting OradioAP after an
+    # iPhone read is intentional for the scan-to-join QR flow. The observed
+    # iPhone XR did not auto-join. Android can offer native WSC Wi-Fi setup.
+    # The existing portal lifecycle, USB check and playback pause behavior
+    # apply to both flows. Music-card events never enter this handler.
     oradio_log.info("Touch & Connect: starting OradioAP after an NFC Wi-Fi record read")
     state_machine.start_webservice()
 
@@ -1964,6 +1980,9 @@ def main() -> None:
     oradio_log.debug("Oradio control main loop running")
     # Opt-in during the demo rollout. Only this child owns the PN7160.
     bridge = None
+    # The installer uses the primary NFC switch on supported systems. The
+    # separate 96 drop-in only opts that same child into combined discovery.
+    # Starting E01/E02/E03 alongside it would contend for the one controller.
     if os.environ.get("ORADIO_NFC_ENABLED") == "1":
         bridge = NFCBridge(
             lambda event: Commands.publish(CommandMessage("NFC", event["event"], event)),

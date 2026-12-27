@@ -1,9 +1,38 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Experimental, opt-in
+# @summary:       E04 NFC-A Poll and ISO-DEP Listen arbitration
+#
+# One PN7160 can use both discovery roles but has only one active RF link.
+# Poll treats Oradio as reader for Type 2 cards. Listen lets a phone read
+# Oradio's emulated Type 4 Wi-Fi tag. The original card code, cache and
+# presentation logic still belong to PN7160Reader and NFCService.
+# See EXPERIMENT.md for the Galaxy A54 and iPhone XR trials and open
+# reliability, Wallet and power-consumption questions.
+
 """Experimental NFC-A Type 2 Poll and ISO-DEP Listen on one PN7160."""
 import time
 
 from nfc_listen import LISTEN, Listen, command, read_config, restore_config
 from pn7160_reader import CARD_POLL_INTERVAL, NFCError, Observation, PN7160Reader, ReaderOffline
 
+# These two intervals measure different things. SELECT_TIMEOUT bounds a
+# host-driven Type 2 selection. LISTEN_WINDOW_SECONDS lets a peer that
+# just responded as a Poll target switch to its own reader behavior.
+# 2.5 s needed several Galaxy presentations. A 4 s window succeeded
+# during one 5 s presentation on 63b4e27. This is a hardware-tuned
+# workaround, not a proven minimum or a first-touch reliability claim.
 SELECT_TIMEOUT = 0.75
 LISTEN_WINDOW_SECONDS = 4.0
 TYPE2_POLL_A = b'\x02\x00'          # protocol, technology and mode
@@ -21,6 +50,10 @@ class CombinedPN7160Reader(PN7160Reader):
         self._on_read = on_read
         self._on_event = on_event
         self._listen = None
+        # ACTIVE on the shared transport does not say who owns RF direction.
+        # This flag keeps the Poll presence READ away from an ISO-DEP link.
+        # A transient Listen session is not evidence that a held card was
+        # physically removed.
         self._listening = False
         self._saved_config = None
         self._candidate = None
@@ -30,6 +63,10 @@ class CombinedPN7160Reader(PN7160Reader):
     @property
     def poll_interval(self):
         # Before activation and between APDUs, only the IRQ read may wait.
+        # Keep the card cadence while a Type 2 link is active. The 200 ms
+        # service delay is too large for ISO-DEP traffic, so during discovery
+        # or Listen the IRQ read provides the wait. The short delay in recovery
+        # prevents a busy loop while a scheduled reset is still in the future.
         if self._recovery is not None:
             return 0.05
         if not self.combined or (not self._listening and self._transport.state == 'ACTIVE'):
@@ -45,6 +82,9 @@ class CombinedPN7160Reader(PN7160Reader):
         bus = self._transport
         self._listen = Listen(bus, self._content, on_read=self._on_read,
                               report=self._on_event, combined=True)
+        # Keep the mapping for both roles even during the short Listen-only
+        # window. Only the discover command changes. That lets us return to
+        # combined discovery without rewriting the NCI settings or resetting VEN.
         if self._listen_until is not None:
             if time.monotonic() < self._listen_until:
                 self._listen.discovery = LISTEN
@@ -66,6 +106,10 @@ class CombinedPN7160Reader(PN7160Reader):
             restore_config(self._transport, self._saved_config)
             self._saved_config = None
 
+    # A failed combined setup or exhausted combined recovery should leave
+    # this reader attempting ordinary card polling. The fallback stays in
+    # effect for this reader instance. The bridge log records why. READY
+    # describes startup, so a later fallback can appear after combined=true.
     def _fallback(self, error):
         self._report(f'Combined discovery unavailable; falling back to card polling: {error}')
         self.combined = self._listening = False
@@ -100,6 +144,11 @@ class CombinedPN7160Reader(PN7160Reader):
     def _begin_listen_window(self, **fields):
         """Give a peer a chance to become reader after it was seen as a target."""
         self._uid = None
+        # Hardware observation on 7d149b1: immediately restoring the same
+        # combined profile repeatedly activated the Galaxy as a Poll target.
+        # At that point Oradio is the reader and cannot serve its WSC record.
+        # A deactivation followed by passive Listen gives the Galaxy a turn
+        # as reader. The Poll target itself never requests OradioAP.
         self._transport.deact_to_idle()
         self._listen_until = time.monotonic() + LISTEN_WINDOW_SECONDS
         self._start_discovery()
@@ -109,6 +158,10 @@ class CombinedPN7160Reader(PN7160Reader):
 
     def _poll_rf(self):
         now = time.monotonic()
+        # Expiration applies to discovery, not to an ISO-DEP exchange that
+        # started before the deadline. After that exchange, resume combined
+        # discovery and log whether waking the controller required a retry.
+        # A card arriving during the Listen-only window can have to wait.
         if self._listen_until is not None and not self._listening and now >= self._listen_until:
             self._listen_until = None
             retries = self._transport.deact_to_idle(retry_nack=True)
@@ -131,6 +184,9 @@ class CombinedPN7160Reader(PN7160Reader):
         if not self.combined:
             return super()._discovery_packet(packet)
         header = packet[:2]
+        # A field event tells us an RF field changed. It cannot identify a
+        # device or show that an NDEF file was read. Use the interface,
+        # protocol and technology in the activation to pick a data handler.
         if header == b'\x61\x07' and len(packet) == 4:
             self._on_event('rf_field', 'nci', state=packet[3])
             return Observation('uncertain')
@@ -170,4 +226,7 @@ class CombinedPN7160Reader(PN7160Reader):
             self._select_deadline = None
             self._begin_listen_window(reason='no_compatible_poll_target')
             return
+        # Select only a compatible Type 2 target after the final notification.
+        # If all presented targets are incompatible, give Listen a turn rather
+        # than selecting phone card emulation as if it were a music card.
         command(self._transport, bytes((0x21, 0x04, 3, candidate, 2, 1)))

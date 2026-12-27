@@ -1,3 +1,23 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Automated NFC experiment test
+# @summary:       Short Type 4 APDU and NDEF byte-coverage tests
+#
+# Exercise the application/CC/NDEF sequence, malformed requests and
+# overlapping partial reads. A reader can inspect metadata or just
+# NLEN, so completion depends on coverage of the actual message bytes.
+
 """Hardware-free E01 Type 4 transcripts."""
 import sys
 import unittest

@@ -1,4 +1,25 @@
 #!/usr/bin/env python3
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Experimental launcher, superseded by E04
+# @summary:       Test whether a completed NFC read can start OradioAP
+#
+# E03 runs the ordinary Oradio application through a temporary ExecStart
+# override. A completed WSC read queues the same start request as long
+# pressing Play. E03 isolates AP timing and repeated taps without Poll A
+# traffic. E04 is the integrated path for both phones and music cards.
+
 """Android touch-to-connect experiment for one OradioAP session."""
 import argparse
 import fcntl
@@ -32,6 +53,10 @@ def experiment(control, content, stop):
         nonlocal requested
         if stop.is_set():
             return
+        # The early E03 launcher released NFC after one read. After Cancel on
+        # the Galaxy there was nothing to read on a new tap. Keep one AP request
+        # per run and keep presenting WSC during the portal. The rerun showed
+        # a new Android offer while the same AP remained active.
         if requested is not None:
             log('e03_repeat_read', portal_active=control.web_service_active.is_set())
             return
@@ -57,6 +82,9 @@ def experiment(control, content, stop):
         if portal_active:
             if not ap_seen:
                 ap_seen = True
+                # This interval ends when Oradio reports the portal active. It neither
+                # starts at physical contact nor includes Wi-Fi association or opening
+                # the browser. The successful retry trial measured 0.725 s here.
                 log('e03_ap_active', delay_seconds=round(now - requested, 3))
             return False
         if ap_seen:
@@ -113,6 +141,10 @@ def main():
         return 0
 
     # Importing Oradio starts its normal services, so do this only in ExecStart.
+    # This is an experiment launched instead of the normal ExecStart. An
+    # import already starts the real control components. Keep the import
+    # after --check so a profile check cannot start Oradio a second time.
+    # Use the E04 worker integration for a regular deployment.
     import oradio_control as control
 
     if content is None:

@@ -1,3 +1,23 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Automated regression test
+# @summary:       Music-card routing and playback integration tests
+#
+# Verify card-code resolution and playback behavior without a physical
+# controller. Keep this route independent of portal commands so that
+# a music-card presentation cannot request Wi-Fi setup.
+
 """Simulated CARD -> real state-machine/MPD method, fake hardware only.
 Run: python3 -m unittest discover -s module_test -p test_music_cards.py -v
 """

@@ -923,6 +923,9 @@ def networkmanager_add(network, password=None) -> bool:
         True if the profile was successfully added or updated, False otherwise.
     """
     # --- Access point profile ---
+    # This open default is also what nfc_wifi advertises before a saved
+    # OradioAP profile exists. A security or SSID change here must be
+    # coordinated with WSC validation and any printed Wi-Fi QR code.
     if network == ACCESS_POINT_SSID:
         if ACCESS_POINT_SSID in networkmanager_list():
             oradio_log.debug("'%s' already in NetworkManager", ACCESS_POINT_SSID)

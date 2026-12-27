@@ -1,3 +1,25 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Development
+# @summary:       Supervise the NFC child and forward accepted events
+#
+# Oradio keeps running if NFC hardware is missing or the worker fails.
+# The child owns the PN7160, so a process restart must reap it before
+# opening the controller again. The bridge preserves card deduplication
+# across a child restart and does not apply the card UID rule to phone
+# events. Portal requests are gated again on Oradio's command thread.
+
 """Own the standalone NFC reader process; forward CARD and opt-in Touch & Connect events.
 
 Bounded reader-process restart after a fault; no bus reset, Pi reboot or
@@ -28,6 +50,11 @@ class NFCBridge:
             if touch_connect:
                 command.append('--touch-connect')
         self.command = command
+        # Keep the worker's stdout/stderr with a wall-clock timestamp for
+        # comparison with oradio.log. Child event timestamps serve a different
+        # purpose and are used for freshness only. Follow-up for a long-running
+        # deployment: bound or rotate this append-only diagnostic log while
+        # preserving enough history to correlate NFC failures and AP starts.
         self.log_path = Path(log_path) if log_path else Path.home() / '.local/state/oradio/nfc_bridge.log'
         # Lifetime budget: READY alone never resets it, preventing an endless
         # crash/reopen cycle. A deliberate Oradio restart starts a new budget.
@@ -45,6 +72,9 @@ class NFCBridge:
         self.stop_event.set()
         with self._process_lock:
             process = self._process
+            # Allow normal worker cleanup and VEN release first. A stuck process
+            # is killed only after the waits below, so shutdown does not depend
+            # indefinitely on a failed bus exchange.
             if process is not None and process.poll() is None:
                 process.terminate()
         if process is not None:
@@ -92,6 +122,9 @@ class NFCBridge:
                     self.log.warning('NFC reader reopened after failure; READY received; awaiting card detection')
                 elif kind == 'REMOVED':
                     self._last_uid = None
+                # Only the completed-read event can cross into Oradio as a portal
+                # request. Field, activation, APDU and discovery logs are evidence, not
+                # commands. Handle repeated reads independently of music-card dedup.
                 elif kind == TOUCH_CONNECT_EVENT and self.touch_connect:
                     self.publish(event)
                 elif kind == 'CARD':
@@ -125,6 +158,9 @@ class NFCBridge:
                     code, cause = self._read_process(output, recovering=restarts > 0)
                     if self.stop_event.is_set():
                         return
+                    # A missing optional reader at first boot is normal for supported
+                    # installations. The same exit after a working reader has failed is
+                    # useful evidence of a fault and consumes the bounded retry budget.
                     if restarts == 0 and code == NFC_UNAVAILABLE_EXIT:
                         self.log.info('NFC unavailable at startup; Oradio continues without NFC: %s',
                                       cause or 'see NFC log')

@@ -1,4 +1,26 @@
 #!/usr/bin/env python3
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Historical diagnostic, frozen baseline
+# @summary:       Historical PN7160 Type 2 RF and NDEF reference test
+#
+# Keep this standalone program as the historical Type 2 comparison,
+# including its captured frames and sampling behavior. It predates the
+# shared production transport and does not test ISO-DEP or Touch &
+# Connect. For current hardware runs use the documented E01–E04 tools
+# with exclusive ownership of the controller.
+
 """Oradio4 – PN7160 RF/NDEF/CPU reliability test v0.4 (read-only).
 
 Target: Raspberry Pi 3A+, Debian 13, Python 3.13, libgpiod 2.x, smbus2.

@@ -1,3 +1,24 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Development
+# @summary:       Read and update music-card mappings from the WebApp
+#
+# The WebApp edits source mappings on the USB stick. It does not write
+# NFC tags. Mount identity and a revision of the file protect edits
+# against a replaced stick or an outdated page. The NFC UID cache stores
+# identity only and does not need invalidation after editing a source.
+
 """USB-backed music-card settings for the existing Oradio management portal."""
 import json
 import os
@@ -39,6 +60,9 @@ def _read(expected_mount=None):
     if usb_mount_id() != mount:
         raise CardSettingsConflict('De USB-stick is gewisseld. Laad de kaarten opnieuw.')
 
+    # Revision describes the exact file from which the UI was populated.
+    # The UI pairs it with the mount ID. This is an optimistic concurrency
+    # check for stale edits, not cryptographic authentication.
     revision = sha256(raw).hexdigest() if raw is not None else 'missing'
     return mount, revision, config
 
@@ -99,6 +123,9 @@ def save_music_card(args, mpd):
     mount, revision, config = _read(args['mount'])
     code, sources = args.get('code'), args.get('sources')
     original = _select(config, code)
+    # Convert an edited legacy playlist to schema 2 typed sources while
+    # keeping other metadata. Unedited legacy cards remain usable on the
+    # same stick, so a migration does not require rewriting NFC cards.
     card = dict(original)
     card.pop('playlist', None)
     card['sources'] = sources
@@ -111,6 +138,9 @@ def save_music_card(args, mpd):
     if args['revision'] != revision:
         raise CardSettingsConflict('De koppelingen zijn gewijzigd. Laad de kaarten opnieuw.')
 
+    # A previously stored source may temporarily disappear from MPD.
+    # Permit the user to keep that binding while requiring newly added
+    # references to come from the current library.
     old_sources = {(source['type'], source['ref']) for source in original.get('sources', [])}
     proposed = {(source['type'], source['ref']) for source in sources}
     if proposed - old_sources:

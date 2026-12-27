@@ -1,3 +1,24 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Development
+# @summary:       Music-card catalogue, USB identity and source schema
+#
+# A card carries a stable text code. Its source assignment lives on
+# the current USB stick and can change without rewriting the tag.
+# The catalogue groups labels for the WebApp. Its display grouping is
+# independent of the historical category encoded in each card code.
+
 """Catalogus en alleen-lezen parser voor Oradio-muziekkaarten."""
 
 import json
@@ -68,6 +89,10 @@ def parse_music_cards(config):
     """Valideer schema 1 of 2 en behoud de oorspronkelijke records en metadata."""
     if not isinstance(config, dict):
         raise ValueError('music_cards.json moet een object zijn')
+    # Schema 1 maps a code to one legacy playlist. Schema 2 may store
+    # ordered, typed sources and can still contain legacy entries.
+    # Validation returns the existing structure so unknown metadata and
+    # other cards survive a targeted edit.
     version = config.get('schema_version')
     if type(version) is not int or version not in (1, 2):
         raise ValueError(f'Onbekende kaartconfiguratieversie: {version!r}')
@@ -102,6 +127,9 @@ MUSIC_CARDS_PATH = USB_MOUNT / 'Systeem/music_cards.json'
 def usb_mount_id():
     """Return the Linux mount ID of the current Oradio stick, if mounted."""
     try:
+        # The fixed mount path is reused when the user swaps sticks. The Linux
+        # mount ID identifies this attachment and protects both queued playback
+        # requests and WebApp edits across a remount.
         with open('/proc/self/mountinfo', encoding='utf-8') as mountinfo:
             for line in mountinfo:
                 fields = line.split()

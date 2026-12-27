@@ -1,3 +1,23 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Automated regression test
+# @summary:       NFC subprocess supervision and event-routing tests
+#
+# Small real child processes test stdout framing and stop/restart
+# behavior. Diagnostic events must stay in the log. CARD deduplication
+# survives reopening, while Touch & Connect remains opt-in.
+
 """Process-boundary tests, no NFC hardware or Oradio services."""
 import json
 import sys

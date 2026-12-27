@@ -1,3 +1,23 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Automated regression test
+# @summary:       Music-card WebApp editing and USB safety tests
+#
+# Exercise revision conflicts, replaced storage and failed writes
+# with mocked USB/MPD. A failed operation must preserve the prior
+# mapping. NFC hardware has no role in this update.
+
 """Exercise WebApp card settings with a temporary stand-in for the USB stick."""
 import json
 import sys

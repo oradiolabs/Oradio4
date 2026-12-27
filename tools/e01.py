@@ -1,4 +1,25 @@
 #!/usr/bin/env python3
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Hardware diagnostic
+# @summary:       Isolate PN7160 Poll, Listen and Type 4 URI tests
+#
+# E01 established field detection, ISO-DEP activation and complete NDEF
+# reads separately, before any Wi-Fi test. Use one mode per run for short
+# feedback. Session mode exists for the original combined procedure.
+# e01.sh stops Oradio for exclusive NFC access and restores it afterwards.
+
 """Isolated PN7160 diagnostics. Run via tools/e01.sh on the Pi."""
 import argparse
 from datetime import datetime, timezone
@@ -20,6 +41,10 @@ from nfc_listen import Listen, read_config, restore_config
 START = time.monotonic()
 
 
+# Keep wall time for cross-process correlation and seconds for elapsed
+# timing. The source distinguishes observed controller events from
+# tag logic and decisions. A field, an activation, a complete read
+# and a phone notification are distinct observations.
 def log(event, source='software', **fields):
     print(json.dumps(dict(time=datetime.now(timezone.utc).isoformat(timespec='milliseconds'),
                           seconds=round(time.monotonic() - START, 3), event=event,
@@ -30,6 +55,9 @@ def trace(direction, packet):
     if direction != 'RX':
         return
     header = packet[:2]
+    # UM11495 Table 35 defines the four manufacturer bytes in CORE_RESET_NTF.
+    # Decode only the expected layout and retain the hex value for board
+    # comparisons. The NXP board used in E01–E04 reported 71125005.
     if header == b'\x60\x00':
         if len(packet) == 12 and packet[7] == 4:
             hw, rom, major, minor = packet[8:]
@@ -60,12 +88,17 @@ def report(message):
 
 def run(mode, content, stopping, *, on_read=None):
     saved = None
+    # Bound the recovery loop and retain the initial two-parameter snapshot
+    # across reopen attempts. E01 and E02 are short diagnostics, not service
+    # supervisors. Oradio's normal service uses NFCBridge for that purpose.
     for attempt in range(4):
         reader = PN7160Reader(trace=trace, report=report)
         log('initializing', mode=mode, attempt=attempt + 1)
         try:
             if mode == 'poll':
                 with reader:
+                    # The Poll reference records changes in observed card presence. Do not
+                    # turn a transient uncertain read into a removal or a second tap.
                     last = None
                     while not stopping():
                         observation = reader.poll()

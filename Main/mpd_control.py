@@ -690,6 +690,10 @@ class MPDControl(MPDService):
         return {"ready": True, "options": options, "sources": statuses}
 
     @_sequence
+    # The NFC worker has already resolved identity. Oradio supplies the
+    # configured sources and a mount-validity callback. Reuse this playback
+    # path after a Touch & Connect session instead of replaying card events
+    # captured on a different stick or in a different RF link.
     def play_card_sources(self, sources: list[dict], still_current) -> bool:
         """Resolve typed sources before replacing the queue."""
         if not sources or not self.wait_for_library(0):

@@ -1,3 +1,23 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Automated regression test
+# @summary:       Music-card schema and catalogue compatibility tests
+#
+# Use temporary data to preserve schema 1 and schema 2 compatibility
+# and the link from printed card codes to WebApp catalogue entries.
+# Reader changes should not alter the user's USB mapping format.
+
 """Regressieproeven voor de kaartcatalogus en het USB-bestandsformaat."""
 
 import sys

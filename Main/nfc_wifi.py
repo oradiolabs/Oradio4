@@ -1,9 +1,38 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Experimental, open profile only
+# @summary:       Validate OradioAP and encode open-network WSC credentials
+#
+# NetworkManager is the source of the AP settings. The current OradioAP
+# profile is open. The encoder has no password input and never queries
+# secrets. E02 verifies an active AP, E03 verifies a saved AP, and E04
+# permits a missing profile because WifiService can create the open
+# default on first use.
+# The Galaxy A54 (Android 14) used this record to join. The iPhone XR
+# read it and can trigger AP startup, but did not join by this route.
+# The proposed iPhone Wi-Fi QR fallback is independent of this encoder.
+
 """Open OradioAP profile validation and the WSC message used by Touch & Connect."""
 import os
 import subprocess
 
 from constants import ACCESS_POINT_SSID as AP_PROFILE
 
+# Android's WSC parser recognises this MIME type. See the Android 14
+# NfcWifiProtectedSetup reference in EXPERIMENT.md for the open
+# credential form. This payload is independent of the QR format
+# used by the iPhone fallback. Neither format requires an external URL.
 WSC_MIME = b'application/vnd.wfa.wsc'
 
 
@@ -23,6 +52,9 @@ def open_wifi_file(ssid):
         tlv(0x1027, b''),               # No network key
         tlv(0x1020, b'\xff' * 6),       # Unspecified enrollee
     ))
+    # A WSC Credential TLV contains the network attributes. The NDEF
+    # header 0xD2 means one short MIME record. The two bytes before that
+    # record are the Type 4 NLEN, not a WSC attribute.
     payload = tlv(0x100E, credential)
     message = bytes([0xD2, len(WSC_MIME), len(payload)]) + WSC_MIME + payload
     return len(message).to_bytes(2, 'big') + message
@@ -35,6 +67,10 @@ def query(*args):
 
 
 def oradio_ap_profile(*, active_only, allow_missing=False):
+    # Separate discovery of a profile from inspecting its properties.
+    # Resolve a unique connection UUID so an ambiguous name cannot offer
+    # a credential for the wrong profile. No command in this module
+    # raises or changes the AP. WifiService remains its owner.
     command = ['nmcli', '-t', '-f', 'NAME,UUID', 'connection', 'show']
     if active_only:
         command.append('--active')
@@ -56,6 +92,11 @@ def oradio_ap_profile(*, active_only, allow_missing=False):
     mode = profile_value('802-11-wireless.mode')
     ssid = profile_value('802-11-wireless.ssid')
     security = profile_value('802-11-wireless-security.key-mgmt')
+    # key-mgmt 'none' is not treated as an open profile here because it
+    # can denote WEP. The hardware trial is limited to the known open AP.
+    # For production, recheck or invalidate the snapshot if an external
+    # configuration tool can change the profile while the child runs.
+    # Add another security mode only with tests for both the AP and client.
     if mode != 'ap' or ssid != AP_PROFILE or security not in ('', '--'):
         raise ValueError('The experiment requires the standard open OradioAP profile')
     return ssid

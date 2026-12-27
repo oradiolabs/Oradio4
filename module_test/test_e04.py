@@ -1,3 +1,25 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Automated NFC experiment test
+# @summary:       Combined RF state, I²C retry and portal dispatch tests
+#
+# Replay the software-relevant packet sequences using the real shared
+# transport helpers and fake I/O. Tests cover the role handoff, an
+# APDU spanning the Listen window, returning to Type 2 Poll, standby
+# NACK retry limits and the guard against duplicate AP starts. These
+# simulations do not predict iPhone Wallet or field timing.
+
 """Simulated PN7160 traffic and Oradio dispatch for combined NFC-A discovery."""
 import ast
 import errno

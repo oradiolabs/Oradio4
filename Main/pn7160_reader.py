@@ -1,3 +1,26 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Development
+# @summary:       PN7160 transport and Type 2 music-card reader
+#
+# The Pi 3A+ implementation uses NCI 2.0 over I²C. Readiness is indicated by
+# IRQ and VEN resets the controller. NFCService holds the process lock
+# while either this reader or CombinedPN7160Reader owns the transport.
+# This module is the Poll A baseline and fallback for music cards. Keep
+# ISO-DEP APDU handling and portal decisions out of this transport.
+# For the verified NXP and Elechouse setups see EXPERIMENT.md.
+
 """Standalone PN7160 reader based on the Oradio v0.4 hardware reference."""
 
 from __future__ import annotations
@@ -9,6 +32,11 @@ import time
 from dataclasses import dataclass
 from typing import Callable, Optional
 
+# UM11495 describes the NCI 2.0 reset/RSP/NTF/INIT sequence. The reset
+# payload 0x00 keeps the configuration. Reinitialization alone is not
+# an undo operation for Listen settings, which the combined reader
+# snapshots separately. The proprietary activation follows the Oradio
+# reference. The PMU command below reads a board-specific setting.
 CMD_RESET = bytes.fromhex("20 00 01 00")
 CMD_INIT = bytes.fromhex("20 01 02 00 00")
 CMD_PROP_ACT = bytes.fromhex("2F 02 00")
@@ -75,6 +103,9 @@ def parse_activation(packet: bytes) -> TagInfo:
         raise NFCError("Incomplete NFC-A activation parameters")
     uid_len = tech_params[2]
     uid_bytes = tech_params[3:3 + uid_len]
+    # The RF parser understands the NFC-A UID lengths. NFCService further
+    # limits its music-card convention and persistent cache to seven bytes.
+    # An activation or UID does not determine the card's assigned source.
     if uid_len not in (4, 7, 10) or len(uid_bytes) != uid_len:
         raise NFCError(f"Invalid NFC-A UID length {uid_len}")
     return TagInfo(uid=uid_bytes.hex(":").upper(), credits=credits,
@@ -196,6 +227,10 @@ class _NCITransport:
             self.bus.i2c_rdwr(msg)
             return bytes(msg)
 
+        # The PN7160 exposes the three-byte NCI header followed by its payload.
+        # There is no extra I²C framing, length byte or CRC to strip here.
+        # The split read and IRQ timing were exercised on the Pi. Keep these
+        # transport details here so Poll and Listen use one implementation.
         header = read_n(3)
         length = header[2]
         if length > 254:
@@ -225,6 +260,10 @@ class _NCITransport:
             return "nci_error"
         return None
 
+    # While waiting for a control response, auxiliary notifications can
+    # arrive first. Keep their credit and deactivation effects. This helper
+    # is not an event queue. Discovery and APDU traffic should be read
+    # by the current role's state machine after the command completes.
     def wait_for(self, header: bytes, timeout: float = 1.5) -> bytes:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
@@ -239,6 +278,10 @@ class _NCITransport:
         raise NFCError(f"Timeout waiting for {hexstr(header)}")
 
     def reset_init(self) -> None:
+        # The 150 ms low and high waits are conservative hardware timings from
+        # the reference. Confirm timing on both boards before shortening them.
+        # Absence at first reset is handled differently from a running reader
+        # that loses contact. The optional module should not stop Oradio.
         self.gpio.set_value(self.ven, self._inactive)
         time.sleep(0.15)
         self.gpio.set_value(self.ven, self._active)
@@ -276,6 +319,13 @@ class _NCITransport:
             return 0
         # The controller may be in standby after Listen-only discovery.
         # UM11495 §4.2.3 calls for resending the full frame on an I²C NACK.
+        # E04 saw ENXIO just after returning from Listen-only discovery. On the
+        # updated NXP setup one full-command retransmission was needed and
+        # normal discovery resumed. The standby explanation is consistent
+        # with UM11495 but was not measured electrically. Bound this retry to
+        # the transition that requests it and to NACK-like write errors. A
+        # reply timeout is different because the command may have arrived.
+        # The 10 ms pause is a tested allowance, not a datasheet minimum.
         max_retries = 2 if retry_nack else 0
         for retries in range(max_retries + 1):
             try:
@@ -318,6 +368,10 @@ class _NCITransport:
         if self.credits <= 0:
             raise NFCError("No NCI connection credit")
 
+        # This is the Type 2 READ opcode followed by its starting page. The
+        # four-page reply is used both for presence and for card memory. An
+        # ISO-DEP APDU on the same connection number has a different format
+        # and must never reach parse_ntag_read.
         self.write(bytes((0x00, 0x00, 0x02, 0x30, page)))
         self.credits -= 1
         deadline = time.monotonic() + timeout
@@ -352,6 +406,10 @@ class PN7160Reader:
 
     poll_interval = CARD_POLL_INTERVAL
 
+    # Deployment wiring: software I²C bus 8 (GPIO12 SDA/GPIO13 SCL),
+    # 0x28, GPIO17 VEN and GPIO27 IRQ. Bus 8 was more stable than bus 1
+    # in the project reference tests. Keep installer and board pin
+    # documentation in sync before changing these defaults.
     def __init__(self, bus=8, address=0x28, chip='/dev/gpiochip0', ven=17, irq=27,
                  trace=None, report=None):
         self._transport = _NCITransport(bus, address, chip, ven, irq, trace or (lambda *_: None))
@@ -381,6 +439,10 @@ class PN7160Reader:
     def _start_discovery(self, *, after_reset=False):
         self._transport.discover()
 
+    # Compare against the Elechouse 5 V reference without writing it.
+    # The official NXP test board reports a different value and completed
+    # the music-card and Touch & Connect trials with that value. A mismatch
+    # by itself is not a reason to reprogram a working board.
     def _check_pmu_config(self):
         transport = self._transport
         try:
@@ -406,6 +468,10 @@ class PN7160Reader:
         self._recovery = (time.monotonic() + delay, reset)
         self._report(reason)
 
+    # First try to restart RF discovery. A failed RF recovery can escalate
+    # to a VEN reset, then bounded backoff and ReaderOffline. The combined
+    # subclass reapplies its own discovery configuration after VEN. The
+    # parent can reopen the child without restarting Oradio or the I²C bus.
     def _recover(self):
         due, reset = self._recovery
         if time.monotonic() < due:
@@ -433,6 +499,9 @@ class PN7160Reader:
             self._recovery = None
             self._recovery_failures = 0
 
+    # Isolated A1 notifications are tolerated. A burst is evidence that the
+    # current discovery loop is stuck enough to justify a reset and
+    # backoff. Successful Poll activation clears the streak.
     def _activation_failure(self):
         now = time.monotonic()
         if self._a1_start is None or now - self._a1_start > 3.0:
@@ -495,6 +564,10 @@ class PN7160Reader:
         if expected_uid != self._uid or self._transport.state != 'ACTIVE':
             raise NFCLinkLost('NDEF requested for an inactive UID')
         try:
+            # Page 3 describes the Type 2 data area. Read from page 4 and scan TLVs
+            # until the full NDEF message arrives. Return NDEF bytes only. The
+            # service validates Text record syntax and the Oradio card code before
+            # delivery or caching, including when a read needed several attempts.
             cc = self._transport.read_four_pages(3)[:4]
             if cc[0] != 0xe1 or cc[1] >> 4 != 1 or not cc[2]:
                 raise ValueError(f'Unsupported Type 2 capability container: {hexstr(cc)}')

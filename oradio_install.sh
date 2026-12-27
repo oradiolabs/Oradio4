@@ -917,6 +917,9 @@ if ! "$HOME/.venv/bin/python3" -c 'import gpiod; from smbus2 import SMBus, i2c_m
 	echo -e "${RED}PN7160 Python dependencies unavailable in the Oradio environment${NC}"
 	INSTALL_ERROR=1
 fi
+# The 95 drop-in enables the optional controller in baseline Poll A.
+# The 96 Touch & Connect drop-in is a separate manual E04 choice. The
+# regular installer leaves that choice to the operator.
 install_resource "$RESOURCES_PATH/95-nfc-demo.conf" /etc/systemd/system/oradio.service.d/95-nfc-demo.conf
 # Configure the oradio service to start on boot
 install_resource "$RESOURCES_PATH/oradio.service" /etc/systemd/system/oradio.service 'systemctl enable oradio.service'

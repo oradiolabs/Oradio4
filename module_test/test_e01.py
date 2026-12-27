@@ -1,3 +1,24 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Automated NFC experiment test
+# @summary:       NCI Listen, recovery and exclusive-access simulations
+#
+# These tests simulate the controller's IRQ packet stream and credits.
+# The completion callback must wait for the final successful I²C
+# write, and a quiet or sleeping connection cannot fake a NDEF read.
+# Phone-side and RF timing results belong in EXPERIMENT.md.
+
 """Simulated PN7160 events, no Raspberry Pi dependencies."""
 import io
 import json

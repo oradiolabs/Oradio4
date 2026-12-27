@@ -1,4 +1,26 @@
 #!/bin/bash
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Hardware diagnostic
+# @summary:       Run one E01 mode safely via SSH
+#
+# The wrapper is for the Pi only. It stops oradio.service temporarily to
+# avoid two processes contending for the PN7160. An optional session runs
+# all E01 modes with a single service stop and start. Each short run
+# writes its own JSONL file. The SSH link should stay on the normal LAN
+# or USB Ethernet, with the portal closed.
+
 # Run one PN7160 test with a single service stop/start pair.
 set -euo pipefail
 usage() {
@@ -28,6 +50,9 @@ export PYTHONPATH="$PWD/../Main"
     echo 'Use an interactive Pi terminal with I2C bus 8 and gpiochip0.' >&2
     exit 1
 }
+# The wrapper lock prevents two stop/start wrappers running together.
+# The Python worker also takes the real NFC service lock before opening
+# GPIO or I²C. The locks solve different races and should remain separate.
 exec 9>"$HOME/.oradio-e01.lock"
 flock -n 9 || exit 1
 unit=oradio.service
@@ -49,6 +74,9 @@ restore_oradio() {
     if sudo systemctl start "$unit" && systemctl is-active "$unit"; then
         return 0
     fi
+    # Short test rounds can hit the normal systemd rate limit. Retry once
+    # only if the service was intentionally stopped here and systemd reports
+    # start-limit-hit. Preserve real startup failures for diagnosis.
     if "$stopped_for_test" && [[ "$(systemctl show -p Result --value "$unit")" == start-limit-hit ]]; then
         echo 'Restore hit the systemd start limit. Resetting the counter and retrying once.' >&2
         if sudo systemctl reset-failed "$unit" && sudo systemctl start "$unit" &&
@@ -70,4 +98,6 @@ mv -- "$file" "$file.jsonl"
 file="$file.jsonl"
 echo "Mode: $mode. Ctrl-C ends the test and restores Oradio."
 echo "Log: $file"
+# Keep tee alive on Ctrl-C so it can write final cleanup events while
+# the Python side closes its transport and releases the NFC lock.
 "$python" -u e01.py "$mode" "$@" | (trap '' INT; exec tee "$file")

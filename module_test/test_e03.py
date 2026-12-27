@@ -1,3 +1,24 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Automated NFC experiment test
+# @summary:       One AP request and repeated reads in the E03 launcher
+#
+# Importing the real Oradio application would start services, so this
+# suite uses a fake command queue, clock and state signals. It protects
+# the scenario where a Galaxy declines the first join offer and reads
+# the same tag again while the first portal is still active.
+
 """Simulate the Android NFC-to-portal handoff without importing Oradio control."""
 from pathlib import Path
 import tempfile

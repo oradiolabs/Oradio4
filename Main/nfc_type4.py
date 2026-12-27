@@ -1,6 +1,32 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Development, shared by E01–E04
+# @summary:       Read-only NFC Forum Type 4 NDEF files and APDUs
+#
+# An emulated Type 4 tag contains an NDEF application, a Capability
+# Container and a read-only NDEF file. NFC-A Type 2 music cards use the
+# separate reader path and never enter this APDU handler. E01 uses a URI
+# to verify tag reading. E02–E04 use a WSC MIME record for OradioAP.
+
 """Read-only NFC Forum Type 4 Tag with short APDUs."""
 from urllib.parse import urlsplit
 
+# NDEF Tag Application AID and the two file identifiers. The advertised
+# MLe and maximum file size must stay in sync with what READ BINARY
+# serves. This implementation deliberately supports short, read-only
+# APDUs. A write request is rejected and neither the phone nor the
+# controller can update the stored record through this class.
 AID = bytes.fromhex('D2760000850101')
 CC_ID = bytes.fromhex('E103')
 NDEF_ID = bytes.fromhex('E104')
@@ -16,6 +42,9 @@ def uri_file(url):
     if (not url.startswith(('https://', 'http://')) or not parts.hostname
             or parts.username is not None or any(c.isspace() for c in url)):
         raise ValueError('Use a public HTTP(S) URL without credentials')
+    # URI Identifier Codes 0x04 and 0x03 compress https:// and http://.
+    # The E01 URI checks phone-side NDEF reading before any network
+    # credential is introduced. It cannot provision the Wi-Fi network.
     prefix = 4 if parts.scheme == 'https' else 3
     payload = bytes([prefix]) + url.split('://', 1)[1].encode('utf-8')
     if len(payload) > 234:
@@ -29,6 +58,9 @@ class Type4:
         self.content = content
         self.application = False
         self.selected = None
+        # Coverage of NDEF message bytes, excluding its two-byte NLEN. Phones
+        # can read length, ranges and repeat offsets in different orders.
+        # Duplicate bytes or a read of the CC must not satisfy this gate.
         self.served = set()
 
     def exchange(self, command):
@@ -46,6 +78,9 @@ class Type4:
                 return LENGTH, None
             name = command[5:end]
             self.selected = None
+            # The files belong to the selected NDEF application. Selecting another
+            # AID clears the previous application/file context. Accept the tested
+            # SELECT variants, including a trailing short Le of 0 when present.
             if p1 == 4 and p2 in (0, 12):
                 self.application = name == AID
                 self.served.clear()
@@ -73,6 +108,9 @@ class Type4:
             return bytes.fromhex('6CF0'), None
         chunk = data[offset:offset + size]
         event = None
+        # Emit a candidate event only when the last previously uncovered
+        # message byte is included. Listen publishes it after transmission
+        # of the response, which prevents an incomplete write triggering AP.
         if self.selected == NDEF_ID and len(self.served) < len(data) - 2:
             self.served.update(range(max(offset, 2), offset + len(chunk)))
             if len(self.served) == len(data) - 2:

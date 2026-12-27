@@ -1,3 +1,24 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Automated NFC experiment test
+# @summary:       Open WSC payload and AP profile validation tests
+#
+# Check the encoded NDEF/TLV bytes through the shared Type 4 handler.
+# Simulated nmcli output also preserves the hardware finding that an
+# unset security setting may produce no line. Client Wi-Fi behavior
+# is tested separately on Android and iPhone.
+
 """Hardware-free tests for the E02 open-network credential and guards."""
 import sys
 import unittest

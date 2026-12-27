@@ -1,4 +1,27 @@
 #!/usr/bin/env python3
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Development
+# @summary:       Own the NFC reader and publish card and phone events
+#
+# This child process owns GPIO, I²C and the shared NFC lock. It identifies
+# NFC Forum Type 2 music cards and can optionally present an ISO-DEP
+# Type 4 Wi-Fi record. The parent owns playback and the portal.
+# CARD records carry a USB mount ID. TOUCH_CONNECT records carry a local
+# monotonic timestamp. Other NFC messages are diagnostics for the bridge
+# log. Keep card identity separate from editable source assignments.
+
 """Standalone PN7160 music-card service with JSON events and a persistent UID cache."""
 import argparse
 import json
@@ -23,6 +46,9 @@ POLL_INTERVAL = CARD_POLL_INTERVAL
 
 def decode_text(value):
     """Decode one short UTF-8 NDEF Text record containing a card code."""
+    # Accept exactly one short NDEF Text record in the project format.
+    # A URI, WSC MIME record or incomplete/multi-record payload is not a
+    # music-card code. Reading Type 2 pages does not make their data valid.
     if len(value) < 5 or value[0] != 0xd1 or value[1] != 1 or value[3] != ord('T'):
         raise ValueError('Verwacht één kort NDEF-tekstrecord')
     if len(value) != 4 + value[2]:
@@ -62,6 +88,9 @@ def seed_default_cards():
 def cache_location(cards_path, cache_path=None):
     return (Path(cache_path).expanduser() if cache_path is not None else
             Path(cards_path).expanduser().with_name('nfc_uid_cache.json'))
+# Require a continuous quiet discovery interval to rearm the same UID.
+# A read timeout, controller recovery or a Listen exchange is an
+# uncertain observation and breaks this quiet interval.
 REMOVAL_SECONDS = 0.6
 LOCK_NAME = ".oradio_nfc_service.lock"
 UID = re.compile(r'(?:[0-9A-F]{2}:){6}[0-9A-F]{2}\Z')
@@ -108,6 +137,10 @@ class UIDCache:
 
     def save(self):
         self._check_storage()
+        # Write to a temporary file in the same directory and replace
+        # atomically. Check storage before and after the write so a removed
+        # stick cannot redirect the cache to SD storage. This is a local
+        # optimisation, not the source of the user's music selections.
         temporary = None
         try:
             with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8',
@@ -187,6 +220,10 @@ class NFCService:
         def report(message):
             self.emit({'event': 'READER', 'message': message})
 
+        # Feature opt-in only affects how the reader is chosen. On an unusable
+        # profile, return the established Type 2 Poll reader and log the cause.
+        # Validation reads only public profile fields. There is no reason to
+        # echo a subprocess's full diagnostic output here.
         if self.touch_connect:
             from nfc_wifi import open_wifi_file, oradio_ap_profile
             from pn7160_combined import CombinedPN7160Reader
@@ -201,6 +238,10 @@ class NFCService:
                 def on_event(event, source='software', **fields):
                     self.emit({'event': event.upper(), 'source': source, **fields})
 
+                # Listen calls this when all WSC NDEF message bytes have been written
+                # to the controller. No UID, profile details or payload needs to travel
+                # to Oradio. The Pi's monotonic clock is shared by the child and parent,
+                # so the parent can reject a delayed activation request.
                 def on_read():
                     self.emit({'event': TOUCH_CONNECT_EVENT, 'monotonic': time.monotonic()})
 
@@ -214,6 +255,9 @@ class NFCService:
             if not self.identify_only:
                 self.cache.load()
             with self._reader() as reader:
+                # READY describes the mode that actually started. An opt-in request can
+                # still report combined=false if setup fell back. In identify-only mode
+                # the correct cache is loaded on the first presentation for a mount.
                 self.emit({'event': 'READY', 'cards': len(self.cards) if self.cards is not None else None,
                            'reader': 'PN7160', 'combined': getattr(reader, 'combined', False),
                            'cache_file': str(self.cache.path),
@@ -286,6 +330,10 @@ class NFCService:
                                       else cached_code in self.cards)
                         if not UID.fullmatch(uid):
                             raise ValueError('Verwacht UID met zeven bytes')
+                        # A validated UID hit supplies identity only. The parent still resolves
+                        # the latest mapping on the current stick. A UID is a convenience key
+                        # here, not authentication. Keep the NDEF and mount guards on cache
+                        # misses, and do not cache playlist lists or settings.
                         if from_cache:
                             code, size = cached_code, 0
                         else:
@@ -340,6 +388,10 @@ class NFCService:
                             self._emit_retry(uid, attempts, error)
             else:
                 raise RuntimeError(f'Ongeldige readerwaarneming: {observation}')
+            # The combined reader removes the card loop's delay during ISO-DEP so
+            # it can serve APDUs promptly. The transport's IRQ read still blocks
+            # when it has nothing to consume. Retain the normal cadence for an
+            # active Type 2 card and after falling back.
             interval = reader.poll_interval if self.touch_connect else POLL_INTERVAL
             self.stop_event.wait(max(0, start + interval - time.monotonic()))
         self.stats['pending_without_card'] = int(previous is not None and not card_delivered)

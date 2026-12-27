@@ -538,6 +538,9 @@ def execute(request: ExecuteRequest, http_request: Request):
     """
     oradio_log.info("Executing '%s' with args '%s'", request.cmd, mask_secrets(request.args))
 
+    # This endpoint edits the USB mapping, never an NFC tag. Keep the
+    # existing access check regardless of whether the client joined via
+    # Android WSC, an iPhone Wi-Fi QR, manual Wi-Fi or the Play button.
     if request.cmd == "save_music_card":
         peer = http_request.client
         try:

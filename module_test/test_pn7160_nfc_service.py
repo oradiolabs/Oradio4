@@ -1,3 +1,24 @@
+#  ####   #####     ##    #####      #     ####
+# #    #  #    #   #  #   #    #     #    #    #
+# #    #  #    #  #    #  #    #     #    #    #
+# #    #  #####   ######  #    #     #    #    #
+# #    #  #   #   #    #  #    #     #    #    #
+#  ####   #    #  #    #  #####      #     ####
+#
+# @author:        Oradio4 contributors
+# @copyright:     Oradio Stichting
+# @license:       GNU General Public License (GPL)
+# @organization:  Oradio Stichting
+# @version:       See Git history
+# @email:         oradioinfo@stichtingoradio.nl
+# @status:        Automated regression test
+# @summary:       Card presentation, USB identity and cache tests
+#
+# Simulate stable presence, uncertain RF and quiet discovery. The
+# tests protect the difference between a missed read and removal,
+# preserve the idempotent card action and keep cache entries bound
+# to validated identities. No Pi or USB hardware is needed.
+
 """Exercise the music-card event policy with simulated reader observations."""
 from itertools import chain
 import json
