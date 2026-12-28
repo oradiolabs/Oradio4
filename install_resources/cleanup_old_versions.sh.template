@@ -556,6 +556,19 @@ remove_line_from_file "$HOME/.bashrc" "bash $ORADIO_ROOT/oradio_install.sh --con
 
 remove_logfiles usb_sync.log
 
+##### Next release: oradio.service priority drop-in ########
+# optimize_boot_time.sh used to write the scheduling priority of oradio.service
+# as a drop-in. The values are in the unit itself now. A drop-in left behind
+# would silently win over the unit when a value there changes.
+#
+# The directory itself stays: an empty one is harmless, and it may hold an
+# override an owner added.
+
+if [ -e /etc/systemd/system/oradio.service.d/oradio-sched.conf ]; then
+	remove_file /etc/systemd/system/oradio.service.d/oradio-sched.conf
+	NEED_DAEMON_RELOAD=1
+fi
+
 ##### Apply unit removals ##################################
 # One reload for the whole run, after every section has had its say. Reported
 # rather than fatal, like every other step: systemd picks the removals up at
