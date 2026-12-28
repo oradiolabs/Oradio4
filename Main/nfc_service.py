@@ -185,9 +185,11 @@ class UIDCache:
 
 class NFCService:
     """Blocking reader loop. Callback receives dictionaries with event details."""
-    def __init__(self, cards_path, emit, cache_path=None, *, identify_only=False, touch_connect=False):
+    def __init__(self, cards_path, emit, cache_path=None, *, identify_only=False,
+                 touch_connect=False, listen_first=False):
         self.identify_only = identify_only
         self.touch_connect = touch_connect
+        self.listen_first = listen_first
         self.cards = None
         if not identify_only:
             with open(cards_path, encoding='utf-8') as source:
@@ -246,7 +248,7 @@ class NFCService:
                     self.emit({'event': TOUCH_CONNECT_EVENT, 'monotonic': time.monotonic()})
 
                 return CombinedPN7160Reader(content, report=report, on_read=on_read,
-                                            on_event=on_event)
+                                            on_event=on_event, listen_first=self.listen_first)
         return PN7160Reader(report=report)
 
     def run(self):
@@ -260,6 +262,7 @@ class NFCService:
                 # the correct cache is loaded on the first presentation for a mount.
                 self.emit({'event': 'READY', 'cards': len(self.cards) if self.cards is not None else None,
                            'reader': 'PN7160', 'combined': getattr(reader, 'combined', False),
+                           'listen_first': getattr(reader, 'listen_first', False),
                            'cache_file': str(self.cache.path),
                            'cached_uids': len(self.cache.entries),
                            'removal_seconds': REMOVAL_SECONDS})
@@ -386,8 +389,10 @@ class NFCService:
                                        'error': str(error)})
                         else:
                             self._emit_retry(uid, attempts, error)
-            else:
+            elif observation.state != 'not_polled':
                 raise RuntimeError(f'Ongeldige readerwaarneming: {observation}')
+            # Listen-only gaps do not count as absent. A later real quiet
+            # Poll observation is still required to release a held UID.
             # The combined reader removes the card loop's delay during ISO-DEP so
             # it can serve APDUs promptly. The transport's IRQ read still blocks
             # when it has nothing to consume. Retain the normal cadence for an
@@ -403,10 +408,14 @@ def main():
                         help='Geef kaartcodes door zonder vaste kaartkoppelingen')
     parser.add_argument('--touch-connect', action='store_true',
                         help='Gebruik gecombineerd NFC-A Poll/Listen voor Android Touch & Connect')
+    parser.add_argument('--listen-first', action='store_true',
+                        help='Begin passief en plan korte kaartscans (E04-proef)')
     parser.add_argument('--cards', default=str(DEFAULT_CARDS))
     parser.add_argument('--cache', default=None, help='Cachebestand; standaard naast --cards op USB')
     parser.add_argument('--forget-uid', help='Verwijder één UID uit de cache en stop; geen NFC-verkeer')
     args = parser.parse_args()
+    if args.listen_first and not args.touch_connect:
+        parser.error('--listen-first vereist --touch-connect')
     if args.forget_uid:
         with open(Path.home() / LOCK_NAME, 'a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -419,7 +428,8 @@ def main():
     if not args.identify_only and Path(args.cards).expanduser() == DEFAULT_CARDS:
         seed_default_cards()
     service = NFCService(args.cards, lambda event: print(json.dumps(event, ensure_ascii=False), flush=True), cache_path=args.cache,
-                         identify_only=args.identify_only, touch_connect=args.touch_connect)
+                         identify_only=args.identify_only, touch_connect=args.touch_connect,
+                         listen_first=args.listen_first)
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: service.stop())
     service.run()

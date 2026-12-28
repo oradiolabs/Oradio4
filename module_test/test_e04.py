@@ -24,12 +24,14 @@
 import ast
 import errno
 from pathlib import Path
+from types import SimpleNamespace
 import sys
 import unittest
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'Main'))
+from music_card_config import WIFI_SETUP_CARD_CODE
 from nfc_bridge import TOUCH_CONNECT_EVENT
 from nfc_listen import COMBINED_DISCOVERY, COMBINED_MAP, CONFIG, LISTEN, ROUTE
 import nfc_service
@@ -228,6 +230,95 @@ class CombinedReaderTests(unittest.TestCase):
         self.on_read.assert_not_called()
 
 
+class ListenFirstTests(unittest.TestCase):
+    def setUp(self):
+        self.now = 10.0
+        self.enterContext(patch('pn7160_combined.time.monotonic', side_effect=lambda: self.now))
+        self.on_read = Mock()
+        self.events = Mock()
+        self.content = open_wifi_file('OradioAP')
+        self.reader = CombinedPN7160Reader(self.content, on_read=self.on_read,
+                                           on_event=self.events, listen_first=True)
+        self.bus = _NCITransport(8, 0x28, '', 17, 27, Mock())
+        self.reader._transport = self.bus
+        self.bus.state = 'IDLE'
+        self.bus.write = Mock()
+        self.bus.irq_high = Mock(return_value=False)
+        self.bus.read_packet = Mock()
+        self.bus.read_packet.side_effect = [
+            bytes.fromhex(packet) for packet in ('4003080002320100800100',
+                                                  '41000100', '4002020000',
+                                                  '41010100', '41030100')
+        ]
+        self.reader._start_discovery(after_reset=True)
+
+    def poll(self, *packets):
+        self.bus.read_packet.side_effect = [bytes.fromhex(packet) if isinstance(packet, str)
+                                            else packet for packet in packets]
+        return self.reader.poll()
+
+    def expire_slot(self):
+        self.now += 1
+        return self.poll('41060100', None, '41030100')
+
+    def complete_wifi_read(self):
+        for apdu in (bytes.fromhex('00A4040007D2760000850101'),
+                     bytes.fromhex('00A4000C02E104'),
+                     bytes([0, 0xB0, 0, 0, len(self.content)])):
+            self.poll(bytes([0, 0, len(apdu)]) + apdu)
+
+    def test_idle_uses_listen_first_then_bounded_card_scan(self):
+        self.bus.write.assert_called_with(LISTEN)
+        self.assertEqual(self.poll(None), Observation('not_polled'))
+        self.assertEqual(self.expire_slot(), Observation('not_polled'))
+        self.bus.write.assert_called_with(COMBINED_DISCOVERY)
+        self.assertEqual(self.poll(None), Observation('absent'))
+        self.assertEqual(self.expire_slot(), Observation('not_polled'))
+        self.bus.write.assert_called_with(LISTEN)
+        self.on_read.assert_not_called()
+
+    def test_card_activation_at_deadline_is_processed_before_switch(self):
+        self.expire_slot()
+        self.now += 1
+        self.bus.irq_high.return_value = True
+        self.assertEqual(self.poll(CARD), Observation('present', UID))
+        self.bus.write.assert_called_with(COMBINED_DISCOVERY)
+        self.bus.irq_high.return_value = False
+        self.assertEqual(self.poll(b'\x00\x00\x11' + bytes(17)), Observation('present', UID))
+        self.bus.write.assert_called_with(bytes.fromhex('0000023004'))
+        self.on_read.assert_not_called()
+
+    def test_discovery_selection_completes_even_when_card_slot_expires(self):
+        self.expire_slot()
+        self.poll('6103050402000002')
+        self.now += 0.4
+        self.poll('6103050504000000', '41040100')
+        self.bus.write.assert_called_with(bytes.fromhex('210403040201'))
+        self.assertEqual(self.poll(CARD), Observation('present', UID))
+
+    def test_passive_link_is_not_interrupted_and_gets_a_passive_tail(self):
+        self.now += 1
+        self.bus.irq_high.return_value = True
+        self.poll(PHONE)
+        self.bus.irq_high.return_value = False
+        self.complete_wifi_read()
+        self.on_read.assert_called_once()
+        self.events.assert_any_call('listen_first_activation', phase='passive')
+        self.poll('6106020302')
+        self.assertEqual(self.poll(None), Observation('not_polled'))
+        self.expire_slot()
+        self.bus.write.assert_called_with(COMBINED_DISCOVERY)
+
+    def test_quiet_discovery_switch_handles_address_nack(self):
+        self.bus.write.reset_mock()
+        self.bus.write.side_effect = [OSError(errno.ENXIO, 'NACK'), None, None]
+        self.assertEqual(self.expire_slot(), Observation('not_polled'))
+        self.assertEqual([call.args[0] for call in self.bus.write.call_args_list],
+                         [CMD_DEACT_IDLE, CMD_DEACT_IDLE, COMBINED_DISCOVERY])
+        self.assertIsNone(self.reader._recovery)
+        self.assertEqual(self.reader._preferred_retries, 1)
+
+
 class ServiceRoutingTests(unittest.TestCase):
     def test_complete_read_event_and_invalid_profile_fallback(self):
         events = []
@@ -250,7 +341,7 @@ class ControlDispatchTests(unittest.TestCase):
         nodes = [node for node in tree.body
                  if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
                  and node.targets[0].id in names or isinstance(node, ast.FunctionDef)
-                 and node.name == '_on_touch_connect']
+                 and node.name in {'_on_touch_connect', '_on_wifi_setup_card', 'handle_message'}]
         self.state = Mock(state='StateIdle')
         self.active = Mock()
         self.active.is_set.return_value = False
@@ -262,8 +353,36 @@ class ControlDispatchTests(unittest.TestCase):
         scope = dict(os=Mock(environ=self.env), monotonic=lambda: self.now, usb_present=self.usb,
                      web_service_active=self.active, oradio_web_service=self.web, WEB_ACTIVE='active',
                      oradio_log=Mock(), state_machine=self.state)
+        self.music = Mock()
+        scope.update(CommandMessage=SimpleNamespace, TOUCH_CONNECT_EVENT=TOUCH_CONNECT_EVENT,
+                     WIFI_SETUP_CARD_CODE=WIFI_SETUP_CARD_CODE, _nfc_library_mount=37,
+                     mpd_control=Mock(wait_for_library=Mock(return_value=True)),
+                     handle_card_event=self.music)
         exec(compile(ast.Module(body=nodes, type_ignores=[]), '<E04 test>', 'exec'), scope)
         self.touch = scope['_on_touch_connect']
+        self.dispatch = scope['handle_message']
+
+    def card(self, code, mount_id=37):
+        self.dispatch(SimpleNamespace(source='NFC', message='CARD',
+                                      data={'code': code, 'mount_id': mount_id}))
+
+    def test_setup_card_opens_portal_independently_of_android_switch(self):
+        self.env.clear()
+        self.card(WIFI_SETUP_CARD_CODE)
+        self.state.start_webservice.assert_called_once_with()
+        self.music.assert_not_called()
+
+    def test_setup_card_skips_stale_mount_and_open_portal(self):
+        self.card(WIFI_SETUP_CARD_CODE, mount_id=36)
+        self.web.state = 'active'
+        self.card(WIFI_SETUP_CARD_CODE)
+        self.state.start_webservice.assert_not_called()
+        self.music.assert_not_called()
+
+    def test_music_card_still_uses_normal_dispatch(self):
+        self.card('oradio:v1:card:theme:jaren_zestig')
+        self.music.assert_called_once()
+        self.state.start_webservice.assert_not_called()
 
     def test_recent_read_starts_portal_once_and_allows_later_request(self):
         self.touch({'monotonic': 9})

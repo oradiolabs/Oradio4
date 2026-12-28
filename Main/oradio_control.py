@@ -46,7 +46,7 @@ from incident_service import IncidentHandler
 from log_monitor import LogHealthMonitor
 from rpi_monitor import RPiThrottlingMonitor
 from power_service import get_power_status
-from music_card_config import usb_mount_id
+from music_card_config import WIFI_SETUP_CARD_CODE, usb_mount_id
 from music_card_control import handle_card_event
 from nfc_bridge import NFCBridge, TOUCH_CONNECT_EVENT
 
@@ -1870,6 +1870,15 @@ def _on_touch_connect(event):
     state_machine.start_webservice()
 
 
+def _on_wifi_setup_card():
+    """Request the normal portal on behalf of a physical configuration card."""
+    if (state_machine.state in ("StateStartUp", "StateError")
+            or web_service_active.is_set() or oradio_web_service.state == WEB_ACTIVE):
+        return
+    oradio_log.info("Wi-Fi configuration card: starting OradioAP")
+    state_machine.start_webservice()
+
+
 def handle_message(message: CommandMessage) -> None:
     """
     Handle a received command message.
@@ -1884,7 +1893,12 @@ def handle_message(message: CommandMessage) -> None:
         if (usb_present.is_set() and _nfc_library_mount is not None
                 and message.data.get("mount_id") == _nfc_library_mount
                 and mpd_control.wait_for_library(0)):
-            handle_card_event(message.data, state_machine.play_music_card, oradio_log)
+            # Resolve the explicit action before consulting editable music mappings.
+            # The configuration card also works with Android Touch & Connect off.
+            if message.data.get("code") == WIFI_SETUP_CARD_CODE:
+                _on_wifi_setup_card()
+            else:
+                handle_card_event(message.data, state_machine.play_music_card, oradio_log)
         return
 
     command_source = message.source
@@ -1989,6 +2003,7 @@ def main() -> None:
             oradio_log,
             ready=lambda: usb_present.is_set() and mpd_control.wait_for_library(0),
             touch_connect=os.environ.get("ORADIO_TOUCH_CONNECT_ENABLED") == "1",
+            listen_first=os.environ.get("ORADIO_NFC_LISTEN_FIRST") == "1",
         )
         bridge.start()
 

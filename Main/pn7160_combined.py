@@ -24,7 +24,7 @@
 """Experimental NFC-A Type 2 Poll and ISO-DEP Listen on one PN7160."""
 import time
 
-from nfc_listen import LISTEN, Listen, command, read_config, restore_config
+from nfc_listen import COMBINED_DISCOVERY, LISTEN, Listen, command, read_config, restore_config
 from pn7160_reader import CARD_POLL_INTERVAL, NFCError, Observation, PN7160Reader, ReaderOffline
 
 # These two intervals measure different things. SELECT_TIMEOUT bounds a
@@ -35,6 +35,11 @@ from pn7160_reader import CARD_POLL_INTERVAL, NFCError, Observation, PN7160Reade
 # workaround, not a proven minimum or a first-touch reliability claim.
 SELECT_TIMEOUT = 0.75
 LISTEN_WINDOW_SECONDS = 4.0
+
+# E04 comparison values. They are host-side discovery intervals, not a
+# measured RF duty cycle or a promise of card detection latency.
+PREFERRED_LISTEN_SECONDS = 0.8
+CARD_DISCOVERY_SECONDS = 0.30
 TYPE2_POLL_A = b'\x02\x00'          # protocol, technology and mode
 TYPE2_ACTIVATION = b'\x01\x02\x00'  # interface, protocol, technology and mode
 LISTEN_ACTIVATION = b'\x02\x04\x80'
@@ -43,9 +48,10 @@ LISTEN_ACTIVATION = b'\x02\x04\x80'
 class CombinedPN7160Reader(PN7160Reader):
     """Reuse the card reader and dispatch the controller's single RF connection."""
 
-    def __init__(self, content, *, on_read, on_event, **kwargs):
+    def __init__(self, content, *, on_read, on_event, listen_first=False, **kwargs):
         super().__init__(**kwargs)
         self.combined = True
+        self.listen_first = listen_first
         self._content = content
         self._on_read = on_read
         self._on_event = on_event
@@ -59,6 +65,8 @@ class CombinedPN7160Reader(PN7160Reader):
         self._candidate = None
         self._select_deadline = None
         self._listen_until = None
+        self._preferred_until = None
+        self._preferred_switches = self._preferred_retries = 0
 
     @property
     def poll_interval(self):
@@ -90,14 +98,22 @@ class CombinedPN7160Reader(PN7160Reader):
                 self._listen.discovery = LISTEN
             else:
                 self._listen_until = None
+        if self.listen_first:
+            self._listen.discovery = LISTEN
         if not after_reset:
             # Let the normal recovery try a VEN reset before falling back.
             self._listen.discover()
+            if self.listen_first:
+                self._preferred_until = time.monotonic() + PREFERRED_LISTEN_SECONDS
             return
         try:
             if self._saved_config is None:
                 self._saved_config = read_config(bus)
             self._listen.start()
+            if self.listen_first:
+                self._preferred_until = time.monotonic() + PREFERRED_LISTEN_SECONDS
+                self._on_event('listen_first_started', listen_seconds=PREFERRED_LISTEN_SECONDS,
+                               card_scan_seconds=CARD_DISCOVERY_SECONDS)
         except (OSError, NFCError) as exc:
             self._fallback(exc)
 
@@ -112,8 +128,8 @@ class CombinedPN7160Reader(PN7160Reader):
     # describes startup, so a later fallback can appear after combined=true.
     def _fallback(self, error):
         self._report(f'Combined discovery unavailable; falling back to card polling: {error}')
-        self.combined = self._listening = False
-        self._listen = self._listen_until = None
+        self.combined = self._listening = self.listen_first = False
+        self._listen = self._listen_until = self._preferred_until = None
         if self._saved_config is not None:
             self._restore_configuration()
         else:
@@ -140,6 +156,9 @@ class CombinedPN7160Reader(PN7160Reader):
             self._report(f'Could not restore pre-experiment NFC configuration: {error}')
         finally:
             super().__exit__(*exc)
+            if self.listen_first or self._preferred_switches:
+                self._on_event('listen_first_summary', switches=self._preferred_switches,
+                               i2c_retries=self._preferred_retries)
 
     def _begin_listen_window(self, **fields):
         """Give a peer a chance to become reader after it was seen as a target."""
@@ -156,13 +175,47 @@ class CombinedPN7160Reader(PN7160Reader):
             self._on_event('listen_window_started', seconds=LISTEN_WINDOW_SECONDS, **fields)
         return Observation('uncertain')
 
+    def _switch_preferred_phase(self):
+        listen_next = self._listen.discovery != LISTEN
+        # Both idle profiles can enter standby. Reuse the already tested
+        # bounded NACK handling, but never switch during a selected RF link.
+        retries = self._transport.deact_to_idle(retry_nack=True)
+        self._listen.discovery = LISTEN if listen_next else COMBINED_DISCOVERY
+        self._listen.discover(report_command=False)
+        self._preferred_switches += 1
+        self._preferred_retries += retries
+        duration = PREFERRED_LISTEN_SECONDS if listen_next else CARD_DISCOVERY_SECONDS
+        self._preferred_until = time.monotonic() + duration
+        return retries
+
+    def _poll_listen_first(self, now):
+        deadline = self._listen_until if self._listen_until is not None else self._preferred_until
+        if (deadline is None or now < deadline or self._transport.state != 'DISCOVERY'
+                or self._listening or self._select_deadline is not None):
+            return None
+        # Process a queued activation first. Deactivation may discard it
+        # otherwise, and an active card should keep its usual presence loop.
+        if self._transport.irq_high():
+            return None
+        ended_window = self._listen_until is not None
+        self._listen_until = None
+        retries = self._switch_preferred_phase()
+        if ended_window:
+            self._on_event('listen_window_ended', i2c_retries=retries)
+        return Observation('not_polled')
+
     def _poll_rf(self):
         now = time.monotonic()
+        if self.listen_first:
+            switched = self._poll_listen_first(now)
+            if switched is not None:
+                return switched
         # Expiration applies to discovery, not to an ISO-DEP exchange that
         # started before the deadline. After that exchange, resume combined
         # discovery and log whether waking the controller required a retry.
         # A card arriving during the Listen-only window can have to wait.
-        if self._listen_until is not None and not self._listening and now >= self._listen_until:
+        if (not self.listen_first and self._listen_until is not None
+                and not self._listening and now >= self._listen_until):
             self._listen_until = None
             retries = self._transport.deact_to_idle(retry_nack=True)
             self._start_discovery()
@@ -172,12 +225,25 @@ class CombinedPN7160Reader(PN7160Reader):
             raise NFCError('NFC-A Poll selection timed out')
         if not self._listening:
             observation = super()._poll_rf()
-            if self._select_deadline is not None and observation.state == 'absent':
-                return Observation('uncertain')
+            if observation.state == 'absent':
+                if self._select_deadline is not None:
+                    return Observation('uncertain')
+                if self.listen_first and self._listen.discovery == LISTEN:
+                    # No Type 2 Poll ran. Keep the prior observation but
+                    # do not announce card removal during this interval.
+                    return Observation('not_polled')
             return observation
         self._listen.step()
         if self._transport.state == 'DISCOVERY':
             self._listening = False
+            if self.listen_first:
+                finished = time.monotonic()
+                # Give the handset time to leave the RF volume before Poll.
+                # If it activated during a card scan, yield to Listen next.
+                passive = self._listen.discovery == LISTEN
+                self._preferred_until = finished + (PREFERRED_LISTEN_SECONDS if passive else 0)
+                if self._listen_until is not None:
+                    self._listen_until = max(self._listen_until, self._preferred_until)
         return Observation('uncertain')
 
     def _discovery_packet(self, packet):
@@ -197,6 +263,9 @@ class CombinedPN7160Reader(PN7160Reader):
             self._candidate = self._select_deadline = None
             activation = packet[4:7]
             if activation == LISTEN_ACTIVATION:
+                if self.listen_first:
+                    phase = 'passive' if self._listen.discovery == LISTEN else 'card_scan'
+                    self._on_event('listen_first_activation', phase=phase)
                 self._uid = None
                 self._listen.handle(packet)
                 self._listening = True

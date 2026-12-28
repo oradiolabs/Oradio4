@@ -37,6 +37,7 @@ CODE = 'oradio:v1:card:theme:jaren_zestig'
 PRESENT = Observation('present', UID)
 ABSENT = Observation('absent')
 UNCERTAIN = Observation('uncertain')
+NOT_POLLED = Observation('not_polled')
 
 
 def text_record(text):
@@ -103,6 +104,13 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual([events[0]['source'], events[2]['source']], ['tag', 'cache'])
         self.reader.read_ndef.assert_called_once_with(UID)
         self.assertEqual(json.loads(self.service.cache.path.read_text())['uids'], {UID: CODE})
+
+    def test_passive_window_requires_actual_poll_before_rearming_card(self):
+        sequence = [PRESENT, ABSENT] + [NOT_POLLED] * 8 + [PRESENT, ABSENT]
+        sequence += [NOT_POLLED] * 8 + [ABSENT, PRESENT]
+        events = self.poll(sequence)
+        self.assertEqual([event['event'] for event in events], ['CARD', 'REMOVED', 'CARD'])
+        self.reader.read_ndef.assert_called_once_with(UID)
 
     def test_initial_empty_period_releases_bridge_after_restart(self):
         events = self.poll([ABSENT] * 12 + [PRESENT])

@@ -63,6 +63,14 @@ class BridgeTests(unittest.TestCase):
                 bridge.thread.join(5)
                 self.assertEqual(events, lines[:2] if enabled else lines[:1])
 
+    def test_listen_first_is_only_passed_with_touch_connect(self):
+        off = NFCBridge(Mock(), Mock(), listen_first=True)
+        regular = NFCBridge(Mock(), Mock(), touch_connect=True)
+        trial = NFCBridge(Mock(), Mock(), touch_connect=True, listen_first=True)
+        self.assertNotIn('--listen-first', off.command)
+        self.assertNotIn('--listen-first', regular.command)
+        self.assertEqual(trial.command[-2:], ['--touch-connect', '--listen-first'])
+
     def test_stop_before_ready_does_not_spawn(self):
         bridge,events=self.make_bridge('raise Exception("must not run")',ready=lambda:False)
         bridge.start(); bridge.stop()

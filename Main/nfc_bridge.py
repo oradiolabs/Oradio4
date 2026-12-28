@@ -39,7 +39,7 @@ TOUCH_CONNECT_EVENT = 'TOUCH_CONNECT'
 
 class NFCBridge:
     def __init__(self, publish, log, ready=lambda: True, command=None, log_path=None,
-                 restart_delays=(2, 5, 10), *, touch_connect=False):
+                 restart_delays=(2, 5, 10), *, touch_connect=False, listen_first=False):
         self.publish = publish
         self.log = log
         self.ready = ready
@@ -49,6 +49,8 @@ class NFCBridge:
                        '--identify-only']
             if touch_connect:
                 command.append('--touch-connect')
+                if listen_first:
+                    command.append('--listen-first')
         self.command = command
         # Keep the worker's stdout/stderr with a wall-clock timestamp for
         # comparison with oradio.log. Child event timestamps serve a different

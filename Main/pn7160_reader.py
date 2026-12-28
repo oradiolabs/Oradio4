@@ -391,7 +391,7 @@ class _NCITransport:
 
 @dataclass(frozen=True)
 class Observation:
-    """State is present, absent (quiet discovery), or uncertain."""
+    """Presence observation: present, absent, uncertain or not_polled."""
 
     state: str
     uid: str | None = None

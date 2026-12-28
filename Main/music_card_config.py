@@ -25,6 +25,9 @@ import json
 import re
 from pathlib import Path
 
+# Reserved firmware action, separate from editable playlist assignments.
+WIFI_SETUP_CARD_CODE = 'oradio:v1:card:function:start_oradioap'
+
 CARD_CODE = re.compile(
     r'oradio:v1:card:(moment|theme|mood|artist|function):[a-z0-9]+(?:_[a-z0-9]+)*\Z'
 )

@@ -89,8 +89,9 @@ class Listen:
             command(self.bus, frame)
         self.discover()
 
-    def discover(self):
-        self.report('command', opcode=self.discovery[:2].hex())
+    def discover(self, *, report_command=True):
+        if report_command:
+            self.report('command', opcode=self.discovery[:2].hex())
         command(self.bus, self.discovery)
         self.bus.state = 'DISCOVERY'
         self.bus.credits = 0
