@@ -295,7 +295,7 @@ Lokaal zijn 52 experimenttests en 15 PN7160-tests geslaagd, inclusief een herste
 
 ## Onderhoud en overdracht
 
-De laatste op de Pi geteste code is `63b4e27`. Dit onderhoudsblok en de Oradio-headers beschrijven het huidige gedrag en de keuzes voor productie. Een hardwarewaarneming op één toestel is geen garantie voor de andere toestellen of schermstanden.
+De E04-proeven begonnen op `63b4e27`. Zie de afsluitende momentopname voor de later geteste kaartpatch. Dit onderhoudsblok en de Oradio-headers beschrijven het huidige gedrag en de keuzes voor productie. Een hardwarewaarneming op één toestel is geen garantie voor de andere toestellen of schermstanden.
 
 De onderhoudswijziging raakt alleen commentaar en documentatie. De uitvoerbare regels in 34 Python-, shell- en servicebestanden zijn gelijk aan de Git-versie. Lokaal slagen 52 experimenttests, 15 PN7160-tests, 11 bridge-tests, 35 muziekkaarttests en 14 state-machine-racetests. De volledige suite telt 289 tests met 286 geslaagd, dezelfde twee bekende RMS-fouten op macOS en één skip.
 
@@ -364,8 +364,25 @@ oradio:v1:card:function:start_oradioap
 
 Deze vaste actie gaat na de bestaande USB-mount- en bibliotheekcontrole rechtstreeks naar de normale AP-start. Ze heeft geen afspeelbinding in `music_cards.json` nodig en werkt ook met Android Touch & Connect uit. Een actieve portal wordt niet opnieuw gestart. Normale kaarten behouden de bestaande afspeelroute. Android behoudt zijn eigen NFC-wifirecord en AP-aanvraag.
 
-Gebruik de bestaande wifi-QR op dezelfde kaart voor open OradioAP. De tekst onder die QR is `WIFI:T:nopass;S:OradioAP;;`. Zet op de voorkant **1. Houd deze kaart bij Oradio. 2. Wacht op de bevestiging en scan de QR. 3. Tik op Verbinden.** Hiermee hoeft de iPhone niet bij de NFC-antenne te komen. Programmeer de tag als Text, niet als URL. De eerste Pi-proef is één kaartaanbieding met OradioAP uit, gevolgd door de QR-scan vanaf normale afstand. De nieuwe fysieke kaart is nog niet geschreven of getest. De bestaande QR-uitlezing met de iPhone XR is eerder bevestigd.
+Gebruik de bestaande wifi-QR op dezelfde kaart voor open OradioAP. De tekst onder die QR is `WIFI:T:nopass;S:OradioAP;;`. Zet op de voorkant **1. Houd deze kaart bij Oradio. 2. Wacht op de bevestiging en scan de QR. 3. Tik op Verbinden.** Hiermee hoeft de iPhone niet bij de NFC-antenne te komen. Programmeer de tag als Text, niet als URL.
 
-De fysieke NTAG213-configuratiekaart slaagde op 28 december met de tijdelijke kaartpatch. De Pi las de code bij de eerste aanbieding rechtstreeks van de tag en logde de kaart als AP-bron om 09:44:38,741 CET. De portal was 0,685 s later actief. Olaf bevestigde één tik op de QR-wifimelding, gevolgd door verbinding en automatische opening van de webinterface op de iPhone XR. De Pi zag een verbonden client om 09:45:23,544 en de eerste portal-keepalive om 09:45:28,248. Deze tijden meten geen QR-scanlatentie, omdat de fysieke scan niet is getimestamped. De eerstvolgende regressieproef controleert één muziekkaart na het afsluiten van de portal.
+De fysieke NTAG213-configuratiekaart slaagde op 28 december met de tijdelijke kaartpatch. De Pi las de code bij de eerste aanbieding rechtstreeks van de tag en logde de kaart als AP-bron om 09:44:38,741 CET. De portal was 0,685 s later actief. Olaf bevestigde één tik op de QR-wifimelding, gevolgd door verbinding en automatische opening van de webinterface op de iPhone XR. De Pi zag een verbonden client om 09:45:23,544 en de eerste portal-keepalive om 09:45:28,248. Deze tijden meten geen QR-scanlatentie, omdat de fysieke scan niet is getimestamped.
 
-De Pi bevestigde de terugkeer naar kaartbediening. De portal ging om 09:46:24,974 CET naar idle. De NFC-log registreerde daarna twee presentaties van dezelfde jaren-zestigkaart, gescheiden door REMOVED. Oradio startte in beide gevallen Pop60s. Er volgde geen nieuwe AP-start en OradioAP stond bij controle uit. De volgende regressieproef gebruikt één ontgrendelde Galaxy-aanbieding met dezelfde kaartpatch.
+De Pi bevestigde de terugkeer naar kaartbediening. De portal ging om 09:46:24,974 CET naar idle. De NFC-log registreerde daarna twee presentaties van dezelfde jaren-zestigkaart, gescheiden door REMOVED. Oradio startte in beide gevallen Pop60s. Er volgde geen nieuwe AP-start en OradioAP stond bij controle uit.
+
+
+## E04-momentopname op 28 december 2026
+
+De Pi draaide `63b4e27` met de tijdelijke kaartpatch in `Main/music_card_config.py` en `Main/oradio_control.py`. Bij de afsluitende controle was `oradio.service` actief met de NFC-drop-ins `95-nfc-demo.conf` en `96-nfc-touch-connect.conf`. Dit is de gecombineerde E04-modus met de 4 s Listen-handoff en de begrensde NACK-herhaling. Het werk in Git staat in `aab79ba`, inclusief de optionele Listen-first-variant. De bijbehorende `97-nfc-listen-first.conf` was op de Pi niet geladen. Laat die optie uit bij een herhaling van deze proeven.
+
+| Route | Vastgelegd resultaat |
+|---|---|
+| Muziekkaart | Na het sluiten van de portal startte de kaart Pop60s. OradioAP bleef uit. |
+| iPhone XR | De NTAG213-configuratiekaart startte OradioAP. Daarna verbond de iPhone na één tik op de wifi-QR-melding en opende de portal vanzelf. |
+| Galaxy A54 5G | De NFC-log registreerde `TOUCH_CONNECT` om 18:21:07 CET. De Pi meldde OradioAP circa 2 s later actief. Na bevestiging van het NFC-aanbod toonde de Galaxy *Unable to connect to network*. Handmatig verbinden via het wifi-menu lukte. De Pi zag om 18:21:40 een client en om 18:21:49 portalverkeer. Bij de vervolgproef met actief AP moest de gebruiker opnieuw aangeven dat de webpagina moest openen. De telefoon was rond deze proef bezig met een update. |
+
+### Open punten
+
+- **Android na de update.** Noteer de Android- en One UI-versie. Vergeet OradioAP voor elke proef en bied de ontgrendelde Galaxy één keer 5 s aan. Test eerst met OradioAP al actief en daarna met OradioAP uit. Noteer afzonderlijk de NFC-melding, de bevestiging, de wifi-verbinding en of de portal vanzelf opent of een extra tik vraagt. Vergelijk met `TOUCH_CONNECT`, AP-activatie en clientassociatie. De huidige log bevat geen tijdstip van de tik of oorzaak van de Android-fout.
+- **Herhaalbaarheid op hardware.** Meet bij latere Android-optimalisaties de eerste aanbieding en de reactietijd van muziekkaarten, ook direct na het sluiten van de portal. Test de optionele Listen-first-variant afzonderlijk voordat die aan gaat.
+- **iPhone-kaart in dagelijks gebruik.** Controleer de scanbaarheid van de definitieve gedrukte QR-code. Wisselende Wallet-activering bij rechtstreeks aanbieden van de iPhone blijft een open onderzoekspunt buiten de kaartroute.
