@@ -1,0 +1,11 @@
+[Unit]
+Description=A/B: keur een nieuwe versie goed of val terug
+Wants=ab-schijf.service
+After=ab-schijf.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/ab-update keur
+
+[Install]
+WantedBy=basic.target

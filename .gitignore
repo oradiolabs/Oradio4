@@ -179,3 +179,4 @@ reports/
 
 # MacOS files
 *.DS_Store
+tools/raspios-lite.img.xz

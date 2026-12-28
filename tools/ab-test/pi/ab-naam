@@ -1,0 +1,8 @@
+#!/bin/sh
+case $(tr -d '\0' < /proc/device-tree/model) in
+  *"Zero 2"*) n=ab-zero2w ;; *"3 Model A"*) n=ab-3a ;; *) n=ab-pi ;;
+esac
+echo "$n" > /etc/hostname
+hostname "$n"
+sed -i '/^127\.0\.1\.1/d' /etc/hosts
+echo "127.0.1.1 $n" >> /etc/hosts

@@ -1,0 +1,11 @@
+[Unit]
+Description=A/B: volumeregelaars bij de eerste start aanmaken
+After=ab-schijf.service systemd-modules-load.service
+Before=oradio.service mpd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ab-geluid
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Hostnaam per Pi-model
+After=local-fs.target
+Before=NetworkManager.service avahi-daemon.service ssh.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ab-naam
+
+[Install]
+WantedBy=multi-user.target

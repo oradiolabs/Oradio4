@@ -1,0 +1,10 @@
+[Unit]
+Description=Demo-applicatie voor de A/B-test
+
+[Service]
+ExecStart=/usr/local/sbin/ab-demo
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

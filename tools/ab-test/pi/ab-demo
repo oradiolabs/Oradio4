@@ -1,0 +1,4 @@
+#!/bin/sh
+# Vervanger voor de Oradio-software zolang de hardware ontbreekt
+echo "demo draait, versie $(cat /etc/oradio-ab/versie)"
+exec sleep infinity
