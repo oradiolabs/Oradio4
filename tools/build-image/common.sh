@@ -36,6 +36,8 @@ shrink() {
   b=$(dumpe2fs -h "$1" 2>/dev/null | sed -n 's/^Block count: *//p')
   FSMB=$(( b*4/1024 + 1 + 64 ))
   resize2fs "$1" "${FSMB}M" >/dev/null 2>&1 || fail "shrinking failed"
+  # free blocks still hold deleted files; discard makes them zero, so they compress to nothing
+  e2fsck -fy -E discard "$1" >/dev/null 2>&1 || [ $? -le 1 ] || fail "e2fsck failed"
 }
 LOOPS=()
 # lo IMAGE NR [-r] -> sets LO
