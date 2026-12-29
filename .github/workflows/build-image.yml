@@ -105,12 +105,13 @@ jobs:
             --ref "$CODE" --version "$NUMBER"
           df -h "$RUNNER_TEMP"
 
+      # archive: false keeps a file as it is, without a zip around it; its name is then the
+      # name of the artifact. That works for one file at a time.
       - name: Keep the image
         uses: actions/upload-artifact@v7
         with:
-          name: image-${{ steps.version.outputs.name }}
-          path: ${{ runner.temp }}/image/*.img.xz
-          compression-level: 0
+          path: ${{ runner.temp }}/image/${{ steps.version.outputs.name }}.img.xz
+          archive: false
           retention-days: 14
           if-no-files-found: error
 
@@ -142,9 +143,9 @@ jobs:
           sudo apt-get -q install -y fdisk e2fsprogs xz-utils openssl cpio gzip zstd git
 
       - name: Fetch the image
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
-          name: image-${{ needs.build.outputs.name }}
+          name: ${{ needs.build.outputs.name }}.img.xz
           path: work
 
       - name: Make and check the signed update package
@@ -181,11 +182,16 @@ jobs:
       - name: Keep the update package
         uses: actions/upload-artifact@v7
         with:
-          name: update-${{ needs.build.outputs.name }}
-          path: |
-            work/*.swu
-            work/*.sha256
-          compression-level: 0
+          path: work/${{ needs.build.outputs.name }}.swu
+          archive: false
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Keep the checksums
+        uses: actions/upload-artifact@v7
+        with:
+          path: work/${{ needs.build.outputs.name }}.sha256
+          archive: false
           retention-days: 14
           if-no-files-found: error
 
@@ -197,9 +203,9 @@ jobs:
       contents: write                  # attach files to the release
     steps:
       - name: Fetch image and update package
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
-          pattern: "*-${{ needs.build.outputs.name }}"
+          pattern: ${{ needs.build.outputs.name }}.*
           path: files
           merge-multiple: true
 
