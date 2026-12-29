@@ -109,7 +109,10 @@ lo "$IMG" 2 -r; mount -o ro,noload "$LO" "$W/sroot"
 [ -f "$W/sboot/bootcode.bin" ] || fail "no bootcode.bin: is this really Raspberry Pi OS?"
 
 M=2048
-CTL=$((64*M)); BOOT=$((256*M)); ROOT=$((${AB_SLOT_MB:-4096}*M))   # the slot size is fixed after this
+# The card layout is fixed once an Oradio is delivered: an update cannot change it, only
+# writing the card again can. 5 GB leaves about 19 GB for /data on 32 GB, 4 GB on 16 GB.
+SLOTMB=${AB_SLOT_MB:-5120}
+CTL=$((64*M)); BOOT=$((256*M)); ROOT=$((SLOTMB*M))
 P1=$((4*M)); P2=$((P1+CTL)); P3=$((P2+BOOT)); P4=$((P3+BOOT))
 P5=$((P4+M)); END=$((P5+ROOT))
 echo "Creating the image..."
@@ -205,7 +208,12 @@ for u in swupdate.service swupdate.socket swupdate-progress.service; do ln -sf /
 
 grep -q 'root=/dev/mmcblk0p5 ' "$b/cmdline.txt" || fail "cmdline.txt was changed unexpectedly"
 [ -s "$b/kernel8.img" ] || fail "kernel8.img is missing in the boot partition"
-sync; umount "$r"
+# an early warning, long before a slot is really full
+sync; USED=$(du -sxm "$r" | cut -f1); PCT=$((USED*100/SLOTMB))
+echo "System: $USED MB, $PCT% of the slot of $SLOTMB MB"
+if [ "$PCT" -ge 75 ]; then fail "the system fills $PCT% of a slot; the limit is 75%"; fi
+if [ "$PCT" -ge 50 ]; then echo "${AB_FIXED_KEY:+::warning::}The system fills $PCT% of a slot; the build stops at 75%"; fi
+umount "$r"
 echo "Shrinking..."
 shrink "$ROOTLO"
 umount "$W/ctl" "$b"; sync
@@ -215,5 +223,5 @@ DONE=1
 echo "Compressing..."
 xz -T0 -6 -k -f "$OUT"
 if [ -n "${SUDO_UID:-}" ]; then chown "$SUDO_UID:$SUDO_GID" "$OUT" "$OUT.xz"; fi
-echo "Done. Write to the SD card (16 GB or larger): $OUT.xz ($(du -h "$OUT.xz" | cut -f1))"
+echo "Done. Write to the SD card (32 GB, at least 16 GB): $OUT.xz ($(du -h "$OUT.xz" | cut -f1))"
 echo "To write: $(($(stat -c %s "$OUT")/1000000)) MB. Keep $OUT for make-swu.sh and keep $S out of Git."

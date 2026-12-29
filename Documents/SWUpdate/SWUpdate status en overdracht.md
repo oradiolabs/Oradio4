@@ -66,7 +66,7 @@ Lees ook `Documents/SWUpdate/SWUpdate voor Oradio4 keuzes, stappen en controles.
 | p1 | 64 MB | `autoboot.txt`, `bootcode.bin`, `start*.elf`, `fixup*.dat`, lege `config.txt`. Gedeeld, niet dubbel uitgevoerd |
 | p2 / p3 | 256 MB | Boot A / B, met eigen kernel, `config.txt` en `cmdline.txt` |
 | p4 | - | Omhulsel voor p5 t/m p7 |
-| p5 / p6 | 4 GB | Rootfs A / B |
+| p5 / p6 | 5 GB | Rootfs A / B |
 | p7 | rest | `/data` |
 
 De image bevat alleen p1, p2 en p5. p3 is leeg, p6 en p7 ontstaan bij de eerste start. Slot B wordt gevuld door de eerste update.
@@ -137,7 +137,10 @@ Maten: 924 MB in gebruik op de rootfs. De `.swu` is 339 MB en de `.img.xz` 323 M
 
 1. **Werkt `autoboot.txt` op beide borden?** Ja, met `bootcode.bin` en `start*.elf` ook op p1.
 2. **Eén image voor beide borden?** De kale image wel. Met Oradio erin alleen op de 3A+ getest.
-3. **Partitiegroottes?** Slots van 4 GB zijn ruim. De kleinste kaart is dan 16 GB.
+3. **Partitiegroottes?** Slots van 5 GB; het systeem gebruikt daar nu 924 MB van, ongeveer 18%. Voor `/data` blijft ongeveer 19 GB over op een kaart van 32 GB en 4 GB op een kaart van 16 GB.
+   - Standaardkaart: Verbatim Pro 32 GB (#47041). 16 GB is het minimum.
+   - De bouw waarschuwt als het systeem 50% van een slot vult en stopt bij 75%.
+   - Na de eerste uitlevering ligt de indeling vast: een update verandert de partities niet. De tests met bouw 0.0.2 tot en met 0.0.4 zijn gedaan met slots van 4 GB.
 7. **Kernel in A/B?** Ja, elk slot heeft een eigen kernel. Alleen de firmware op p1 is gedeeld.
 - **Image bouwen:** een chroot met `oradio_install.sh` als bouwstap werkt. De bronimage ligt vast met een SHA256. Vastgezette versies van apt- en pip-pakketten zijn er nog niet.
 
@@ -147,7 +150,7 @@ Nog open: 4 (hervatten van downloads) en 5 (tijdvenster). Vraag 6 (sleutelbeheer
 
 ### 1. Automatische bouw afronden
 
-1. De image zonder `usb-ethernet.nmconnection` op een nieuw beschreven kaart testen: zonder wifi inloggen met SSH via een usb-netwerkadapter. Op een draaiende Oradio maakt NetworkManager die verbinding al zelf (`Wired connection 1`).
+1. De image met slots van 5 GB en zonder `usb-ethernet.nmconnection` op een nieuw beschreven kaart testen: met `lsblk` de partities controleren, een update installeren, en zonder wifi inloggen met SSH via een usb-netwerkadapter. Op een draaiende Oradio maakt NetworkManager die verbinding al zelf (`Wired connection 1`).
 2. De functionele test van `oradiotest` op die versie draaien en het verslag aan pull request #47 toevoegen.
 3. Mergen. Is `tools/install` in de review nog veranderd, dan ook `install` op oradiolabs.nl opnieuw plaatsen.
 4. Bij de eerste pre-release: controleren of de bestanden bij de release komen (stap *publish*, nog nooit gedraaid).
@@ -176,7 +179,7 @@ Let op bij versies: een bouw van een branch heet `0.0.<runnummer>` en is dus alt
 
 ### 4. Nog te testen
 
-- Stroom eraf tijdens downloaden, schrijven, proefstart en vastleggen. Dit is de belangrijkste.
+- Stroom eraf tijdens downloaden, schrijven, proefstart en vastleggen, op de standaardkaart. Dit is de belangrijkste.
 - De Oradio-image op de Zero 2 W.
 - `boot.swu` en `signature.swu` met de echte Oradio-image.
 - `ab-update usb` als Oradio de stick zelf al op `/media/oradio` heeft gekoppeld (alleen gesimuleerd).

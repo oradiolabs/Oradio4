@@ -131,7 +131,8 @@ on a branch on an ordinary card. The install script refuses to run on an A/B ima
 | Any branch | Actions → *Build image* → *Run workflow*, fill in the branch | `0.0.<run number>` | Artifact of the run, 14 days |
 | Change to the build itself | Open the pull request | `0.0.<run number>` | Artifact of the run, 14 days |
 
-Flash the image with Raspberry Pi Imager **without** customisation, on a card of 16 GB or more.
+Flash the image with Raspberry Pi Imager **without** customisation, on a card of 32 GB
+(16 GB is the minimum).
 Update an Oradio4 that already runs an image:
 
     sudo ab-update install <file or http(s) URL>
