@@ -6,8 +6,8 @@ Stand: 29 december 2026. Dit document beschrijft hoe een Oradio4 als image wordt
 
 - Een Oradio4 krijgt één image met twee systeemkopieën (slot A en B). Een update is één ondertekend bestand (`.swu`) dat het andere slot in zijn geheel vervangt. De Oradio start het nieuwe slot eenmalig op proef en valt vanzelf terug als het niet goed draait.
 - GitHub Actions bouwt image en `.swu` in 6 tot 8 minuten (#46, pull request #47).
-- Op een 3A+ met Oradio werken bijwerken terwijl muziek speelt, goedkeuren, en terugvallen na een crash. De functionele test gaf 38 van 39 controles geslaagd; de ene afkeuring (LOG-03) was een fout in de test en is hersteld.
-- Nog te bewijzen: de huidige indeling met slots van 5 GB, stroomuitval, Oradio op een Zero 2 W, en het publiceren bij een release.
+- Op een 3A+ met Oradio werken bijwerken terwijl muziek speelt, goedkeuren, en terugvallen na een crash. Bouw 0.0.5, met slots van 5 GB, doorstaat de functionele test (39 van 39 controles).
+- Nog te bewijzen: stroomuitval, Oradio op een Zero 2 W, en het publiceren bij een release.
 - Er staan geen Oradio4's in het veld en er is nog geen release, dus er hoeft niets gemigreerd te worden. **Na de eerste uitlevering ligt de kaartindeling vast:** een update verandert de partities niet.
 
 ## Werkpakketten
@@ -33,9 +33,8 @@ Van boven naar beneden in de voorgestelde volgorde. "Voor release" betekent: nod
 
 ### W1 · Automatisch bouwen afronden (#46)
 
-- De image met slots van 5 GB op een nieuw beschreven kaart: `lsblk` controleren, zonder wifi via de kabel inloggen, een update installeren, wifi behouden.
-- De functionele test op die versie; verslag bij pull request #47.
-- Mergen. Is `tools/install` in de review nog veranderd, dan ook `install` op oradiolabs.nl opnieuw plaatsen.
+- Getest op een 3A+ met bouw 0.0.5; zie *Wat is bewezen*.
+- Pull request #47 laten reviewen en mergen. Is `tools/install` in de review nog veranderd, dan ook `install` op oradiolabs.nl opnieuw plaatsen.
 - Bij de eerste pre-release controleren of de bestanden bij de release komen. Die stap (*publish*) heeft nog nooit gedraaid.
 
 ### W2 · Stroomuitval en Zero 2 W testen
@@ -126,8 +125,8 @@ De overige punten uit de [codereview](https://claude.ai/artifact/3y3AtL4MvgWmB9N
 | Updater | SWUpdate uit Debian, als losse aanroep; de daemon blijft uit | Ondertekening en hardwarecontrole zitten erin | Beslist |
 | Wisselen tussen slots | Tryboot van de Pi-firmware, zonder U-Boot | Een eenmalige vlag: elke reset valt terug op het vastgelegde slot | Beslist |
 | Kernel | `autoboot.txt` met een bootpartitie per slot | Een nieuwe kernel komt met een release mee en kan net zo terugvallen. Alleen de firmware op p1 is gedeeld | Gebouwd en getest |
-| Slotgrootte | 5 GB; het systeem gebruikt 924 MB, ongeveer 18% | Ruimte voor groei; de bouw waarschuwt bij 50% en stopt bij 75% | Gebouwd |
-| Kaart | Standaard Verbatim Pro 32 GB (#47041), minimaal 16 GB | Laat ongeveer 19 GB over voor `/data`, of 4 GB bij 16 GB | Gebouwd |
+| Slotgrootte | 5 GB; het systeem gebruikt 926 MB, ongeveer 18% | Ruimte voor groei; de bouw waarschuwt bij 50% en stopt bij 75% | Gebouwd en getest |
+| Kaart | Standaard Verbatim Pro 32 GB (#47041), minimaal 16 GB | Laat ongeveer 19 GB over voor `/data`, of 4 GB bij 16 GB | Gebouwd; 32 GB getest |
 | Vastleggen | Nieuw bestand schrijven, `sync`, hernoemen | Overschrijven op FAT kan bij stroomuitval het opstarten breken | Gebouwd |
 | Image bouwen | `oradio_install.sh` in een arm64-chroot, op een vaste bronimage | Een referentie-Pi is niet reproduceerbaar; geen tweede installatie om te onderhouden | Gebouwd en getest |
 | Inhoud van de image | Alleen wat op de Oradio draait | Geen ontwikkeltools, tests of documenten bij de klant | Beslist, zie W5 |
@@ -223,7 +222,7 @@ De nieuwe bouwwijze is geen tweede installatie: ze draait hetzelfde `oradio_inst
 
 ## Wat is bewezen
 
-"Kaal" is een image zonder Oradio, of met Oradio geïnstalleerd maar niet gestart (`--bare`). De tests met een ster zijn op 29 december 2026 gedaan met de bouw van GitHub (0.0.2 tot en met 0.0.4, slots van 4 GB). De andere zijn eerder gedaan met de scripts van vóór de vertaling naar het Engels.
+"Kaal" is een image zonder Oradio, of met Oradio geïnstalleerd maar niet gestart (`--bare`). De tests met een ster zijn op 29 december 2026 gedaan met de bouw van GitHub (0.0.2 tot en met 0.0.5; tot en met 0.0.4 met slots van 4 GB, daarna 5 GB). De andere zijn eerder gedaan met de scripts van vóór de vertaling naar het Engels.
 
 | Test | 3A+ | Zero 2 W |
 |---|---|---|
@@ -241,9 +240,12 @@ De nieuwe bouwwijze is geen tweede installatie: ze draait hetzelfde `oradio_inst
 | Oradio crasht (`app.swu`, lokaal gemaakt): terugval * | Ja | Niet getest |
 | Nieuwe update na die terugval * | Ja, 3:20 | Niet getest |
 | Wifi, volume en SSH-sleutel behouden * | Ja | Niet getest |
-| Functionele test van `oradiotest` * | 38 van 39 | Niet getest |
+| Nieuwe kaart met slots van 5 GB: indeling, en inloggen via de kabel zonder wifi (0.0.5) * | Ja | Niet getest |
+| Update met slots van 5 GB (0.0.5) * | Ja, 3:17 | Niet getest |
+| Geen wifi-wachtwoord achtergebleven in het nieuwe slot (0.0.5) * | Ja | Niet getest |
+| Functionele test van `oradiotest`, na een update (0.0.5) * | 39 van 39 | Niet getest |
 
-Maten van bouw 0.0.4: `.swu` 339 MB, `.img.xz` 323 MB.
+De tijden bij een update zijn van de start van de installatie tot `APPROVED` in het updatelog. Maten van bouw 0.0.5: `.swu` 335 MB, `.img.xz` 317 MB.
 
 ## Controles voor de eerste release
 
