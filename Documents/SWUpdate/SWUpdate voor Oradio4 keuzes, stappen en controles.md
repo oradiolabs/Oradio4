@@ -2,6 +2,8 @@
 
 Dec 27, 2026 · @Onno
 
+> Bijgewerkt op 29 december 2026: de keuzes voor de kernel en de imagebouw zijn gemaakt en de open vragen zijn deels beantwoord. Wat er al werkt en wat nog moet, staat in [SWUpdate status en overdracht](<SWUpdate status en overdracht.md>).
+
 ## Samenvatting
 
 Oradio4 gaat van installeren op het toestel naar een release als één ondertekend image, met A/B-updates via SWUpdate. Een update schrijft de reservekopie in zijn geheel; de Oradio start die één keer op proef en houdt hem alleen als hij gezond draait. Anders valt hij vanzelf terug op de oude kopie.
@@ -20,14 +22,14 @@ De SWUpdate-migratie gaat voor. De punten uit de codereview komen daarna weer aa
 
 ## Keuzes en waarom
 
-Zeven keuzes liggen vast, zeven zijn een voorstel en twee zijn nog open: hoe de kernel in A/B komt en met welk gereedschap het image gebouwd wordt.
+Negen keuzes liggen vast en zeven zijn een voorstel.
 
 | Onderwerp | Keuze | Waarom | Status |
 | --- | --- | --- | --- |
 | Release | Eén ondertekend image per release; een update vervangt de reservekopie in zijn geheel | Elke Oradio op een release is identiek, ook na jaren; stroomuitval is veilig; terugvallen kan | Beslist |
 | Updater | SWUpdate uit Debian trixie, als losse aanroep (de daemon blijft uit) | Bewezen in het experiment; ondertekening en hardwarecontrole zitten erin | Beslist |
 | Wisselen tussen A en B | Firmware-tryboot: een eenmalige vlag, elke reset valt terug op de vastgelegde kopie | Geen U-Boot nodig; bewezen op Oradio3 | Beslist |
-| Kernel en firmware | `autoboot.txt` met een bootpartitie per kopie, of tryboot met `os_prefix` (een kernelmap per kopie) | Nu delen beide kopieën de bootpartitie, dus een kernel-update kan niet terugvallen | Open |
+| Kernel en firmware | `autoboot.txt` met een bootpartitie per kopie; alleen de firmware op partitie 1 is gedeeld | Een kernel-update kan zo net als de rest terugvallen; getest op een 3A+ en een Zero 2 W | Beslist |
 | Kaartindeling | Boot, systeem A, systeem B, data; de hele indeling zit in het image, bij de eerste boot groeit alleen data | Een draaiende kaart opnieuw indelen (`ab-expand`) is het riskantste moment; data houdt instellingen, wifi en logs over updates heen | Voorstel |
 | Gezond | Na 5 minuten draait `oradio.service`, is hooguit 3 keer herstart en MPD antwoordt; hardware-watchdog 15 s; `panic=10` | Eenvoudig en zonder aanpassing in Main/; de MPD-controle vangt “draait maar speelt niet” | Voorstel |
 | Vastleggen | Nieuw bestand schrijven, `sync`, dan hernoemen | Overschrijven op FAT kan bij stroomuitval het opstarten breken | Voorstel |
@@ -37,26 +39,26 @@ Zeven keuzes liggen vast, zeven zijn een voorstel en twee zijn nog open: hoe de 
 | Versie | De release-tag in `sw-description` en op de Oradio; alleen nieuwere versies, tenzij een ondertekend manifest terugzetten toestaat | Leesbaar in logs en RMS; een oud ondertekend pakket blijft anders geldig | Voorstel |
 | Hardware-identiteit | `/etc/hwrevision` bij de eerste boot uit `/proc/device-tree/model` | Geen handmatige stap; één image voor 3A+ en 2W | Voorstel |
 | Ondertekening | Sleutel buiten de repository, certificaat in het image | Alleen eigen pakketten worden geïnstalleerd | Beslist |
-| Image bouwen | Reproduceerbaar uit een tag, op een vast Raspberry Pi OS-image (SHA256): rpi-image-gen of een chroot met `oradio_install.sh` als bouwstap | Een referentie-Pi is niet reproduceerbaar | Open |
+| Image bouwen | Reproduceerbaar uit een tag, op een vast Raspberry Pi OS-image (SHA256): een chroot met `oradio_install.sh` als bouwstap, op GitHub Actions | Een referentie-Pi is niet reproduceerbaar; versies van apt- en pip-pakketten liggen nog niet vast | Beslist |
 | Inhoud van het image | Uit de repository alleen Main/, webapp/, system\_sounds/, constants.env en LICENSE | Geen ontwikkeltools, tests, documenten of .git op een uitgeleverde Oradio | Beslist |
 | Installatiescripts | Worden bouwscripts; `tools/install`, de upgradepaden en `cleanup_old_versions.sh` verdwijnen | Op het toestel wordt niets meer geïnstalleerd | Beslist |
 
 ## Stappen voor de migratie
 
-De eerste twee stappen beslissen de open keuzes en bepalen de kaartindeling; daarna volgt de bouw in een vaste volgorde. Elke stap is een eigen pull request.
+Elke stap is een eigen pull request. Stap 1, 2, 4 en 5 zijn gedaan of vervallen, en stap 3, 6 en 12 grotendeels; de tekst is het oorspronkelijke plan, de stand staat erachter.
 
-1. **Experiment compleet maken.** Haal `build-swu.sh`, `swu-slot.sh` en `ab-expand.service` naar de Oradio4-repository, zodat alles van het experiment op één plek staat.
-2. **Kernel in A/B beslissen.** Test op een 3A+ en een 2W of `autoboot.txt` met een bootpartitie per kopie werkt. Zo niet: tryboot met `os_prefix`. Leg de keuze vast.
-3. **Kaartindeling vastleggen.** Partities, groottes en welke paden naar data gaan: `~/Oradio4/logging`, de instellingen van Main/, `/etc/NetworkManager/system-connections`, en wat verder tijdens gebruik geschreven wordt. Maak een lijst door op een draaiende Oradio te zoeken naar bestanden die na de installatie nog veranderen.
-4. **Image-build in de repository.** Eén commando bouwt uit een tag een flashbaar image en een `.swu`: vast basis-image (SHA256), `oradio_install.sh` en `optimize_boot_time.sh` als bouwstap, alleen de in-lijst uit de repository, ondertekend. Kies hier tussen rpi-image-gen en een chroot.
-5. **Datapartitie.** Maak data aan in het image, laat hem bij de eerste boot groeien, en zet de paden uit stap 3 erop (mount of symlink). Haal de vergroting van de systeempartitie uit `rc.local.template`.
-6. **A/B-mechanisme porten.** `ab-boot-switch.sh`, `ab-boot-trial.sh`, de check- en timeout-units, de watchdog-drop-in en `install-swu.sh`, aangepast aan de keuze uit stap 2. Hernoem `oradio3-*` naar `oradio4-*`; laat `swupdate.service` en `.socket` gemaskeerd. Vastleggen via nieuw bestand, `sync`, hernoemen.
+1. **Experiment compleet maken.** Haal `build-swu.sh`, `swu-slot.sh` en `ab-expand.service` naar de Oradio4-repository, zodat alles van het experiment op één plek staat. *Vervallen: het mechanisme is opnieuw geschreven in `tools/build-image/`.*
+2. **Kernel in A/B beslissen.** Test op een 3A+ en een 2W of `autoboot.txt` met een bootpartitie per kopie werkt. Zo niet: tryboot met `os_prefix`. Leg de keuze vast. *Gedaan: `autoboot.txt` werkt op beide borden.*
+3. **Kaartindeling vastleggen.** Partities, groottes en welke paden naar data gaan: `~/Oradio4/logging`, de instellingen van Main/, `/etc/NetworkManager/system-connections`, en wat verder tijdens gebruik geschreven wordt. Maak een lijst door op een draaiende Oradio te zoeken naar bestanden die na de installatie nog veranderen. *Grotendeels gedaan: slots van 5 GB, en de bewaarde paden staan in `/etc/oradio-ab/keep`. Alleen `.mpd_library_stick` ontbreekt nog.*
+4. **Image-build in de repository.** Eén commando bouwt uit een tag een flashbaar image en een `.swu`: vast basis-image (SHA256), `oradio_install.sh` en `optimize_boot_time.sh` als bouwstap, alleen de in-lijst uit de repository, ondertekend. Kies hier tussen rpi-image-gen en een chroot. *Gedaan met een chroot, op de in-lijst en vaste pakketversies na.*
+5. **Datapartitie.** Maak data aan in het image, laat hem bij de eerste boot groeien, en zet de paden uit stap 3 erop (mount of symlink). Haal de vergroting van de systeempartitie uit `rc.local.template`. *Gedaan: `ab-disk` maakt data bij de eerste start aan, en `rc.local` zit niet in het image.*
+6. **A/B-mechanisme porten.** `ab-boot-switch.sh`, `ab-boot-trial.sh`, de check- en timeout-units, de watchdog-drop-in en `install-swu.sh`, aangepast aan de keuze uit stap 2. Hernoem `oradio3-*` naar `oradio4-*` (*niet nodig: vervangen door `ab-update` en `ab-check`*); laat `swupdate.service` en `.socket` gemaskeerd. Vastleggen via nieuw bestand, `sync`, hernoemen.
 7. **Gezondheidscontrole.** De controle van het experiment plus één MPD-controle.
 8. **Update-service en USB.** De update-service met path-unit en de udev-trigger voor een stick; release-tag als versie; `failed_version` blijft; de update-melding.
 9. **Hardware-identiteit.** `/etc/hwrevision` bij de eerste boot uit `/proc/device-tree/model`; beide borden in de hardware-compatibility van het pakket.
 10. **Manifest en downloader.** RMS biedt per kanaal een manifest aan (versie, URL, grootte, sha256, hardware, tijdvenster). De Oradio leest het bij het opstarten en periodiek met spreiding, downloadt met hervatten naar data, controleert, wacht op het venster en op stilte, en geeft het bestand aan de update-service. Alleen nieuwere versies.
 11. **Status naar RMS.** De heartbeat meldt versie en update-status: gedownload, wacht, geïnstalleerd, teruggevallen of geweigerd.
-12. **Ondertekening.** Sleutelpaar maken, sleutel buiten de repository bewaren, certificaat in het image, ondertekenen in de build.
+12. **Ondertekening.** Sleutelpaar maken, sleutel buiten de repository bewaren, certificaat in het image, ondertekenen in de build. *Gedaan voor testversies; vóór de eerste klant komt er een nieuwe sleutel (vraag 6).*
 13. **SYS-03.** Een check in de acceptatietest dat een Oradio precies zijn release draait (versie en image).
 14. **Opruimen.** `tools/install`, de upgradepaden in `oradio_install.sh`, `cleanup_old_versions.sh` en de updatecommando’s in `RMS_Commands.md` (verhuist naar Documents/) weg of aangepast.
 15. **Eerste release.** Bouwen uit de tag, alle controles hieronder groen, image en `.swu` bewaren bij de release.
@@ -98,23 +100,23 @@ De eerste release gaat pas uit als elke controle hieronder op een echte 3A+ én 
 
 ## Open vragen
 
-Begin met vraag 1: die bepaalt ook de antwoorden op 3 en 7. Vraag 1, 2 en 4 zijn een proef, 3 is meten, 5 en 6 zijn een beslissing.
+Vraag 1, 3 en 7 zijn beantwoord, 2 en 6 deels. Vraag 4 (een proef) en 5 (een beslissing) staan nog open.
 
-1. **Ondersteunen de 3A+ en de Zero 2 W `autoboot.txt`?** De bronnen spreken elkaar tegen: volgens het Raspberry Pi-forum hoort `autoboot.txt` bij de EEPROM-boot van de Pi 4 en later, maar Ubuntu gebruikt het op alle modellen, met `bootcode.bin` op de eerste partitie.
+1. **Ondersteunen de 3A+ en de Zero 2 W `autoboot.txt`?** *Antwoord: ja, allebei, met `bootcode.bin` en `start*.elf` ook op partitie 1.* De bronnen spreken elkaar tegen: volgens het Raspberry Pi-forum hoort `autoboot.txt` bij de EEPROM-boot van de Pi 4 en later, maar Ubuntu gebruikt het op alle modellen, met `bootcode.bin` op de eerste partitie.
    - *Proef, een halve dag per bord:* een kaart met partitie 1 (FAT) met `autoboot.txt` en `bootcode.bin`, partities 2 en 3 (FAT) met elk een complete boot en een eigen `cmdline.txt` naar root A of root B, en daarna root A en root B. In `autoboot.txt`: `tryboot_a_b=1` en `boot_partition=2`, onder `[tryboot]` `boot_partition=3`.
    - Voer `sudo reboot "0 tryboot"` uit en controleer met `findmnt /` dat root B draait. Trek de stroom eruit: hij moet weer op A starten.
    - Werkt het niet: dezelfde proef met tryboot en `os_prefix` (een kernelmap per kopie).
-2. **Werkt één image voor beide borden?**
+2. **Werkt één image voor beide borden?** *Deels beantwoord: zonder Oradio wel; met Oradio alleen getest op de 3A+.*
    - *Proef:* flash hetzelfde image op een 3A+ en een 2W en draai op beide de functionele test. Instellingen die per model verschillen gaan in `config.txt` onder `[pi3]` of `[pi02]`.
-3. **Hoe groot worden de partities, en wat is de kleinste kaart?**
+3. **Hoe groot worden de partities, en wat is de kleinste kaart?** *Antwoord: 5 GB per systeemkopie (nu 18% gevuld) en de rest voor data. Standaard een kaart van 32 GB, minimaal 16 GB.*
    - *Meten:* `sudo du -sxh /` op een gebouwde Oradio. Per systeemkopie dat getal maal 1,5 tot 2. Data: logs plus één gedownloade `.swu` (ongeveer het gecomprimeerde image). De som is de kleinste kaart; spreek af welke kaart jullie inkopen.
 4. **Kan de RMS-server een download laten hervatten?**
    - *Proef:* `curl -sI -H "Range: bytes=0-99" <url van een groot bestand>` moet `HTTP 206` en `Accept-Ranges: bytes` geven. Breek daarna een `curl -C - -O <url>` halverwege af en start hem opnieuw. Doe hetzelfde met een GitHub-release-URL als alternatief.
 5. **Welk tijdvenster en welke uiterste termijn?**
    - *Beslissing van het team of de PO*, onderbouwd met de heartbeats van test-Oradio’s: wanneer staan ze aan zonder te spelen? Een Oradio die ’s nachts uit staat haalt een nachtvenster nooit; alternatieven zijn installeren bij het opstarten, voordat er muziek speelt, of na een aantal minuten stilte.
-6. **Waar staat de ondertekeningssleutel, en wie mag ondertekenen?**
+6. **Waar staat de ondertekeningssleutel, en wie mag ondertekenen?** *Voorlopig: een secret in GitHub Actions, dus iedereen met schrijfrechten. Dat volstaat niet voor klanten.*
    - *Beslissing:* een geheim in CI (een GitHub Actions-secret in een beschermde omgeving, ondertekenen alleen na goedkeuring), of een sleutel offline bij één of twee personen. In beide gevallen een reservekopie op een veilige plek. Twee certificaten in het image maken het later mogelijk de sleutel te vervangen zonder opnieuw te flashen.
-7. **Hoe komt een nieuwe kernel op de Oradio?**
+7. **Hoe komt een nieuwe kernel op de Oradio?** *Antwoord: met een release mee, want elke kopie heeft een eigen kernel.*
    - *Volgt uit vraag 1:* zitten kernel en firmware per kopie in A/B, dan komt een nieuwe kernel mee met een release en valt hij net zo terug. Blijft de bootpartitie gedeeld, dan is een aparte, voorzichtige procedure nodig.
 
 ## Daarna: de punten uit de codereview

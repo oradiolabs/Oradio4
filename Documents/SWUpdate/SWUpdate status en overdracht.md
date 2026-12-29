@@ -6,7 +6,7 @@ Lees ook `Documents/SWUpdate/SWUpdate voor Oradio4 keuzes, stappen en controles.
 ## In het kort
 
 - Er is een werkend A/B-updatesysteem voor Oradio4 op Raspberry Pi OS (trixie, 64-bit), zonder U-Boot, met SWUpdate en `tryboot` van de Pi-firmware.
-- Op een echte Oradio4 (3A+ met DigiAMP+) werken: image bouwen op de pc, bijwerken terwijl muziek speelt, goedkeuren, en vanzelf terugvallen bij een crash of vastloper.
+- Op een echte Oradio4 (3A+ met DigiAMP+) werken: image bouwen op de pc en op GitHub, bijwerken terwijl muziek speelt, goedkeuren, en vanzelf terugvallen bij een crash of vastloper.
 - GitHub Actions bouwt image en `.swu` automatisch, in 6 tot 8 minuten. Op 29 december 2026 zijn image en pakketten van GitHub met succes getest op een 3A+ (issue #46, pull request #47).
 - Daarna: de vijf verschillen met het teamdocument wegwerken, dan automatisch bijwerken via usb.
 - Er staan geen Oradio4's in het veld; er hoeft niets gemigreerd te worden.
@@ -74,7 +74,7 @@ De image bevat alleen p1, p2 en p5. p3 is leeg, p6 en p7 ontstaan bij de eerste 
 ### Verloop van een update
 
 1. `ab-update` controleert het actieve slot en roept SWUpdate aan. Die controleert de handtekening (CMS) voordat er iets wordt geschreven.
-2. SWUpdate schrijft boot en rootfs rechtstreeks naar het andere slot. Een script in het pakket vergroot de rootfs, past `cmdline.txt` en `fstab` aan en neemt SSH-sleutels, machine-id en netwerkprofielen mee.
+2. SWUpdate schrijft boot en rootfs rechtstreeks naar het andere slot. Een script in het pakket vergroot de rootfs, past `cmdline.txt` en `fstab` aan en neemt SSH-sleutels en machine-id mee. Netwerkprofielen staan al op `/data`; alleen als dat niet zo is, kopieert het script ze ook.
 3. `reboot "0 tryboot"` start het nieuwe slot eenmalig op proef.
 4. De keuring wacht tot de service uit `/etc/oradio-ab/service` 30 s met dezelfde PID draait (maximaal 180 s). Daarna wordt `autoboot.txt` gewisseld: nieuw bestand, `sync`, hernoemen.
 5. Lukt dat niet, dan valt elke gewone herstart terug op het oude slot.
@@ -105,8 +105,11 @@ De lijst staat in `/etc/oradio-ab/keep`: `/etc/NetworkManager/system-connections
 | Wifi, volume en SSH-sleutel (`ssh-copy-id`) behouden | Ja |
 | Oradio crasht (`--fault app`, lokaal gemaakt): terugval naar het vorige slot | Ja |
 | Update naar hetzelfde slot na die terugval (0.0.4, kleiner pakket) | Goedgekeurd, 3:20 |
+| Functionele test van `oradiotest` (commit `e7502a8`, slots van 4 GB) | 38 van 39 geslaagd |
 
 De tijden zijn van de start van de installatie tot `APPROVED` in het updatelog.
+
+LOG-03 (geen crash) werd afgekeurd zonder dat er een crash was. Bij elke start schrijft Oradio een kop in elk bestaand logbestand, ook in `crash.log`, en de test keurt af zodra dat niet leeg is. De verse start van de test verwijdert `crash.log` nu.
 
 ### Eerdere tests met de Nederlandstalige scripts
 
@@ -144,14 +147,14 @@ Maten: 924 MB in gebruik op de rootfs. De `.swu` is 339 MB en de `.img.xz` 323 M
 7. **Kernel in A/B?** Ja, elk slot heeft een eigen kernel. Alleen de firmware op p1 is gedeeld.
 - **Image bouwen:** een chroot met `oradio_install.sh` als bouwstap werkt. De bronimage ligt vast met een SHA256. Vastgezette versies van apt- en pip-pakketten zijn er nog niet.
 
-Nog open: 4 (hervatten van downloads) en 5 (tijdvenster). Vraag 6 (sleutelbeheer) is voorlopig beantwoord: de huidige sleutel komt als secret in GitHub, zodat iedereen met schrijfrechten pakketten kan ondertekenen. Dat volstaat niet voor klanten.
+Nog open: 4 (hervatten van downloads) en 5 (tijdvenster). Vraag 6 (sleutelbeheer) is voorlopig beantwoord: de huidige sleutel staat als secret in GitHub en iedereen met schrijfrechten kan pakketten ondertekenen. Dat volstaat niet voor klanten.
 
 ## Volgende stappen
 
 ### 1. Automatische bouw afronden
 
 1. De image met slots van 5 GB en zonder `usb-ethernet.nmconnection` op een nieuw beschreven kaart testen: met `lsblk` de partities controleren, een update installeren, en zonder wifi inloggen met SSH via een usb-netwerkadapter. Op een draaiende Oradio maakt NetworkManager die verbinding al zelf (`Wired connection 1`).
-2. De functionele test van `oradiotest` op die versie draaien en het verslag aan pull request #47 toevoegen.
+2. De functionele test van `oradiotest` opnieuw draaien, op die versie, en het verslag aan pull request #47 toevoegen.
 3. Mergen. Is `tools/install` in de review nog veranderd, dan ook `install` op oradiolabs.nl opnieuw plaatsen.
 4. Bij de eerste pre-release: controleren of de bestanden bij de release komen (stap *publish*, nog nooit gedraaid).
 

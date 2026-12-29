@@ -49,6 +49,8 @@ The purpose, users, design principles and constraints of Oradio4 are in
    *pre-release*: the image and update package are then built and attached to it (see
    [Images](#images-experimental)). When the acceptance test on that image passes, clear
    *pre-release*; the files stay the same, nothing is built again.
+   <ins>Note</ins>: the install script and the update command of RMS go by the highest tag, so
+   without an argument they already install a pre-release.
 
 Research experiments may still live in an `exp/<topic>` branch (use the *Experiment*
 template); whatever goes to `main` follows the steps above.
@@ -132,7 +134,9 @@ on a branch on an ordinary card. The install script refuses to run on an A/B ima
 | Change to the build itself | Open the pull request | `0.0.<run number>` | Artifact of the run, 14 days |
 
 Flash the image with Raspberry Pi Imager **without** customisation, on a card of 32 GB
-(16 GB is the minimum).
+(16 GB is the minimum). The image has no wifi settings: hold *Play* until the Oradio opens its
+own network `OradioAP` and choose your network there, or connect a USB hub with Ethernet dongle.
+
 Update an Oradio4 that already runs an image:
 
     sudo ab-update install <file or http(s) URL>

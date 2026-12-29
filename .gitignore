@@ -179,4 +179,11 @@ reports/
 
 # MacOS files
 *.DS_Store
-tools/raspios-lite.img.xz
+
+# Building images (tools/build-image): the signing keys must never go into a commit, and the
+# images and update packages are far too big
+*.pem
+keys/
+*.img
+*.img.xz
+*.swu

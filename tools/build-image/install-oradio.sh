@@ -131,7 +131,7 @@ check_oradio() {
   [ -z "$missing" ] || fail "missing libraries: $missing"
   features=$(chroot "$r" mpd --version 2>&1 || true)
   for f in ' mp3' ' flac' ' aac' '\[vorbis\]' ' alsa' 'curl' 'https://'; do grep -q -- "$f" <<<"$features" || fail "MPD lacks support for '$f'"; done
-  chroot "$r" runuser -u pi -- /home/pi/.venv/bin/python3 -c 'import fastapi, uvicorn, mpd, nmcli, multipart, concurrent_log_handler, jinja2, requests, socks, watchdog, dbus, gi' || fail "Python environment is incomplete"
+  chroot "$r" runuser -u pi -- /home/pi/.venv/bin/python3 -c 'import fastapi, uvicorn, mpd, nmcli, multipart, concurrent_log_handler, jinja2, requests, socks, watchdog, dbus, gi, smbus2' || fail "Python environment is incomplete"
   echo "  $(sed -n 's/.*"gitinfo": "\(.*\)".*/version: \1/p' "$r/var/log/oradio_sw_version.log")"
 }
 check_oradio

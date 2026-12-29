@@ -77,7 +77,12 @@ grep -qE "^/dev/mmcblk0p$ROOT[[:space:]]+/[[:space:]]" "$M/r/etc/fstab"
 grep -qE "^/dev/mmcblk0p$BOOT[[:space:]]+/boot/firmware[[:space:]]" "$M/r/etc/fstab"
 cp -p /etc/ssh/ssh_host_* "$M/r/etc/ssh/"
 cp -p /etc/machine-id "$M/r/etc/machine-id"
-if [ -d /etc/NetworkManager/system-connections ]; then cp -a /etc/NetworkManager/system-connections/. "$M/r/etc/NetworkManager/system-connections/"; fi
+# wifi profiles live on /data when both versions keep them there. A copy in the slot would then
+# only stay behind, with its password, after someone removes the network.
+NM=/etc/NetworkManager/system-connections
+if ! { mountpoint -q "$NM" && grep -qxF "$NM" "$M/r/etc/oradio-ab/keep" 2>/dev/null; } && [ -d "$NM" ]; then
+  cp -a "$NM/." "$M/r$NM/"
+fi
 POST
 for s in a b; do
   if [ $s = a ]; then B=2 R=5; else B=3 R=6; fi
