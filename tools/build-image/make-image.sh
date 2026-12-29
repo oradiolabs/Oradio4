@@ -6,9 +6,9 @@
 # slot B (p3 + p6) is filled by the first update. A .img.xz is written next to the .img.
 # The signing keys go in the directory 'keys' next to the output.
 # Building without questions (GitHub Actions), with environment variables:
-#   AB_PASSWORD     password for user pi
+#   AB_PASSWORD     password for user pi, or its hash made with 'openssl passwd -6'
 #   AB_VERSION      version number the image reports (default 1.0)
-#   AB_FIXED_KEY=1  stop when keys/swu-cert.pem is missing, do not make one
+#   AB_FIXED_KEY=1  stop when keys/swu-cert.pem is missing, do not make one; accept only a hash
 # The build needs only swu-cert.pem; swu-private.pem is for make-swu.sh.
 set -euo pipefail
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -35,8 +35,17 @@ else
   read -rsp "Choose a password for user pi: " PW; echo
 fi
 unset AB_PASSWORD    # do not pass it on to the programs that run after this
+PW=${PW//[$'\r\n']/}    # a line end copied along with the hash
 [ -n "$PW" ] || fail "an empty password is not allowed"
-HASH=$(printf '%s' "$PW" | openssl passwd -6 -stdin); unset PW
+if [[ $PW =~ ^\$6\$[./A-Za-z0-9]{1,16}\$[./A-Za-z0-9]{86}$ ]]; then
+  HASH=$PW
+elif [ -n "${AB_FIXED_KEY:-}" ]; then
+  # GitHub hides the text of a secret everywhere, also inside file names: a plain word breaks the build
+  fail "PI_PASSWORD must be a hash that starts with \$6\$; make it with: openssl passwd -6"
+else
+  HASH=$(printf '%s' "$PW" | openssl passwd -6 -stdin)
+fi
+unset PW
 
 W=$(mktemp -d "$OUTDIR/image.XXXXXX"); DONE=
 DIRS=(ctl bootA rootA sboot sroot)

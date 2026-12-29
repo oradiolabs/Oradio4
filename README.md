@@ -137,11 +137,14 @@ Update an Oradio4 that already runs an image:
     sudo ab-update install <file or http(s) URL>
     sudo ab-update status
 
+Log in with SSH as `pi`. To log in without the password, run `ssh-copy-id pi@oradio.local`
+once; the key stays on the Oradio after an update.
+
 The workflow needs these repository settings (Settings → Secrets and variables → Actions):
 
 | Name | Kind | Content |
 |---|---|---|
-| `PI_PASSWORD` | Secret | Password of user `pi` on every image |
+| `PI_PASSWORD` | Secret | Hash of the password of user `pi`, made with `openssl passwd -6`; not the password itself |
 | `SWU_SIGNING_KEY` | Secret | Private signing key, `swu-private.pem` |
 | `SWU_SIGNING_CERT` | Variable | Matching certificate, `swu-cert.pem` |
 

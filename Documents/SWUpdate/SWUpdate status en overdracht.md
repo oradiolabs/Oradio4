@@ -53,7 +53,7 @@ Lees ook `Documents/SWUpdate/SWUpdate voor Oradio4 keuzes, stappen en controles.
 
 - **Release:** maak eerst een pre-release. Doe de acceptatietest met die image en haal daarna het vinkje *pre-release* weg. Er wordt dan niet opnieuw gebouwd.
 - **Met de hand** kan pas als de workflow op `main` staat.
-- **Instellingen op GitHub:** secrets `PI_PASSWORD` en `SWU_SIGNING_KEY`, en variable `SWU_SIGNING_CERT`.
+- **Instellingen op GitHub:** secrets `PI_PASSWORD` en `SWU_SIGNING_KEY`, en variable `SWU_SIGNING_CERT`. `PI_PASSWORD` is de hash van het wachtwoord, gemaakt met `openssl passwd -6`, niet het wachtwoord zelf.
 - **Ondertekenen gebeurt in een aparte stap.** De bouw voert code van de gekozen branch uit als root en krijgt daarom de sleutel niet.
 - **`tools/install` blijft bestaan** voor gewone kaarten en branches. Op een A/B-image weigert het: `logging` is daar een aparte mount, waardoor de oude software verdwijnt en de nieuwe niet op zijn plek komt.
 - **Vervang ook `install` op oradiolabs.nl.** Tot dan kan het updatecommando van RMS een Oradio met A/B-image kapotmaken.
@@ -91,7 +91,7 @@ De image bevat alleen p1, p2 en p5. p3 is leeg, p6 en p7 ontstaan bij de eerste 
 
 ### Blijft behouden op `/data`
 
-De lijst staat in `/etc/oradio-ab/keep`: `/etc/NetworkManager/system-connections`, `/var/lib/mpd`, `/var/lib/alsa` en `/home/pi/Oradio4/logging`. Ze staan in `/data/kept` en worden met bind-mounts gekoppeld. Het updatelog staat in `/data/ab/log.txt`.
+De lijst staat in `/etc/oradio-ab/keep`: `/etc/NetworkManager/system-connections`, `/var/lib/mpd`, `/var/lib/alsa`, `/home/pi/Oradio4/logging` en `/home/pi/.ssh` (SSH-sleutels). Ze staan in `/data/kept` en worden met bind-mounts gekoppeld. Het updatelog staat in `/data/ab/log.txt`.
 
 ## Wat is bewezen
 
