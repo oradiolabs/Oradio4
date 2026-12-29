@@ -17,19 +17,19 @@ Van boven naar beneden in de voorgestelde volgorde. "Voor release" betekent: nod
 | Nr | Werkpakket | Issue | Voor release | Wacht op |
 |---|---|---|---|---|
 | W1 | Automatisch bouwen afronden | #46 | Ja | - |
-| W2 | Stroomuitval en Zero 2 W testen | nog aanmaken | Ja | W1 |
-| W3 | Alleen een gezonde versie goedkeuren | nog aanmaken | Ja | W1 |
-| W4 | Oude, afgekeurde en verkeerde pakketten weigeren | nog aanmaken | Ja | W1 |
+| W2 | Stroomuitval en Zero 2 W testen | #48 | Ja | W1 |
+| W3 | Alleen een gezonde versie goedkeuren | #49 | Ja | W1 |
+| W4 | Oude, afgekeurde en verkeerde pakketten weigeren | #50 | Ja | W1 |
 | W5 | Alleen in de image wat op de Oradio draait | #14 | Ja | W1 |
-| W6 | Pakketversies vastzetten | nog aanmaken | Ja | W1 |
-| W7 | Security | nog aanmaken | Ja | W1 |
-| W8 | De image controleren in `oradiotest` | nog aanmaken | Ja | W4 |
+| W6 | Pakketversies vastzetten | #51 | Ja | W1 |
+| W7 | Security | #52 | Ja | W1 |
+| W8 | De image controleren in `oradiotest` | #53 | Ja | W4 |
 | W9 | Bijwerken met een usb-stick | #3 | Ja | W3, W4 |
-| W10 | Bijwerken via internet en status naar RMS | nog aanmaken | Besluit team | W3, W4 |
-| W11 | Code snel op een testbord zetten | nog aanmaken | Nee | W1 |
-| W12 | Oude bouwwijze verwijderen | #44 en #4 | Nee | W1, W2, W9 of W10, W11 |
-| W13 | MPD-bibliotheek bewaren na een update | nog aanmaken | Nee | W1 |
-| W14 | Logging naar het journal | nog aanmaken | Nee | W1 |
+| W10 | Bijwerken via internet en status naar RMS | #54 | Besluit team | W3, W4 |
+| W11 | Code snel op een testbord zetten | #55 | Nee | W1 |
+| W12 | Oude bouwwijze verwijderen | #44 | Nee | W1, W2, W9 of W10, W11 |
+| W13 | MPD-bibliotheek bewaren na een update | #56 | Nee | W1 |
+| W14 | Logging naar het journal | #57 | Nee | W1 |
 
 ### W1 · Automatisch bouwen afronden (#46)
 
@@ -37,19 +37,19 @@ Van boven naar beneden in de voorgestelde volgorde. "Voor release" betekent: nod
 - Pull request #47 laten reviewen en mergen. Is `tools/install` in de review nog veranderd, dan ook `install` op oradiolabs.nl opnieuw plaatsen.
 - Bij de eerste pre-release controleren of de bestanden bij de release komen. Die stap (*publish*) heeft nog nooit gedraaid.
 
-### W2 · Stroomuitval en Zero 2 W testen
+### W2 · Stroomuitval en Zero 2 W testen (#48)
 
 - Stroom eraf tijdens downloaden, schrijven, proefstart en vastleggen, op de standaardkaart. Dit is de belangrijkste test.
 - Een kernel zonder initramfs die vastloopt, en de volledige Oradio-image met de functionele test, op een Zero 2 W.
 - `boot.swu` en `signature.swu` met de echte Oradio-image.
 
-### W3 · Alleen een gezonde versie goedkeuren
+### W3 · Alleen een gezonde versie goedkeuren (#49)
 
 - Nu: de service draait 30 s met dezelfde PID. Voorstel van het team: na 5 minuten draait `oradio.service`, is hooguit 3 keer herstart, en antwoordt MPD.
 - Voorstel van het team: een hardware-watchdog van 15 s. Nu vangt alleen `kernel_watchdog_timeout=60` een vastloper tijdens het opstarten op.
 - Later scherper te maken met `WatchdogSec` en `sd_notify` in `oradio.service` (codereview S2).
 
-### W4 · Oude, afgekeurde en verkeerde pakketten weigeren
+### W4 · Oude, afgekeurde en verkeerde pakketten weigeren (#50)
 
 - Nu wordt een oudere versie geaccepteerd en een afgekeurde versie niet onthouden, en staat de hardware vast op `oradio-ab:1.0`.
 - Straks: alleen nieuwere versies, een afgekeurde versie niet opnieuw installeren (`failed_version`), en `/etc/hwrevision` uit `/proc/device-tree/model`.
@@ -60,20 +60,20 @@ Van boven naar beneden in de voorgestelde volgorde. "Voor release" betekent: nod
 - Besloten: alleen `Main`, `webapp`, `system_sounds`, `constants.env` en `LICENSE`. Nu gaan ook `tools`, `module_test`, `install_resources` en losse bestanden mee.
 - Controleer eerst of tijdens gebruik nog iets uit `tools` of `install_resources` wordt gelezen. RMS start in elk geval `tools/USB_sync.sh`.
 - `USB_sync.sh` installeert zelf pakketten, zoals `rclone`. Die komen in de image, of het script verdwijnt van de Oradio. Hangt samen met #1 en #2.
-- #14 beschrijft nog een sparse checkout in `tools/install`; dat wordt een lijst met een CI-controle in de imagebouw.
+- De imagebouw krijgt één lijst van wat blijft, met een CI-controle. Tijdens de bouw zijn de andere bestanden nog wel nodig.
 - `USB_Muziek2pdf.sh` en `pkg-helper.sh` blijven in `tools/`: de acceptatietest gebruikt ze op de testcomputer (HND-05). In de image hoeven ze niet; `pkg-helper.sh` alleen als `USB_sync.sh` op de Oradio blijft.
 
-### W6 · Pakketversies vastzetten
+### W6 · Pakketversies vastzetten (#51)
 
 - De bronimage ligt vast met een SHA256, apt- en pip-pakketten nog niet. Twee bouwen van dezelfde tag kunnen dus verschillen.
 - Neem mee uit de codereview (S1, S3, I2): `uv` vastzetten en twee ongebruikte pip-pakketten verwijderen. De controle in `install-oradio.sh` importeert die twee nu nog.
 
-### W7 · Security
+### W7 · Security (#52)
 
 - Een nieuwe ondertekensleutel met beperkte toegang. Nu kan iedereen met schrijfrechten een pakket ondertekenen. Twee certificaten in de image maken het mogelijk een sleutel later te vervangen.
 - Het wachtwoord van `pi`, dat nu op elke image gelijk is, toegang met SSH, `sudo` zonder wachtwoord, en de API-sleutels.
 
-### W8 · De image controleren in `oradiotest`
+### W8 · De image controleren in `oradiotest` (#53)
 
 - SYS-03: de Oradio draait precies zijn release, zowel de software als de image.
 - Slots en `/data` aanwezig en gekoppeld, geen mislukte update, genoeg ruimte op `/data`.
@@ -84,28 +84,28 @@ Van boven naar beneden in de voorgestelde volgorde. "Voor release" betekent: nod
 - `usb-drive.sh` start `oradio4-update.service` zodra er een `.swu` op de stick staat, maar die service bestaat nog niet.
 - Ook nodig: een melding aan de luisteraar, en testen met de stick eruit halverwege.
 
-### W10 · Bijwerken via internet en status naar RMS
+### W10 · Bijwerken via internet en status naar RMS (#54)
 
 - Voorstel: de Oradio leest per kanaal een manifest met versie, URL, grootte, SHA256, hardware en tijdvenster. Hij downloadt met hervatten naar `/data`, controleert, en installeert binnen het tijdvenster als er niets speelt.
 - De heartbeat meldt de versie en het laatste resultaat. RMS mag hiervoor aangepast worden.
 - **Open vraag:** ondersteunt de RMS-server hervatten? `curl -sI -H "Range: bytes=0-99" URL` moet `HTTP 206` geven. Alternatief: de bestanden bij een GitHub-release.
 - **Open vraag:** welk tijdvenster en welke uiterste termijn? Een Oradio die 's nachts uit staat, haalt een nachtvenster nooit.
 
-### W11 · Code snel op een testbord zetten
+### W11 · Code snel op een testbord zetten (#55)
 
 Op de image staat geen Git. Voor een kleine wijziging in `Main/` is bouwen en installeren (ongeveer 10 minuten) te traag. Nodig: een script dat code naar de Oradio kopieert en de service herstart.
 
-### W12 · Oude bouwwijze verwijderen (#44 en #4)
+### W12 · Oude bouwwijze verwijderen (#44)
 
 - Besloten door het team; zie *Oude en nieuwe bouwwijze*.
-- #44 zegt nog dat `cleanup_old_versions.sh` blijft. Dat besluit is achterhaald: het script vervalt. #4 vervalt dan ook, want het gaat over een blokkade in `tools/install`.
+- De installatieblokkade in `tools/install` verdwijnt mee; #4 is daarom gesloten.
 - `tools/RMS_Commands.md` verhuist naar `Documents/`: het is uitleg en geen gereedschap. De updateopdracht erin vervalt; de opdrachten voor `USB_sync.sh` blijven alleen als dat script blijft (W5).
 
-### W13 · MPD-bibliotheek bewaren na een update
+### W13 · MPD-bibliotheek bewaren na een update (#56)
 
 `.mpd_library_stick` staat niet op `/data`. Na een update ziet Oradio de stick waarschijnlijk als nieuw en leest hij alle muziek opnieuw in.
 
-### W14 · Logging naar het journal
+### W14 · Logging naar het journal (#57)
 
 - Voorstel uit de codereview (A4, O2): een persistent journal op `/data` als enige logopslag, met een vaste maximale grootte (`SystemMaxUse`, `SystemKeepFree`). `SystemKeepFree` houdt ruimte vrij voor een `.swu`.
 - Python schrijft via `JournalHandler` met de huidige opmaak van de regel. RMS krijgt tekstexports met de huidige bestandsnamen.
