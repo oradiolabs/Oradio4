@@ -38,7 +38,7 @@ class FreshStart(Check):
     def check_fresh_start(self):
         """Restart the Oradio service with empty logs, so the test begins from a clean start-up.
 
-        Only the logs that the Oradio service writes itself are emptied. usb.log, mpd.log,
+        Only the logs that the Oradio service writes itself are emptied; crash.log is removed. usb.log, mpd.log,
         boot.log, install.log and usb_sync.log are kept: the service does not rewrite those on a
         restart, and install/usb_sync are the history of the device.
         Everything first goes as an archive to the test computer; if that fails, nothing is erased."""
@@ -74,8 +74,11 @@ class FreshStart(Check):
             '  else echo "NIET_ACTIEF=$u"; fi',
             'done',
             "cd ~/Oradio4/logging",
-            "rm -f oradio.log.1 traceback1.log traceback2.log",
-            'for f in oradio.log traceback.log crash.log rms.log; do [ -e "$f" ] && : > "$f"; done',
+            # crash.log is removed, not emptied: at every start oradio-prestart.sh adds a banner to
+            # every log that exists, and LOG-03 rejects a crash.log that is not empty. After a
+            # real crash oradio-crash.service makes the file again.
+            "rm -f oradio.log.1 traceback1.log traceback2.log crash.log",
+            'for f in oradio.log traceback.log rms.log; do [ -e "$f" ] && : > "$f"; done',
             'echo "EPOCH=$(date +%s)"',
             # oradio.service allows 2 starts per 15 minutes (StartLimitBurst=2,
             # StartLimitIntervalSec=900). Boot + the fresh start of a first run use both; the
