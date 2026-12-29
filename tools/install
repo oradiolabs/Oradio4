@@ -189,6 +189,18 @@ if [ -d "$HOME/Oradio3" ]; then
 	exit 1
 fi
 
+# A card made from an A/B image is updated with a .swu package (ab-update), never
+# with this script. ~/Oradio4/logging is a bind mount from the data partition
+# there, so the 'rm -rf' in REPLACE INSTALLATION fails halfway: the software is
+# gone, the new clone ends up inside the old directory, and the A/B fallback does
+# not help because the running slot was already approved.
+# Checked here, before anything is installed, stopped or removed.
+if [ -d /etc/oradio-ab ]; then
+	echo -e "${RED}Aborting: This Oradio4 runs an A/B image${NC}"
+	echo -e "${YELLOW}Nothing has been changed. Install a .swu package instead: sudo ab-update install <file or URL>${NC}"
+	exit 1
+fi
+
 # Show usage information
 function usage() {
 	echo

@@ -1,5 +1,5 @@
 [connection]
-id=abtest-usb
+id=usb-ethernet
 type=ethernet
 autoconnect=true
 

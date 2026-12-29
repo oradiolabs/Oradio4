@@ -1,0 +1,11 @@
+[Unit]
+Description=A/B: create the volume controls at the first boot
+After=ab-disk.service systemd-modules-load.service
+Before=oradio.service mpd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ab-sound
+
+[Install]
+WantedBy=multi-user.target

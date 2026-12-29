@@ -1,0 +1,54 @@
+#!/bin/bash
+# Runs early at every boot (ab-disk.service):
+#  - first boot: create p6 (rootfs B) and p7 (data, rest of the card)
+#  - after writing a small image: grow rootfs to the whole partition
+#  - mount /data
+set -uo pipefail
+CARD=${AB_CARD:-/dev/mmcblk0}; DISK=${AB_DISK:-${CARD}p}
+ROOTDEV=${AB_ROOTDEV:-$(findmnt -n -o SOURCE /)}
+DATA=${AB_DATA:-/data}
+SYS=/sys/class/block/${CARD##*/}
+M=2048
+say() { echo "ab-disk: $*"; }
+
+if [ ! -b "${DISK}7" ] && ! sfdisk -d "$CARD" | grep -q "^${DISK}7 "; then
+  read -r s5 z5 < <(sfdisk -d "$CARD" | sed -nE "s|^${DISK}5 : start= *([0-9]+), size= *([0-9]+),.*|\1 \2|p")
+  end=$(( $(cat "$SYS/size") / M * M ))
+  s6=$((s5 + z5 + M)); s7=$((s6 + z5 + M)); z7=$((end - s7))
+  if [ "$z7" -lt $((256*M)) ]; then say "ERROR: SD card too small"; exit 1; fi
+  say "creating partitions 6 and 7, data gets $((z7/M)) MiB"
+  # wipe leftovers on a reused card, so they do not pass for valid data
+  dd if=/dev/zero of="$CARD" bs=1M seek=$((s7/M)) count=1 conv=notrunc,fsync status=none
+  table=$(sfdisk -d "$CARD" | sed -E "/^${DISK//\//\\/}4 /s/size= *[0-9]+/size= $((end - s5 + M))/")
+  printf '%s\n%s6 : start=%s, size=%s, type=83\n%s7 : start=%s, size=%s, type=83\n' \
+    "$table" "$DISK" $s6 "$z5" "$DISK" $s7 $z7 |
+    sfdisk -q --wipe never --wipe-partitions never --no-reread --no-tell-kernel "$CARD" || { say "ERROR: sfdisk"; exit 1; }
+  sync
+fi
+if [ ! -b "${DISK}7" ]; then partx -a -n 6:7 "$CARD"; udevadm settle 2>/dev/null || sleep 2; fi
+[ -b "${DISK}7" ] || { say "ERROR: ${DISK}7 is missing"; exit 1; }
+if [ -z "$(blkid -p -o value -s TYPE "${DISK}7")" ]; then
+  say "formatting data"; mkfs.ext4 -q -F -L data "${DISK}7" || exit 1
+fi
+resize2fs "$ROOTDEV" 2>&1 || say "WARNING: rootfs could not grow"
+W=${AB_PREFIX:-}
+# own SSH keys when the image has none (updates carry them along after that)
+if [ ! -s "$W/etc/ssh/ssh_host_ed25519_key" ]; then ssh-keygen -A ${W:+-f "$W"} >/dev/null && say "SSH keys created"; fi
+mountpoint -q "$DATA" || { e2fsck -p "${DISK}7" >/dev/null; mount "$DATA" >/dev/null; }
+mountpoint -q "$DATA" || { say "ERROR: $DATA is not mounted"; exit 1; }
+
+# directories listed in /etc/oradio-ab/keep live on /data and are mounted over the rootfs, so
+# wifi, volume, MPD database and logs survive an update and apply to both slots
+[ -f "$W/etc/oradio-ab/keep" ] || exit 0
+while read -r path; do
+  here=$W$path; there=$DATA/kept$path
+  if [ -z "$path" ] || [ ! -d "$here" ] || mountpoint -q "$here"; then continue; fi
+  if [ ! -d "$there" ]; then
+    mkdir -p "${there%/*}"
+    cp -a "$here" "$there.new" && sync && mv "$there.new" "$there" || { say "ERROR: cannot keep $path"; continue; }
+  fi
+  # user ids (mpd) can differ per image
+  if [ "$(stat -c %u:%g "$here")" != "$(stat -c %u:%g "$there")" ]; then chown -R --reference="$here" "$there"; fi
+  mount --bind "$there" "$here" || say "ERROR: cannot mount $path"
+done < "$W/etc/oradio-ab/keep"
+exit 0

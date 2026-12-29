@@ -1,5 +1,5 @@
 [Unit]
-Description=A/B: partities afmaken en /data koppelen
+Description=A/B: finish the partitions and mount /data
 DefaultDependencies=no
 After=local-fs.target
 Before=sysinit.target shutdown.target
@@ -8,7 +8,7 @@ Conflicts=shutdown.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/usr/local/sbin/ab-schijf
+ExecStart=/usr/local/sbin/ab-disk
 
 [Install]
 WantedBy=sysinit.target

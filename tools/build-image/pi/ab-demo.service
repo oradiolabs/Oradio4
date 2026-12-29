@@ -1,5 +1,5 @@
 [Unit]
-Description=Demo-applicatie voor de A/B-test
+Description=Demo application for a Pi without Oradio hardware
 
 [Service]
 ExecStart=/usr/local/sbin/ab-demo

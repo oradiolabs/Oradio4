@@ -45,7 +45,10 @@ The purpose, users, design principles and constraints of Oradio4 are in
    without verification the team gets a reminder.
 7. **Release.** A verified `main` gets a tag (`vX.Y.Z`); the tag is the approval of
    that version. The acceptance test of a produced Oradio4 runs from that tag (see
-   [`oradiotest/README.md`](oradiotest/README.md)).
+   [`oradiotest/README.md`](oradiotest/README.md)). Publish the release on GitHub as a
+   *pre-release*: the image and update package are then built and attached to it (see
+   [Images](#images-experimental)). When the acceptance test on that image passes, clear
+   *pre-release*; the files stay the same, nothing is built again.
 
 Research experiments may still live in an `exp/<topic>` branch (use the *Experiment*
 template); whatever goes to `main` follows the steps above.
@@ -115,3 +118,32 @@ already up to date, for example when you install again on the same SD card.
 ## Finish
 
 The Oradio4 is ready for use when you hear the startup tune (harp).
+
+## Images (experimental)
+
+The workflow *Build image* makes a flashable A/B image (`.img.xz`) and a signed update
+package (`.swu`). It exists next to the install script above, which stays the way to work
+on a branch on an ordinary card. The install script refuses to run on an A/B image.
+
+| | Start | Version | Where |
+|---|---|---|---|
+| Release | Publish a (pre-)release with tag `vX.Y.Z` on a commit of `main` | `X.Y.Z` | Files of the release |
+| Any branch | Actions → *Build image* → *Run workflow*, fill in the branch | `0.0.<run number>` | Artifact of the run, 14 days |
+| Change to the build itself | Open the pull request | `0.0.<run number>` | Artifact of the run, 14 days |
+
+Flash the image with Raspberry Pi Imager **without** customisation, on a card of 16 GB or more.
+Update an Oradio4 that already runs an image:
+
+    sudo ab-update install <file or http(s) URL>
+    sudo ab-update status
+
+The workflow needs these repository settings (Settings → Secrets and variables → Actions):
+
+| Name | Kind | Content |
+|---|---|---|
+| `PI_PASSWORD` | Secret | Password of user `pi` on every image |
+| `SWU_SIGNING_KEY` | Secret | Private signing key, `swu-private.pem` |
+| `SWU_SIGNING_CERT` | Variable | Matching certificate, `swu-cert.pem` |
+
+<ins>Note</ins>: every image has the same password for `pi`, and everyone with write access to this
+repository can sign a package. Settle both before the first Oradio4 goes to a customer.

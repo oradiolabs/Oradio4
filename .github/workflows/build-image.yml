@@ -1,0 +1,212 @@
+name: Build image
+
+# Makes a flashable A/B image (.img.xz) and a signed update package (.swu) of Oradio4.
+#   - release: publishing a (pre-)release vX.Y.Z builds that tag and attaches the files.
+#     Changing a pre-release into a release does not build again.
+#   - by hand: any branch, tag or commit; the files are an artifact of the run.
+#   - pull request that changes the build itself: builds that branch, as proof that it works.
+# "Use workflow from" chooses the build scripts, the input "ref" the Oradio code. Leave the
+# first on main, unless the build scripts themselves are what you are testing.
+#
+# The jobs are separate on purpose: "build" runs code of the chosen branch as root, so it
+# never gets the signing key; "sign" has the key but runs nothing out of the image.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit of Oradio4 to build
+        required: true
+        default: main
+  pull_request:
+    paths:
+      - .github/workflows/build-image.yml
+      - tools/build-image/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-image-${{ github.event.release.tag_name || inputs.ref || github.head_ref }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    # A pull request from a fork gets no secrets, so it cannot build
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04-arm          # 64-bit ARM: the chroot needs no emulation
+    timeout-minutes: 120
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+      number: ${{ steps.version.outputs.number }}
+    steps:
+      - name: Check out the build scripts, with all branches and tags
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Determine version and file name
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.event.release.tag_name || inputs.ref || github.head_ref }}
+          RUN: ${{ github.run_number }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/build-image/get-version.sh "$EVENT" "$REF" "$RUN" >> "$GITHUB_OUTPUT"
+
+      - name: A release that already has files is not built again
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          count=$(gh release view "$TAG" --json assets --jq '.assets | length')
+          if [ "$count" != 0 ]; then
+            echo "::error::Release $TAG already has files. Delete them first if it really has to be built again."
+            exit 1
+          fi
+
+      - name: Tools
+        run: |
+          sudo apt-get -q update
+          sudo apt-get -q install -y fdisk dosfstools e2fsprogs xz-utils openssl openssh-client curl git
+
+      - name: Cache the Raspberry Pi OS image
+        uses: actions/cache@v6
+        with:
+          path: raspios-lite.img.xz
+          key: raspios-${{ hashFiles('tools/build-image/fetch-base-image.sh') }}
+
+      - name: Fetch and check the Raspberry Pi OS image
+        run: bash tools/build-image/fetch-base-image.sh raspios-lite.img.xz
+
+      - name: Build the image
+        env:
+          AB_PASSWORD: ${{ secrets.PI_PASSWORD }}
+          AB_FIXED_KEY: 1
+          CERT: ${{ vars.SWU_SIGNING_CERT }}
+          CODE: ${{ steps.version.outputs.ref }}
+          NAME: ${{ steps.version.outputs.name }}
+          NUMBER: ${{ steps.version.outputs.number }}
+        run: |
+          [ -n "$AB_PASSWORD" ] || { echo "::error::Secret PI_PASSWORD is missing"; exit 1; }
+          [ -n "$CERT" ] || { echo "::error::Variable SWU_SIGNING_CERT is missing"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/image/keys"
+          printf '%s\n' "$CERT" | tr -d '\r' > "$RUNNER_TEMP/image/keys/swu-cert.pem"
+          openssl x509 -in "$RUNNER_TEMP/image/keys/swu-cert.pem" -noout -subject -enddate
+          sudo --preserve-env=AB_PASSWORD,AB_FIXED_KEY \
+            bash tools/build-image/make-oradio-image.sh raspios-lite.img.xz "$RUNNER_TEMP/image/$NAME.img" \
+            --ref "$CODE" --version "$NUMBER"
+          df -h "$RUNNER_TEMP"
+
+      - name: Keep the image
+        uses: actions/upload-artifact@v7
+        with:
+          name: image-${{ steps.version.outputs.name }}
+          path: ${{ runner.temp }}/image/*.img.xz
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Keep the install log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: install-log
+          path: ${{ runner.temp }}/image/oradio-install.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    env:
+      NAME: ${{ needs.build.outputs.name }}
+      NUMBER: ${{ needs.build.outputs.number }}
+    steps:
+      - name: Check out the build scripts
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Tools
+        run: |
+          sudo apt-get -q update
+          sudo apt-get -q install -y fdisk e2fsprogs xz-utils openssl cpio gzip zstd git
+
+      - name: Fetch the image
+        uses: actions/download-artifact@v7
+        with:
+          name: image-${{ needs.build.outputs.name }}
+          path: work
+
+      - name: Make and check the signed update package
+        env:
+          KEY: ${{ secrets.SWU_SIGNING_KEY }}
+          CERT: ${{ vars.SWU_SIGNING_CERT }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::Secret SWU_SIGNING_KEY is missing"; exit 1; }
+          umask 077
+          mkdir -p work/keys
+          printf '%s\n' "$KEY"  | tr -d '\r' > work/keys/swu-private.pem
+          printf '%s\n' "$CERT" | tr -d '\r' > work/keys/swu-cert.pem
+          unset KEY
+          trap 'rm -rf work/keys' EXIT
+          xz -dk "work/$NAME.img.xz"
+          sudo bash tools/build-image/make-swu.sh "work/$NAME.img" "$NUMBER" "work/$NAME.swu"
+          bash tools/build-image/check-swu.sh "work/$NAME.swu" work/keys/swu-cert.pem "$NUMBER"
+
+      - name: Checksums and summary
+        run: |
+          cd work
+          sha256sum "$NAME.img.xz" "$NAME.swu" > "$NAME.sha256"
+          {
+            echo "### $NAME"
+            echo
+            echo "Version on the Oradio: \`$NUMBER\`"
+            echo
+            echo '```'
+            du -h "$NAME.img.xz" "$NAME.swu"
+            cat "$NAME.sha256"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the update package
+        uses: actions/upload-artifact@v7
+        with:
+          name: update-${{ needs.build.outputs.name }}
+          path: |
+            work/*.swu
+            work/*.sha256
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'release'
+    needs: [build, sign]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write                  # attach files to the release
+    steps:
+      - name: Fetch image and update package
+        uses: actions/download-artifact@v7
+        with:
+          pattern: "*-${{ needs.build.outputs.name }}"
+          path: files
+          merge-multiple: true
+
+      - name: Attach them to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          (cd files && sha256sum -c ./*.sha256)
+          gh release upload "$TAG" files/* --repo "$GITHUB_REPOSITORY"

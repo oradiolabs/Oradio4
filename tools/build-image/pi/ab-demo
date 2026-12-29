@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stand-in for the Oradio software as long as the hardware is missing
+echo "demo running, version $(cat /etc/oradio-ab/version)"
+exec sleep infinity
