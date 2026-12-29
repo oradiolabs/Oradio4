@@ -153,12 +153,11 @@ echo 'pi ALL=(ALL) NOPASSWD: ALL' > "$r/etc/sudoers.d/010_pi-nopasswd"; chmod 44
 ln -sf /dev/null "$r/etc/systemd/system/userconfig.service"
 if [ -d "$r/etc/cloud" ]; then touch "$r/etc/cloud/cloud-init.disabled"; fi
 
-# ssh and usb network dongle
+# ssh; NetworkManager sets up a usb network adapter by itself
 cp -p "$S"/ssh/etc/ssh/ssh_host_* "$r/etc/ssh/"; chown 0:0 "$r"/etc/ssh/ssh_host_*
 rm -f "$r/etc/ssh/sshd_config.d/rename_user.conf"
 ln -sf /dev/null "$r/etc/systemd/system/regenerate_ssh_host_keys.service"
 ln -sf /usr/lib/systemd/system/ssh.service "$r/etc/systemd/system/multi-user.target.wants/ssh.service"
-install -m 600 "$HERE/pi/usb-ethernet.nmconnection" "$r/etc/NetworkManager/system-connections/"
 
 # A/B tools
 install_tools "$r"

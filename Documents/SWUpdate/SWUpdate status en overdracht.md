@@ -7,7 +7,7 @@ Lees ook `Documents/SWUpdate/SWUpdate voor Oradio4 keuzes, stappen en controles.
 
 - Er is een werkend A/B-updatesysteem voor Oradio4 op Raspberry Pi OS (trixie, 64-bit), zonder U-Boot, met SWUpdate en `tryboot` van de Pi-firmware.
 - Op een echte Oradio4 (3A+ met DigiAMP+) werken: image bouwen op de pc, bijwerken terwijl muziek speelt, goedkeuren, en vanzelf terugvallen bij een crash of vastloper.
-- De bouw van image en `.swu` in GitHub Actions is geschreven, maar heeft nog niet gedraaid. De eerste keer is bij de pull request van branch `build-image`.
+- GitHub Actions bouwt image en `.swu` automatisch, in 6 tot 8 minuten. Op 29 december 2026 zijn image en pakketten van GitHub met succes getest op een 3A+ (issue #46, pull request #47).
 - Daarna: de vijf verschillen met het teamdocument wegwerken, dan automatisch bijwerken via usb.
 - Er staan geen Oradio4's in het veld; er hoeft niets gemigreerd te worden.
 
@@ -41,7 +41,6 @@ Lees ook `Documents/SWUpdate/SWUpdate voor Oradio4 keuzes, stappen en controles.
 | `pi/ab-check.service` | Keurt een proefstart goed of af |
 | `pi/ab-sound` | Maakt eenmalig de volumeregelaars aan als er een DigiAMP+ is |
 | `pi/ab-demo`, `pi/ab-hostname` | Alleen voor borden zonder Oradio |
-| `pi/usb-ethernet.nmconnection` | Netwerk via een usb-adapter, zodat SSH werkt voordat wifi is ingesteld |
 
 ## Automatisch bouwen
 
@@ -56,7 +55,7 @@ Lees ook `Documents/SWUpdate/SWUpdate voor Oradio4 keuzes, stappen en controles.
 - **Instellingen op GitHub:** secrets `PI_PASSWORD` en `SWU_SIGNING_KEY`, en variable `SWU_SIGNING_CERT`. `PI_PASSWORD` is de hash van het wachtwoord, gemaakt met `openssl passwd -6`, niet het wachtwoord zelf.
 - **Ondertekenen gebeurt in een aparte stap.** De bouw voert code van de gekozen branch uit als root en krijgt daarom de sleutel niet.
 - **`tools/install` blijft bestaan** voor gewone kaarten en branches. Op een A/B-image weigert het: `logging` is daar een aparte mount, waardoor de oude software verdwijnt en de nieuwe niet op zijn plek komt.
-- **Vervang ook `install` op oradiolabs.nl.** Tot dan kan het updatecommando van RMS een Oradio met A/B-image kapotmaken.
+- **`install` op oradiolabs.nl is een losse kopie.** Het updatecommando van RMS gebruikt die versie. Sinds 29 december 2026 is hij gelijk aan `tools/install` in branch `build-image`, met de blokkade. Verandert `tools/install`, plaats hem dan opnieuw op de site.
 
 ## Ontwerp
 
@@ -95,7 +94,23 @@ De lijst staat in `/etc/oradio-ab/keep`: `/etc/NetworkManager/system-connections
 
 ## Wat is bewezen
 
-Deze tests zijn gedaan met de eerdere, Nederlandstalige scripts. De Engelse versie is op de pc nagespeeld: `ab-update` gedraagt zich in 16 situaties hetzelfde, en `.swu`-pakketten worden goed gemaakt en gecontroleerd. Op een echte Pi is de Engelse versie nog niet getest.
+### Bouw van GitHub, op een 3A+ met Oradio (29 december 2026)
+
+| Test | Resultaat |
+|---|---|
+| Image 0.0.2 start en speelt | Ja |
+| Update van A naar B (0.0.2) | Goedgekeurd, 3:37 |
+| Update van B naar A (0.0.3) | Goedgekeurd, 3:34 |
+| Muziek speelt door tijdens het installeren | Ja |
+| Wifi, volume en SSH-sleutel (`ssh-copy-id`) behouden | Ja |
+| Oradio crasht (`--fault app`, lokaal gemaakt): terugval naar het vorige slot | Ja |
+| Update naar hetzelfde slot na die terugval (0.0.4, kleiner pakket) | Goedgekeurd, 3:20 |
+
+De tijden zijn van de start van de installatie tot `APPROVED` in het updatelog.
+
+### Eerdere tests met de Nederlandstalige scripts
+
+De scripts zijn daarna vertaald en uitgebreid voor de bouw op GitHub. `ab-update` is alleen vertaald en gedraagt zich op de pc nagespeeld in 16 situaties hetzelfde.
 
 "Kaal" is een image zonder Oradio, of met Oradio geïnstalleerd maar niet gestart (`--bare`).
 
@@ -116,7 +131,7 @@ Deze tests zijn gedaan met de eerdere, Nederlandstalige scripts. De Engelse vers
 | Wifi en volume behouden na een update | Ja | Niet getest |
 | Onderbroken installatie (Ctrl+C) | Ja, geen schade | Niet getest |
 
-Maten van de huidige Oradio-image: 927 MB in gebruik op de rootfs, `.swu` 670 MB, opstarten ongeveer 19 s volgens `systemd-analyze`.
+Maten: 924 MB in gebruik op de rootfs. De `.swu` is 339 MB en de `.img.xz` 323 MB (bouw 0.0.4). Bij 0.0.2 was dat 590 en 565 MB, door resten van verwijderde bestanden in de vrije ruimte; `common.sh` maakt die ruimte nu leeg. Opstarten duurde bij de lokale image ongeveer 19 s volgens `systemd-analyze`.
 
 ## Antwoorden op de open vragen uit het teamdocument
 
@@ -132,9 +147,10 @@ Nog open: 4 (hervatten van downloads) en 5 (tijdvenster). Vraag 6 (sleutelbeheer
 
 ### 1. Automatische bouw afronden
 
-1. Waarden instellen op GitHub en de pull request openen; die bouwt meteen een image.
-2. De image testen op een 3A+ en een `.swu` van een andere bouw erop installeren.
-3. Mergen, en `install` op oradiolabs.nl vervangen.
+1. De image zonder `usb-ethernet.nmconnection` op een nieuw beschreven kaart testen: zonder wifi inloggen met SSH via een usb-netwerkadapter. Op een draaiende Oradio maakt NetworkManager die verbinding al zelf (`Wired connection 1`).
+2. De functionele test van `oradiotest` op die versie draaien en het verslag aan pull request #47 toevoegen.
+3. Mergen. Is `tools/install` in de review nog veranderd, dan ook `install` op oradiolabs.nl opnieuw plaatsen.
+4. Bij de eerste pre-release: controleren of de bestanden bij de release komen (stap *publish*, nog nooit gedraaid).
 
 ### 2. In lijn brengen met het teamdocument (nog niet begonnen)
 
@@ -154,14 +170,13 @@ Let op bij versies: een bouw van een branch heet `0.0.<runnummer>` en is dus alt
 
 1. Automatisch bijwerken via een usb-stick. Pas doen als oudere en afgekeurde versies worden geweigerd.
 2. Levering via internet met manifest, en de update-status naar RMS. De huidige RMS-opdracht start `tools/install` en past niet bij deze image.
-3. Vóór de eerste klant: een nieuwe ondertekensleutel met beperkte toegang, en een oplossing voor het wachtwoord van `pi`. Dat is nu op elke image gelijk, en de hash zit in een publiek bestand.
+3. Vóór de eerste klant de security aanpakken, in een eigen issue: een nieuwe ondertekensleutel met beperkte toegang, het wachtwoord van `pi` (nu op elke image gelijk, en de hash zit in een publiek bestand), toegang met SSH, `sudo` zonder wachtwoord, en de API-sleutels.
 4. Pakketversies van apt en pip vastzetten, zodat dezelfde tag altijd dezelfde image geeft.
 5. `.mpd_library_stick` bewaren op `/data`. Nu ziet Oradio de stick na een update waarschijnlijk als nieuw.
 
 ### 4. Nog te testen
 
 - Stroom eraf tijdens downloaden, schrijven, proefstart en vastleggen. Dit is de belangrijkste.
-- De eerste bouw in GitHub Actions, en die image op een echte Pi.
 - De Oradio-image op de Zero 2 W.
 - `boot.swu` en `signature.swu` met de echte Oradio-image.
 - `ab-update usb` als Oradio de stick zelf al op `/media/oradio` heeft gekoppeld (alleen gesimuleerd).
@@ -209,4 +224,8 @@ sudo ab-update status
 - **`rc.local` van Oradio is bewust verwijderd uit de image:** het zou slot A over de hele kaart kunnen laten groeien.
 - **`optimize_boot_time.sh` schrijft de `/boot/firmware`-regel in `fstab` met tabs.** Het script in het pakket houdt daar rekening mee.
 - **Nieuwe image, nieuwe SSH-sleutel.** Eerst `ssh-keygen -R 192.168.2.17`. Na een update blijft de sleutel gelijk.
+- **WSL2 vindt `oradio.local` niet.** Gebruik het IP-adres; `ping.exe -4 oradio.local` toont het.
+- **GitHub verbergt de tekst van een secret overal,** ook midden in een bestandsnaam, en geeft zo'n waarde niet door aan de volgende stap. Daarom staat in `PI_PASSWORD` een hash.
+- **`Interface: UNKNOWN` tijdens het installeren is normaal** bij een lokaal bestand. Bij een URL staat er `DOWNLOADER`.
+- **Het nummer in `0.0.<runnummer>` loopt door over alle branches.** *Re-run* houdt hetzelfde nummer. Hernoem `build-image.yml` niet, want dan begint de teller opnieuw.
 - **Oradio zet de leds op de Pi zelf uit.** Daaraan zie je dus niet of hij aan staat.
