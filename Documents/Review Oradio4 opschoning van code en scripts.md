@@ -14,7 +14,7 @@ De review is gedaan op commit `2bd13b7`. Sindsdien kan een Oradio4 als image wor
 | Alleen in het image wat op de Oradio draait (tekst 10) | Open | #14 |
 | A4 · Logging naar het journal | Open; de datapartitie is er nu | #57 |
 | S2, O2 · Watchdog | Open | #60; hangt samen met #49 |
-| I1, R2 · shellcheck op alle scripts | Open; na #44, want dan vervallen veel scripts | #59 |
+| I1, R2 · Lint-workflow, en shellcheck op alle scripts | Open, in twee delen: eerst de workflow, dan de scripts | #59 |
 | I3 · Strenge modi | Vervalt grotendeels: `tools/install` en `cleanup_old_versions.sh` verdwijnen | #44 |
 | A1, O4 · NetworkManager | Open | #61 |
 | A3, O3 · Externe commando’s | Open | #62 |
@@ -315,9 +315,17 @@ De workflow `check-lint-and-deprecated.yml` draait shellcheck alleen op `oradiot
 | `install_resources/oradio-crash.sh.template` | 1 | race (R2) |
 | `tools/tts_*.sh` | 1 per script | — |
 
-**Voorstel:** de warnings oplossen of bewust onderdrukken met een `# shellcheck disable=` met reden, en daarna alle scripts opnemen in `lint-deprecated`. De templates kunnen mee: hun placeholders zijn gewone woorden.
+**Voorstel:** de warnings oplossen of bewust onderdrukken met een `# shellcheck disable=` met reden, en daarna alle scripts opnemen in de lint-workflow. De templates kunnen mee: hun placeholders zijn gewone woorden. Wat met #44 verdwijnt, blijft erbuiten.
 
 **Sinds de review:** de nieuwe scripts in `tools/build-image/` geven geen warnings met shellcheck 0.9, maar CI controleert ze ook niet. Die versie kent SC2337 nog niet, en 0.11.0 meldt het ook niet (nagegaan op 30 december). De race wordt in CI dus alleen gevonden met een nieuwere versie of met een eigen zoekopdracht. Met de hand gezocht staat hetzelfde patroon (R2) op twee plekken: in `slim-image.sh`, bij de controle op onmisbare pakketten, en in `pi/ab-disk`, bij de vraag of partitie 7 al bestaat. In beide gevallen is de uitvoer zo klein dat het in de praktijk niet misgaat; neem ze mee in dezelfde wijziging. Versie 0.11.0 meldt daarnaast variabelen die ongebruikt lijken (SC2034): 7 in `oradio_install.sh` en 2 in `install_resources/about`. Kijk per geval of dat klopt.
+
+**De workflow zelf** (nagekeken op 30 december, zie #59):
+
+- Een controle die niet draait, telt als geslaagd. De workflow telt alleen regels met bevindingen en kijkt niet of het programma zelf mislukte. Nagespeeld, niet in CI: een foute optie, een onbekende regel, een ontbrekend bestand en een niet-geïnstalleerd programma gaven allemaal nul bevindingen.
+- `module_test/deprecation_check.py` blijft groen als een module niet geladen kan worden.
+- `tools/check_lint_and_deprecated.sh` zoekt `.pylintrc` op de verkeerde plek. Pylint draait daardoor niet, en het script meldt dat er niets gevonden is.
+- De versies van pylint, ruff, mypy en pycodestyle liggen niet vast.
+- De naam noemt alleen Python en verouderde functies, terwijl ook shellscripts en de testbibliotheek gecontroleerd worden. Bij hernoemen moet de verplichte controle `lint-deprecated` in de regels voor `main` mee.
 
 ### I2 · `uv` komt van een niet-vastgezet script
 
@@ -347,6 +355,7 @@ Er is nog geen Oradio4 in het veld en nog geen release. Na de eerste uitlevering
 
 | Volgorde | Bevinding | Inspanning | Raakt ook |
 | --- | --- | --- | --- |
+| 1 | I1 + R2 (#59) · lint-workflow herstellen, daarna shellcheck op alle scripts | klein, twee pull requests | CI en `tools/`; daarna `install_resources/` en `oradio_install.sh`, met een functionele test |
 | 1 | S2 + O2 (#60) · systemd-watchdog met `python3-systemd` | middel | `oradio.service.template`; geeft #49 een beter signaal dat een nieuwe versie gezond draait |
 | 2 | A1 + O4 (#61) · NetworkManager alleen via D-Bus | middel tot groot | `wifi_service.py`, `wifi_listener.py` |
 | 2 | A3 + O3 (#62) · geen `shell=True` meer; sysfs in plaats van `vcgencmd` | klein per plek | verspreid over `Main/` |
@@ -354,7 +363,6 @@ Er is nog geen Oradio4 in het veld en nog geen release. Na de eerste uitlevering
 | 3 | R1 + S4 (#64) · toestandsmachine met één worker | groot, ontwerp eerst | `oradio_control.py` |
 | 3 | C1 + O5 (#65) · één beeld van de herstellagen | ontwerp eerst | `incident_service.py`, units |
 | 3 | A2 · losse threads onder één hulpmiddel | middel | volgt uit R1 en C1 |
-| na #44 | I1 + R2 (#59) · shellcheck op alle scripts, warnings weg | klein | op de scripts die overblijven |
 | — | C3, C4 · commentaar inkorten, `utilities.py` splitsen | doorlopend | bij elke wijziging aan zo’n bestand |
 
 **Samen met de open issues:**
@@ -371,7 +379,7 @@ De teksten staan op GitHub; de nummers in de eerste kolom zijn die van de eerste
 | Tekst | Bevinding | Issue |
 | --- | --- | --- |
 | 1 · Versies vastleggen | S1, S3, I2 | #51, met de uitwerking als reactie |
-| 2 · shellcheck op alle scripts | I1, R2 | #59, na #44 |
+| 2 · Lint-workflow, en shellcheck op alle scripts | I1, R2 | #59, zonder de scripts die met #44 verdwijnen |
 | 3 · systemd-watchdog | S2, O2 | #60 |
 | 4 · NetworkManager alleen via D-Bus | A1, O4 | #61 |
 | 5 · Geen shellregels, bestanden lezen in plaats van commando’s | A3, O3 | #62 |
