@@ -68,7 +68,7 @@ Niet getest: stroomuitval tijdens het downloaden (hoort bij W10) en een kaart va
 
 - Nu: de service draait 30 s met dezelfde PID. Voorstel: na 5 minuten draait `oradio.service`, is hooguit 3 keer herstart, en antwoordt MPD.
 - Voorstel: een hardware-watchdog van 15 s. Nu vangt alleen `kernel_watchdog_timeout=60` een vastloper tijdens het opstarten op.
-- Later scherper te maken met `WatchdogSec` en `sd_notify` in `oradio.service` (codereview S2).
+- Later scherper te maken met `WatchdogSec` en `sd_notify` in `oradio.service` (#60).
 - Twee kleine verbeteringen in het updatelog, gevonden bij W2: melden dat een installatie door stroomuitval is afgebroken, en `FALLBACK` niet twee keer melden als de stroom vlak na het terugvallen weer uitvalt.
 
 ### W4 · Oude, afgekeurde en verkeerde pakketten weigeren (#50)
@@ -144,7 +144,7 @@ Op de image staat geen Git. Voor een kleine wijziging in `Main/` is bouwen en in
 
 ### Buiten dit document
 
-De overige punten uit de [codereview](<../Review Oradio4 opschoning van code en scripts.md>) gaan over code in `Main/` en staan los van SWUpdate: NetworkManager, shellregels, testmenu's, toestandsmachine en herstellagen. De issueteksten staan in de review.
+De overige punten uit de [codereview](<../Review Oradio4 opschoning van code en scripts.md>) gaan over code in `Main/` en staan los van SWUpdate: NetworkManager (#61), shellregels (#62), testmenu's (#63), toestandsmachine (#64) en herstellagen (#65).
 
 ## Automatisch bouwen
 
