@@ -1,6 +1,6 @@
 # SWUpdate voor Oradio4
 
-Stand: 29 december 2026. Dit document beschrijft hoe een Oradio4 als image wordt gebouwd en bijgewerkt, wat bewezen is, en welke werkpakketten nog open staan. Elk werkpakket heeft een eigen issue; de voortgang staat daar, niet hier.
+Stand: 30 december 2026. Dit document beschrijft hoe een Oradio4 als image wordt gebouwd en bijgewerkt, wat bewezen is, en welke werkpakketten nog open staan. Elk werkpakket heeft een eigen issue; de voortgang staat daar, niet hier.
 
 ## Stand van zaken
 
@@ -10,26 +10,45 @@ Stand: 29 december 2026. Dit document beschrijft hoe een Oradio4 als image wordt
 - Nog te bewijzen: stroomuitval, Oradio op een Zero 2 W, en het publiceren bij een release.
 - Er staan geen Oradio4's in het veld en er is nog geen release, dus er hoeft niets gemigreerd te worden. **Na de eerste uitlevering ligt de kaartindeling vast:** een update verandert de partities niet.
 
+## Keuzes
+
+| Onderwerp                            | Keuze                                                                     | Waarom                                                                                                    | Status                               |
+| ------------------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Release                              | Eén ondertekend image; een update vervangt het andere slot in zijn geheel | Elke Oradio op een release is gelijk, terugvallen kan, ontworpen tegen stroomuitval (nog te testen, W2)   | Beslist                              |
+| Hardware                             | Raspberry Pi 3A+ en Zero 2 W                                              | De 3A+ is de komende maanden out of stock. De Zero 2 W heeft vrijwel dezelfde chip en is wel beschikbaar. | Beslist                              |
+| Updater                              | SWUpdate uit Debian, als losse aanroep; de daemon blijft uit              | Ondertekening en hardwarecontrole zitten erin                                                             | Beslist                              |
+| Wisselen tussen slots                | Tryboot van de Pi-firmware, zonder U-Boot                                 | Eenvoudig. Een eenmalige vlag: elke reset valt terug op het vastgelegde slot                              | Beslist                              |
+| Kernel                               | `autoboot.txt` met een bootpartitie per slot                              | Een nieuwe kernel komt met een release mee en kan net zo terugvallen. Alleen de firmware op p1 is gedeeld | Gebouwd en getest                    |
+| Slotgrootte                          | 5 GB; het systeem gebruikt 926 MB, ongeveer 18%                           | Ruimte voor groei; de bouw waarschuwt bij 50% en stopt bij 75%                                            | Gebouwd en getest                    |
+| Kaart                                | 32 GB, minimaal 16 GB                                                     | Laat ongeveer 19 GB over voor `/data`, of 4 GB bij 16 GB                                                  | Gebouwd; 32 GB getest                |
+| Vastleggen                           | Nieuw bestand schrijven, `sync`, hernoemen                                | Overschrijven op FAT kan bij stroomuitval het opstarten breken                                            | Gebouwd                              |
+| Image bouwen                         | `oradio_install.sh` in een arm64-chroot, op een vaste bronimage           | Een referentie-Pi is niet reproduceerbaar; geen tweede installatie om te onderhouden                      | Gebouwd en getest                    |
+| Inhoud van de image                  | Alleen wat op de Oradio draait                                            | Geen ontwikkeltools, tests of documenten bij de klant                                                     | Beslist, zie W5                      |
+| Installatiescripts                   | Worden bouwscripts                                                        | Op de Oradio wordt niets meer geïnstalleerd                                                               | Beslist, zie W12                     |
+| Ondertekening                        | Sleutel buiten de repository, certificaat in de image                     | Alleen eigen pakketten worden geïnstalleerd                                                               | Beslist, zie W7                      |
+| Gezond, versies, hardware-identiteit | Zie W3 en W4                                                              | -                                                                                                         | Voorstel                             |
+| Levering                             | Usb-stick en internet, daarna hetzelfde pad                               | Eén route en één set controles                                                                            | Usb beslist, internet voorstel (W10) |
+
 ## Werkpakketten
 
 Van boven naar beneden in de voorgestelde volgorde. "Voor release" betekent: nodig voordat de eerste Oradio4 naar een klant gaat.
 
-| Nr | Werkpakket | Issue | Voor release | Wacht op |
-|---|---|---|---|---|
-| W1 | Automatisch bouwen afronden | #46 | Ja | - |
-| W2 | Stroomuitval en Zero 2 W testen | #48 | Ja | W1 |
-| W3 | Alleen een gezonde versie goedkeuren | #49 | Ja | W1 |
-| W4 | Oude, afgekeurde en verkeerde pakketten weigeren | #50 | Ja | W1 |
-| W5 | Alleen in de image wat op de Oradio draait | #14 | Ja | W1 |
-| W6 | Pakketversies vastzetten | #51 | Ja | W1 |
-| W7 | Security | #52 | Ja | W1 |
-| W8 | De image controleren in `oradiotest` | #53 | Ja | W4 |
-| W9 | Bijwerken met een usb-stick | #3 | Ja | W3, W4 |
-| W10 | Bijwerken via internet en status naar RMS | #54 | Besluit team | W3, W4 |
-| W11 | Code snel op een testbord zetten | #55 | Nee | W1 |
-| W12 | Oude bouwwijze verwijderen | #44 | Nee | W1, W2, W9 of W10, W11 |
-| W13 | MPD-bibliotheek bewaren na een update | #56 | Nee | W1 |
-| W14 | Logging naar het journal | #57 | Nee | W1 |
+| Nr  | Werkpakket                                       | Issue | Voor release | Wacht op               |
+| --- | ------------------------------------------------ | ----- | ------------ | ---------------------- |
+| W1  | Automatisch bouwen afronden                      | #46   | Ja           | -                      |
+| W2  | Stroomuitval en Zero 2 W testen                  | #48   | Ja           | W1                     |
+| W3  | Alleen een gezonde versie goedkeuren             | #49   | Ja           | W1                     |
+| W4  | Oude, afgekeurde en verkeerde pakketten weigeren | #50   | Ja           | W1                     |
+| W5  | Alleen in de image wat op de Oradio draait       | #14   | Ja           | W1                     |
+| W6  | Pakketversies vastzetten                         | #51   | Ja           | W1                     |
+| W7  | Security                                         | #52   | Ja           | W1                     |
+| W8  | De image controleren in `oradiotest`             | #53   | Ja           | W4                     |
+| W9  | Bijwerken met een usb-stick                      | #3    | Ja           | W3, W4                 |
+| W10 | Bijwerken via internet en status naar RMS        | #54   | Besluit team | W3, W4                 |
+| W11 | Code snel op een testbord zetten                 | #55   | Nee          | W1                     |
+| W12 | Oude bouwwijze verwijderen                       | #44   | Nee          | W1, W2, W9 of W10, W11 |
+| W13 | MPD-bibliotheek bewaren na een update            | #56   | Nee          | W1                     |
+| W14 | Logging naar het journal                         | #57   | Nee          | W1                     |
 
 ### W1 · Automatisch bouwen afronden (#46)
 
@@ -39,14 +58,14 @@ Van boven naar beneden in de voorgestelde volgorde. "Voor release" betekent: nod
 
 ### W2 · Stroomuitval en Zero 2 W testen (#48)
 
-- Stroom eraf tijdens downloaden, schrijven, proefstart en vastleggen, op de standaardkaart. Dit is de belangrijkste test.
+- Stroom eraf tijdens downloaden, schrijven, proefstart en vastleggen, op een kaart van 32 GB. Dit is de belangrijkste test.
 - Een kernel zonder initramfs die vastloopt, en de volledige Oradio-image met de functionele test, op een Zero 2 W.
 - `boot.swu` en `signature.swu` met de echte Oradio-image.
 
 ### W3 · Alleen een gezonde versie goedkeuren (#49)
 
-- Nu: de service draait 30 s met dezelfde PID. Voorstel van het team: na 5 minuten draait `oradio.service`, is hooguit 3 keer herstart, en antwoordt MPD.
-- Voorstel van het team: een hardware-watchdog van 15 s. Nu vangt alleen `kernel_watchdog_timeout=60` een vastloper tijdens het opstarten op.
+- Nu: de service draait 30 s met dezelfde PID. Voorstel: na 5 minuten draait `oradio.service`, is hooguit 3 keer herstart, en antwoordt MPD.
+- Voorstel: een hardware-watchdog van 15 s. Nu vangt alleen `kernel_watchdog_timeout=60` een vastloper tijdens het opstarten op.
 - Later scherper te maken met `WatchdogSec` en `sd_notify` in `oradio.service` (codereview S2).
 
 ### W4 · Oude, afgekeurde en verkeerde pakketten weigeren (#50)
@@ -80,7 +99,7 @@ Van boven naar beneden in de voorgestelde volgorde. "Voor release" betekent: nod
 
 ### W9 · Bijwerken met een usb-stick (#3)
 
-- `ab-update usb` werkt met de hand op een 3A+ zonder Oradio. Als Oradio de stick zelf al op `/media/oradio` heeft gekoppeld, is het alleen gesimuleerd.
+- `ab-update usb` werkt met de hand op een 3A+ met Oradio, ook als Oradio de stick al op `/media/oradio` heeft gekoppeld.
 - `usb-drive.sh` start `oradio4-update.service` zodra er een `.swu` op de stick staat, maar die service bestaat nog niet.
 - Ook nodig: een melding aan de luisteraar, en testen met de stick eruit halverwege.
 
@@ -90,14 +109,15 @@ Van boven naar beneden in de voorgestelde volgorde. "Voor release" betekent: nod
 - De heartbeat meldt de versie en het laatste resultaat. RMS mag hiervoor aangepast worden.
 - **Open vraag:** ondersteunt de RMS-server hervatten? `curl -sI -H "Range: bytes=0-99" URL` moet `HTTP 206` geven. Alternatief: de bestanden bij een GitHub-release.
 - **Open vraag:** welk tijdvenster en welke uiterste termijn? Een Oradio die 's nachts uit staat, haalt een nachtvenster nooit.
+- **Open vraag:** welke filters om updates uit/in te sluiten, bijvoorbeeld white-/blacklisting op serienummers, groepen op basis van omgeving (development/testen/evaluatie/productie), ...
 
 ### W11 · Code snel op een testbord zetten (#55)
 
-Op de image staat geen Git. Voor een kleine wijziging in `Main/` is bouwen en installeren (ongeveer 10 minuten) te traag. Nodig: een script dat code naar de Oradio kopieert en de service herstart.
+Op de image staat geen Git. Voor een kleine wijziging in `Main/` is bouwen en installeren (ongeveer 10 minuten) te traag.
 
 ### W12 · Oude bouwwijze verwijderen (#44)
 
-- Besloten door het team; zie *Oude en nieuwe bouwwijze*.
+- Besloten; zie *Oude en nieuwe bouwwijze*.
 - De installatieblokkade in `tools/install` verdwijnt mee; #4 is daarom gesloten.
 - `tools/RMS_Commands.md` verhuist naar `Documents/`: het is uitleg en geen gereedschap. De updateopdracht erin vervalt; de opdrachten voor `USB_sync.sh` blijven alleen als dat script blijft (W5).
 
@@ -114,34 +134,15 @@ Op de image staat geen Git. Voor een kleine wijziging in `Main/` is bouwen en in
 
 ### Buiten dit document
 
-De overige punten uit de [codereview](https://claude.ai/artifact/3y3AtL4MvgWmB9NJZhk2na) gaan over code in `Main/` en staan los van SWUpdate: NetworkManager, shellregels, testmenu's, toestandsmachine en herstellagen. De issueteksten staan in de review.
-
-## Keuzes
-
-| Onderwerp | Keuze | Waarom | Status |
-|---|---|---|---|
-| Release | Eén ondertekend image; een update vervangt het andere slot in zijn geheel | Elke Oradio op een release is gelijk, stroomuitval is veilig, terugvallen kan | Beslist |
-| Hardware | Raspberry Pi 3A+ en Zero 2 W | - | Beslist |
-| Updater | SWUpdate uit Debian, als losse aanroep; de daemon blijft uit | Ondertekening en hardwarecontrole zitten erin | Beslist |
-| Wisselen tussen slots | Tryboot van de Pi-firmware, zonder U-Boot | Een eenmalige vlag: elke reset valt terug op het vastgelegde slot | Beslist |
-| Kernel | `autoboot.txt` met een bootpartitie per slot | Een nieuwe kernel komt met een release mee en kan net zo terugvallen. Alleen de firmware op p1 is gedeeld | Gebouwd en getest |
-| Slotgrootte | 5 GB; het systeem gebruikt 926 MB, ongeveer 18% | Ruimte voor groei; de bouw waarschuwt bij 50% en stopt bij 75% | Gebouwd en getest |
-| Kaart | Standaard Verbatim Pro 32 GB (#47041), minimaal 16 GB | Laat ongeveer 19 GB over voor `/data`, of 4 GB bij 16 GB | Gebouwd; 32 GB getest |
-| Vastleggen | Nieuw bestand schrijven, `sync`, hernoemen | Overschrijven op FAT kan bij stroomuitval het opstarten breken | Gebouwd |
-| Image bouwen | `oradio_install.sh` in een arm64-chroot, op een vaste bronimage | Een referentie-Pi is niet reproduceerbaar; geen tweede installatie om te onderhouden | Gebouwd en getest |
-| Inhoud van de image | Alleen wat op de Oradio draait | Geen ontwikkeltools, tests of documenten bij de klant | Beslist, zie W5 |
-| Installatiescripts | Worden bouwscripts | Op de Oradio wordt niets meer geïnstalleerd | Beslist, zie W12 |
-| Ondertekening | Sleutel buiten de repository, certificaat in de image | Alleen eigen pakketten worden geïnstalleerd | Beslist, zie W7 |
-| Gezond, versies, hardware-identiteit | Zie W3 en W4 | - | Voorstel |
-| Levering | Usb-stick en internet, daarna hetzelfde pad | Eén route en één set controles | Usb beslist, internet voorstel (W10) |
+De overige punten uit de [codereview](<../Review Oradio4 opschoning van code en scripts.md>) gaan over code in `Main/` en staan los van SWUpdate: NetworkManager, shellregels, testmenu's, toestandsmachine en herstellagen. De issueteksten staan in de review.
 
 ## Automatisch bouwen
 
-| Start | Versie op de Oradio | Bestanden |
-|---|---|---|
-| Release of pre-release met tag `vX.Y.Z` op `main` | `X.Y.Z` | Bij de release |
-| Met de hand: *Actions → Build image → Run workflow*, met een branch, tag of commit | `0.0.<runnummer>` | 14 dagen bij de run |
-| Pull request die de bouw zelf wijzigt | `0.0.<runnummer>` | 14 dagen bij de run |
+| Start                                                                              | Versie op de Oradio | Bestanden           |
+| ---------------------------------------------------------------------------------- | ------------------- | ------------------- |
+| Release of pre-release met tag `vX.Y.Z` op `main`                                  | `X.Y.Z`             | Bij de release      |
+| Met de hand: *Actions → Build image → Run workflow*, met een branch, tag of commit | `0.0.<runnummer>`   | 14 dagen bij de run |
+| Pull request die de bouw zelf wijzigt                                              | `0.0.<runnummer>`   | 14 dagen bij de run |
 
 - **Release:** maak eerst een pre-release. Doe de acceptatietest met die image en haal daarna het vinkje *pre-release* weg. Er wordt dan niet opnieuw gebouwd. `tools/install` kijkt naar de hoogste tag en ziet een pre-release dus meteen als nieuwste.
 - **Met de hand** kan pas als de workflow op `main` staat.
@@ -150,34 +151,34 @@ De overige punten uit de [codereview](https://claude.ai/artifact/3y3AtL4MvgWmB9N
 
 ### Bestanden in `tools/build-image`
 
-| Bestand | Doet |
-|---|---|
-| `make-oradio-image.sh` | Image met Oradio4 erin. `--ref REF`, `--version N`, `--source PAD of URL`, `--bare` (Oradio start niet) |
-| `make-image.sh` | De eigenlijke imagebouw; zonder Oradio ook los te gebruiken |
-| `install-oradio.sh` | Draait `oradio_install.sh` in de chroot en vangt af wat een draaiende Pi nodig heeft |
-| `slim-image.sh` | Verwijdert overbodige pakketten, met een lijst van onmisbare pakketten |
-| `make-swu.sh` | Ondertekend updatepakket uit een image. `--fault app`, `boot` of `signature` maakt testpakketten |
-| `check-swu.sh` | Controleert handtekening, versie en SHA256 van een `.swu` |
-| `fetch-base-image.sh` | Haalt de vaste bronimage op en controleert de SHA256 |
-| `get-version.sh` | Bepaalt versienummer en bestandsnaam voor de workflow |
-| `common.sh` | Hulpfuncties |
-| `pi/ab-update` | Op de Pi: `status`, `install BESTAND of URL`, `usb`, `commit`, `check` |
-| `pi/ab-disk` | Eerste start: p6 en p7 maken, rootfs vergroten, SSH-sleutels. Elke start: `/data` en de bewaarde mappen koppelen |
-| `pi/ab-check.service` | Keurt een proefstart goed of af |
-| `pi/ab-sound` | Maakt eenmalig de volumeregelaars aan als er een DigiAMP+ is |
-| `pi/ab-demo`, `pi/ab-hostname` | Alleen voor borden zonder Oradio |
+| Bestand                        | Doet                                                                                                             |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `make-oradio-image.sh`         | Image met Oradio4 erin. `--ref REF`, `--version N`, `--source PAD of URL`, `--bare` (Oradio start niet)          |
+| `make-image.sh`                | De eigenlijke imagebouw; zonder Oradio ook los te gebruiken                                                      |
+| `install-oradio.sh`            | Draait `oradio_install.sh` in de chroot en vangt af wat een draaiende Pi nodig heeft                             |
+| `slim-image.sh`                | Verwijdert overbodige pakketten, met een lijst van onmisbare pakketten                                           |
+| `make-swu.sh`                  | Ondertekend updatepakket uit een image. `--fault app`, `boot` of `signature` maakt testpakketten                 |
+| `check-swu.sh`                 | Controleert handtekening, versie en SHA256 van een `.swu`                                                        |
+| `fetch-base-image.sh`          | Haalt de vaste bronimage op en controleert de SHA256                                                             |
+| `get-version.sh`               | Bepaalt versienummer en bestandsnaam voor de workflow                                                            |
+| `common.sh`                    | Hulpfuncties                                                                                                     |
+| `pi/ab-update`                 | Op de Pi: `status`, `install BESTAND of URL`, `usb`, `commit`, `check`                                           |
+| `pi/ab-disk`                   | Eerste start: p6 en p7 maken, rootfs vergroten, SSH-sleutels. Elke start: `/data` en de bewaarde mappen koppelen |
+| `pi/ab-check.service`          | Keurt een proefstart goed of af                                                                                  |
+| `pi/ab-sound`                  | Maakt eenmalig de volumeregelaars aan als er een DigiAMP+ is                                                     |
+| `pi/ab-demo`, `pi/ab-hostname` | Alleen voor borden zonder Oradio                                                                                 |
 
 ## Ontwerp
 
 ### Partities (MBR)
 
-| Partitie | Grootte | Inhoud |
-|---|---|---|
-| p1 | 64 MB | `autoboot.txt`, `bootcode.bin`, `start*.elf`, `fixup*.dat`, lege `config.txt`. Gedeeld, niet dubbel uitgevoerd |
-| p2 / p3 | 256 MB | Boot A / B, met eigen kernel, `config.txt` en `cmdline.txt` |
-| p4 | - | Omhulsel voor p5 t/m p7 |
-| p5 / p6 | 5 GB | Rootfs A / B |
-| p7 | rest | `/data` |
+| Partitie | Grootte | Inhoud                                                                                                         |
+| -------- | ------- | -------------------------------------------------------------------------------------------------------------- |
+| p1       | 64 MB   | `autoboot.txt`, `bootcode.bin`, `start*.elf`, `fixup*.dat`, lege `config.txt`. Gedeeld, niet dubbel uitgevoerd |
+| p2 / p3  | 256 MB  | Boot A / B, met eigen kernel, `config.txt` en `cmdline.txt`                                                    |
+| p4       | -       | Omhulsel voor p5 t/m p7                                                                                        |
+| p5 / p6  | 5 GB    | Rootfs A / B                                                                                                   |
+| p7       | rest    | `/data`                                                                                                        |
 
 De image bevat alleen p1, p2 en p5. p6 en p7 ontstaan bij de eerste start; de eerste update vult slot B (p3 en p6).
 
@@ -191,12 +192,12 @@ De image bevat alleen p1, p2 en p5. p6 en p7 ontstaan bij de eerste start; de ee
 
 ### Vangnetten
 
-| Wat gaat er mis | Wie vangt het op |
-|---|---|
-| Kernel ontbreekt | De firmware start zelf opnieuw |
-| Rootfs ontbreekt | Snelle herstart, vermoedelijk door `panic=10` (oorzaak niet bewezen) |
-| Systeem loopt vast tijdens het opstarten | `kernel_watchdog_timeout=60` in `config.txt` van elk slot |
-| Oradio crasht | `oradio-crash.service` herstart de Pi; anders de keuring |
+| Wat gaat er mis                          | Wie vangt het op                                                     |
+| ---------------------------------------- | -------------------------------------------------------------------- |
+| Kernel ontbreekt                         | De firmware start zelf opnieuw                                       |
+| Rootfs ontbreekt                         | Snelle herstart, vermoedelijk door `panic=10` (oorzaak niet bewezen) |
+| Systeem loopt vast tijdens het opstarten | `kernel_watchdog_timeout=60` in `config.txt` van elk slot            |
+| Oradio crasht                            | `oradio-crash.service` herstart de Pi; anders de keuring             |
 
 ### Blijft behouden op `/data`
 
@@ -206,12 +207,12 @@ De lijst staat in `/etc/oradio-ab/keep`: `/etc/NetworkManager/system-connections
 
 De nieuwe bouwwijze is geen tweede installatie: ze draait hetzelfde `oradio_install.sh` als de oude, alleen op GitHub in plaats van op de Oradio. Er is daardoor bijna geen dubbele code, maar elke wijziging in `oradio_install.sh` moet nu wel op twee manieren werken.
 
-| | Oud | Nieuw |
-|---|---|---|
-| Startpunt | `tools/install`, op de Oradio | `tools/build-image`, op GitHub |
-| Pakketten, services en instellingen | `oradio_install.sh` | Hetzelfde `oradio_install.sh` |
-| Bijwerken | Alles opnieuw installeren | `.swu` in het andere slot, met terugval |
-| Een branch testen | Tot een half uur installeren | 6 tot 8 minuten bouwen en 3,5 minuut installeren |
+|                                     | Oud                           | Nieuw                                            |
+| ----------------------------------- | ----------------------------- | ------------------------------------------------ |
+| Startpunt                           | `tools/install`, op de Oradio | `tools/build-image`, op GitHub                   |
+| Pakketten, services en instellingen | `oradio_install.sh`           | Hetzelfde `oradio_install.sh`                    |
+| Bijwerken                           | Alles opnieuw installeren     | `.swu` in het andere slot, met terugval          |
+| Een branch testen                   | Tot een half uur installeren  | 6 tot 8 minuten bouwen en 3,5 minuut installeren |
 
 - **Op een A/B-image weigert `tools/install`:** `logging` is daar een aparte mount, waardoor de oude software verdwijnt en de nieuwe niet op zijn plek komt.
 - **`install` op oradiolabs.nl is een losse kopie,** en de updateopdracht van RMS gebruikt die. Verandert `tools/install`, plaats hem dan opnieuw op de site.
@@ -224,26 +225,26 @@ De nieuwe bouwwijze is geen tweede installatie: ze draait hetzelfde `oradio_inst
 
 "Kaal" is een image zonder Oradio, of met Oradio geïnstalleerd maar niet gestart (`--bare`). De tests met een ster zijn op 29 december 2026 gedaan met de bouw van GitHub (0.0.2 tot en met 0.0.5; tot en met 0.0.4 met slots van 4 GB, daarna 5 GB). De andere zijn eerder gedaan met de scripts van vóór de vertaling naar het Engels.
 
-| Test | 3A+ | Zero 2 W |
-|---|---|---|
-| `autoboot.txt` met `tryboot_a_b`, wisselen en vastleggen | Ja | Ja |
-| Terugval bij ontbrekende kernel | Ja | Ja |
-| Watchdog bij vastloper, met initramfs | Ja, 1:39 | Ja, 1:39 |
-| Watchdog bij vastloper, zonder initramfs (zoals Oradio) | Ja, 1:22, kaal | Niet getest |
-| Goede update, kaal | Ja | Ja |
-| Pakket dat niet opstart (`boot.swu`) | Ja, kaal | Ja, kaal |
-| Vreemde handtekening geweigerd | Ja, kaal | Niet getest |
-| Update via usb (`ab-update usb`) | Ja, kaal | Niet getest |
-| Onderbroken installatie (Ctrl+C) | Ja, geen schade | Niet getest |
-| Image met Oradio start en speelt * | Ja | Niet getest |
-| Update van A naar B en terug, muziek speelt door * | Ja, 3:37 en 3:34 | Niet getest |
-| Oradio crasht (`app.swu`, lokaal gemaakt): terugval * | Ja | Niet getest |
-| Nieuwe update na die terugval * | Ja, 3:20 | Niet getest |
-| Wifi, volume en SSH-sleutel behouden * | Ja | Niet getest |
-| Nieuwe kaart met slots van 5 GB: indeling, en inloggen via de kabel zonder wifi (0.0.5) * | Ja | Niet getest |
-| Update met slots van 5 GB (0.0.5) * | Ja, 3:17 | Niet getest |
-| Geen wifi-wachtwoord achtergebleven in het nieuwe slot (0.0.5) * | Ja | Niet getest |
-| Functionele test van `oradiotest`, na een update (0.0.5) * | 39 van 39 | Niet getest |
+| Test                                                                                      | 3A+                | Zero 2 W    |
+| ----------------------------------------------------------------------------------------- | ------------------ | ----------- |
+| `autoboot.txt` met `tryboot_a_b`, wisselen en vastleggen                                  | Ja                 | Ja          |
+| Terugval bij ontbrekende kernel                                                           | Ja                 | Ja          |
+| Watchdog bij vastloper, met initramfs                                                     | Ja, 1:39           | Ja, 1:39    |
+| Watchdog bij vastloper, zonder initramfs (zoals Oradio)                                   | Ja, 1:22, kaal     | Niet getest |
+| Goede update, kaal                                                                        | Ja                 | Ja          |
+| Pakket dat niet opstart (`boot.swu`)                                                      | Ja, kaal           | Ja, kaal    |
+| Vreemde handtekening geweigerd                                                            | Ja, kaal           | Niet getest |
+| Update via usb (`ab-update usb`)                                                          | Ja, ook met Oradio | Niet getest |
+| Onderbroken installatie (Ctrl+C)                                                          | Ja, geen schade    | Niet getest |
+| Image met Oradio start en speelt *                                                        | Ja                 | Niet getest |
+| Update van A naar B en terug, muziek speelt door *                                        | Ja, 3:37 en 3:34   | Niet getest |
+| Oradio crasht (`app.swu`, lokaal gemaakt): terugval *                                     | Ja                 | Niet getest |
+| Nieuwe update na die terugval *                                                           | Ja, 3:20           | Niet getest |
+| Wifi, volume en SSH-sleutel behouden *                                                    | Ja                 | Niet getest |
+| Nieuwe kaart met slots van 5 GB: indeling, en inloggen via de kabel zonder wifi (0.0.5) * | Ja                 | Niet getest |
+| Update met slots van 5 GB (0.0.5) *                                                       | Ja, 3:17           | Niet getest |
+| Geen wifi-wachtwoord achtergebleven in het nieuwe slot (0.0.5) *                          | Ja                 | Niet getest |
+| Functionele test van `oradiotest`, na een update (0.0.5) *                                | 39 van 39          | Niet getest |
 
 De tijden bij een update zijn van de start van de installatie tot `APPROVED` in het updatelog. Maten van bouw 0.0.5: `.swu` 335 MB, `.img.xz` 317 MB.
 
@@ -330,4 +331,4 @@ sudo ab-update status
 - [SWUpdate-documentatie (Debian trixie)](https://manpages.debian.org/trixie/swupdate/swupdate.1.en.html)
 - [SWUpdate best practice](https://sbabic.github.io/swupdate/swupdate-best-practise.html)
 - [Ubuntu: A/B-boot op de Raspberry Pi met tryboot](https://ubuntu.com/hardware/docs/boards/explanations/piboot-ab/)
-- [Codereview Oradio4](https://claude.ai/artifact/3y3AtL4MvgWmB9NJZhk2na)
+- [Codereview Oradio4](<../Review Oradio4 opschoning van code en scripts.md>)
