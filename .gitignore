@@ -1,5 +1,5 @@
-# Runtime state written by the Oradio (see LIBRARY_STICK_FILE in Main/constants.py)
-.mpd_library_stick
+# Runtime state written by the Oradio (see STATE_DIR in constants.env)
+/state/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

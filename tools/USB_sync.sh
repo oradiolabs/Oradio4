@@ -248,6 +248,11 @@ if [ -z "${LOG_DIR:-}" ] || [ -z "${LOG_USB:-}" ]; then
 	exit 1
 fi
 
+if [ -z "${STATE_DIR:-}" ] || [ -z "${STATE_LIBRARY_STICK:-}" ]; then
+	echo -e "${RED}STATE_DIR or STATE_LIBRARY_STICK not set in $CONSTANTS${NC}"
+	exit 1
+fi
+
 # Persistent log, on the SD card rather than the journal: journald is configured
 # with Storage=volatile and RuntimeMaxUse=8M, so an unattended run leaves no
 # trace after a reboot. Appended, not truncated, so a stick that needs repairing
@@ -313,7 +318,7 @@ STICK_CHANGED=false
 # changed, so the Oradio treats it as a new stick: it scans the preset folders
 # first instead of playing presets from a database that lists files the sync
 # just deleted.
-LIBRARY_STICK_FILE="$SCRIPT_DIR/../.mpd_library_stick"
+LIBRARY_STICK_FILE="$SCRIPT_DIR/../$STATE_DIR/$STATE_LIBRARY_STICK"
 
 function report_repair {
 	echo
