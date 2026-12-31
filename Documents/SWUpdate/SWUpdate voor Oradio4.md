@@ -75,7 +75,7 @@ Niet getest: stroomuitval tijdens het downloaden (hoort bij W10) en een kaart va
 
 - Nu wordt een oudere versie geaccepteerd en een afgekeurde versie niet onthouden, en staat de hardware vast op `oradio-ab:1.0`.
 - Straks: alleen nieuwere versies, een afgekeurde versie niet opnieuw installeren (`failed_version`), en `/etc/hwrevision` uit `/proc/device-tree/model`.
-- Een bouw van een branch heet `0.0.<runnummer>` en is altijd ouder dan een release. Testborden hebben dus een uitzondering nodig.
+- Een versie met punten is een release: alleen een nieuwere wordt geaccepteerd. Een versie zonder punten (het runnummer) is een testbouw: een gewone Oradio weigert die altijd, een testbord accepteert hem altijd. Vergelijk ze nooit als getal, want bouw `12` lijkt dan nieuwer dan release `1.2.3`.
 
 ### W5 · Alleen in de image wat op de Oradio draait (#14)
 
@@ -148,11 +148,12 @@ De overige punten uit de [codereview](<../Review Oradio4 opschoning van code en 
 
 ## Automatisch bouwen
 
-| Start                                                                              | Versie op de Oradio | Bestanden           |
-| ---------------------------------------------------------------------------------- | ------------------- | ------------------- |
-| Release of pre-release met tag `vX.Y.Z` op `main`                                  | `X.Y.Z`             | Bij de release      |
-| Met de hand: *Actions → Build image → Run workflow*, met een branch, tag of commit | `0.0.<runnummer>`   | 14 dagen bij de run |
-| Pull request die de bouw zelf wijzigt                                              | `0.0.<runnummer>`   | 14 dagen bij de run |
+| Start                                                                              | Versie op de Oradio | Bestanden                                                                   |
+| ---------------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------- |
+| Release of pre-release met tag `vX.Y.Z` op `main`                                  | `X.Y.Z`             | Bij de release                                                              |
+| Elke merge naar `main`                                                             | `<runnummer>`       | Vaste pagina *Latest build of main* onder *Releases*, tot de volgende merge |
+| Met de hand: *Actions → Build image → Run workflow*, met een branch, tag of commit | `<runnummer>`       | 14 dagen bij de run                                                         |
+| Pull request die de bouw zelf wijzigt                                              | `<runnummer>`       | 14 dagen bij de run                                                         |
 
 - **Release:** maak eerst een pre-release. Doe de acceptatietest met die image en haal daarna het vinkje *pre-release* weg. Er wordt dan niet opnieuw gebouwd. `tools/install` kijkt naar de hoogste tag en ziet een pre-release dus meteen als nieuwste.
 - **Met de hand** kan pas als de workflow op `main` staat.
@@ -344,7 +345,7 @@ sudo ab-update status
 - **Alleen gecommitte code komt in de image.** De scripts in `tools/build-image` worden wel rechtstreeks uit de werkmap gebruikt.
 - **Pakketten horen bij een image.** Maak de `.swu` opnieuw na elke nieuwe image.
 - **GitHub verbergt de tekst van een secret overal,** ook midden in een bestandsnaam, en geeft zo'n waarde niet door aan de volgende stap. Daarom staat in `PI_PASSWORD` een hash.
-- **Het nummer in `0.0.<runnummer>` loopt door over alle branches.** *Re-run* houdt hetzelfde nummer. Hernoem `build-image.yml` niet, want dan begint de teller opnieuw.
+- **Het runnummer loopt door over alle branches.** Tot en met bouw 12 stond er `0.0.` voor. *Re-run* houdt hetzelfde nummer. Hernoem `build-image.yml` niet, want dan begint de teller opnieuw.
 - **`rc.local` van Oradio is bewust verwijderd uit de image:** het zou slot A over de hele kaart kunnen laten groeien.
 - **`optimize_boot_time.sh` schrijft de `/boot/firmware`-regel in `fstab` met tabs.** Het script in het pakket houdt daar rekening mee.
 
