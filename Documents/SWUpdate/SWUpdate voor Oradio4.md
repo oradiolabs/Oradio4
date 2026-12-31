@@ -1,22 +1,24 @@
 # SWUpdate voor Oradio4
 
-Stand: 30 december 2026. Dit document beschrijft hoe een Oradio4 als image wordt gebouwd en bijgewerkt, wat bewezen is, en welke werkpakketten nog open staan. Elk werkpakket heeft een eigen issue; de voortgang staat daar, niet hier.
+Stand: 31 december 2026. Dit document beschrijft hoe een Oradio4 als image wordt gebouwd en bijgewerkt, wat bewezen is, en welke werkpakketten nog open staan. Elk werkpakket heeft een eigen issue; de voortgang staat daar, niet hier.
 
 ## Stand van zaken
 
 - Een Oradio4 krijgt één image met twee systeemkopieën (slot A en B). Een update is één ondertekend bestand (`.swu`) dat het andere slot in zijn geheel vervangt. De Oradio start het nieuwe slot eenmalig op proef en valt vanzelf terug als het niet goed draait.
-- GitHub Actions bouwt image en `.swu` in 6 tot 8 minuten (#46, pull request #47).
+- GitHub Actions bouwt image en `.swu` in 6 tot 8 minuten (#46, gemerged met #47). De nieuwste `main` staat altijd op een vaste pagina onder *Releases* (#68).
 - Op een 3A+ en een Zero 2 W werken bijwerken, goedkeuren en terugvallen na een crash. Dezelfde image doorstaat op beide borden de functionele test (39 van 39 controles).
 - Stroomuitval tijdens een update is op beide borden getest: de Oradio startte altijd weer zonder hulp (#48).
-- Nog te bewijzen: het publiceren bij een release, en een kaart van 16 GB.
+- Nog te bewijzen: het publiceren bij een release, en een kaart van 16 GB. Ook is `main` sinds #47 nog niet volledig functioneel getest; dat moet vóór de eerste pre-release (zie #77).
 - Er staan geen Oradio4's in het veld en er is nog geen release, dus er hoeft niets gemigreerd te worden. **Na de eerste uitlevering ligt de kaartindeling vast:** een update verandert de partities niet.
 
 ## Keuzes
 
+Welke updatemethodes zijn vergeleken, en waarom het deze werd, staat in [Afwegingen voor de Oradio4 updatemethode](<Afwegingen voor de Oradio4 updatemethode.md>).
+
 | Onderwerp                            | Keuze                                                                     | Waarom                                                                                                    | Status                               |
 | ------------------------------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------ |
 | Release                              | Eén ondertekend image; een update vervangt het andere slot in zijn geheel | Elke Oradio op een release is gelijk, terugvallen kan, bestand tegen stroomuitval (getest, W2)            | Beslist                              |
-| Hardware                             | Raspberry Pi 3A+ en Zero 2 W                                              | De 3A+ is de komende maanden out of stock. De Zero 2 W heeft vrijwel dezelfde chip en is wel beschikbaar. | Beslist                              |
+| Hardware                             | Raspberry Pi 3A+ en Zero 2 W, ook op Oradio3-hardware                     | De 3A+ is de komende maanden out of stock. De Zero 2 W heeft vrijwel dezelfde chip en is wel beschikbaar. | Beslist                              |
 | Updater                              | SWUpdate uit Debian, als losse aanroep; de daemon blijft uit              | Ondertekening en hardwarecontrole zitten erin                                                             | Beslist                              |
 | Wisselen tussen slots                | Tryboot van de Pi-firmware, zonder U-Boot                                 | Eenvoudig. Een eenmalige vlag: elke reset valt terug op het vastgelegde slot                              | Beslist                              |
 | Kernel                               | `autoboot.txt` met een bootpartitie per slot                              | Een nieuwe kernel komt met een release mee en kan net zo terugvallen. Alleen de firmware op p1 is gedeeld | Gebouwd en getest                    |
@@ -34,29 +36,30 @@ Stand: 30 december 2026. Dit document beschrijft hoe een Oradio4 als image wordt
 
 Van boven naar beneden in de voorgestelde volgorde. "Voor release" betekent: nodig voordat de eerste Oradio4 naar een klant gaat.
 
-| Nr  | Werkpakket                                       | Issue | Voor release | Wacht op               |
-| --- | ------------------------------------------------ | ----- | ------------ | ---------------------- |
-| W1  | Automatisch bouwen afronden                      | #46   | Ja           | -                      |
-| W2  | Stroomuitval en Zero 2 W testen (afgerond)       | #48   | Ja           | W1                     |
-| W3  | Alleen een gezonde versie goedkeuren             | #49   | Ja           | W1                     |
-| W4  | Oude, afgekeurde en verkeerde pakketten weigeren | #50   | Ja           | W1                     |
-| W5  | Alleen in de image wat op de Oradio draait       | #14   | Ja           | W1                     |
-| W6  | Pakketversies vastzetten                         | #51   | Ja           | W1                     |
-| W7  | Security                                         | #52   | Ja           | W1                     |
-| W8  | De image controleren in `oradiotest`             | #53   | Ja           | W4                     |
-| W9  | Bijwerken met een usb-stick                      | #3    | Ja           | W3, W4                 |
-| W10 | Bijwerken via internet en status naar RMS        | #54   | Besluit team | W3, W4                 |
-| W11 | Code snel op een testbord zetten                 | #55   | Nee          | W1                     |
-| W12 | Oude bouwwijze verwijderen                       | #44   | Nee          | W1, W2, W9 of W10, W11 |
-| W13 | MPD-bibliotheek bewaren na een update            | #56   | Nee          | W1                     |
-| W14 | Logging naar het journal                         | #57   | Nee          | W1                     |
-| W15 | Kaartindeling controleren                        | #58   | Ja           | W5, W6                 |
+| Nr  | Werkpakket                                       | Issue | Voor release | Wacht op                    |
+| --- | ------------------------------------------------ | ----- | ------------ | --------------------------- |
+| W1  | Automatisch bouwen (klaar, op publiceren na)     | #46   | Ja           | -                           |
+| W2  | Stroomuitval en Zero 2 W testen (afgerond)       | #48   | Ja           | W1                          |
+| W3  | Alleen een gezonde versie goedkeuren             | #49   | Ja           | W1                          |
+| W4  | Oude, afgekeurde en verkeerde pakketten weigeren | #50   | Ja           | W1                          |
+| W5  | Alleen in de image wat op de Oradio draait       | #14   | Ja           | W1                          |
+| W6  | Pakketversies vastzetten                         | #51   | Ja           | W1                          |
+| W7  | Security                                         | #52   | Ja           | W1                          |
+| W8  | De image controleren in `oradiotest`             | #53   | Ja           | W4                          |
+| W9  | Bijwerken met een usb-stick                      | #3    | Ja           | W3, W4                      |
+| W10 | Bijwerken via internet en status naar RMS        | #54   | Besluit team | W3, W4                      |
+| W11 | Code snel op een testbord zetten                 | #55   | Nee          | W1                          |
+| W12 | Oude bouwwijze verwijderen                       | #44   | Nee          | W1, W2, W9 of W10, W11, W16 |
+| W13 | MPD-bibliotheek bewaren na een update            | #56   | Nee          | W1                          |
+| W14 | Logging naar het journal                         | #57   | Nee          | W1                          |
+| W15 | Kaartindeling controleren                        | #58   | Ja           | W5, W6                      |
+| W16 | Functionele test voor updaten en terugvallen     | #78   | Ja           | W3, W4                      |
 
 ### W1 · Automatisch bouwen afronden (#46)
 
 - Getest op een 3A+ en een Zero 2 W; zie *Wat is bewezen*.
-- Pull request #47 laten reviewen en mergen. Is `tools/install` in de review nog veranderd, dan ook `install` op oradiolabs.nl opnieuw plaatsen.
-- Bij de eerste pre-release controleren of de bestanden bij de release komen. Die stap (*publish*) heeft nog nooit gedraaid.
+- Gemerged op 31 december 2026 (#47). Testbouwen heten nu naar hun runnummer, en `main` heeft een vaste pagina (#68).
+- Nog te doen: bij de eerste pre-release controleren of de bestanden bij de release komen. Die stap (*publish*) heeft nog nooit gedraaid. De vergelijkbare stap voor de vaste pagina werkt.
 
 ### W2 · Stroomuitval en Zero 2 W testen (#48)
 
@@ -75,6 +78,8 @@ Niet getest: stroomuitval tijdens het downloaden (hoort bij W10) en een kaart va
 
 - Nu wordt een oudere versie geaccepteerd en een afgekeurde versie niet onthouden, en staat de hardware vast op `oradio-ab:1.0`.
 - Straks: alleen nieuwere versies, een afgekeurde versie niet opnieuw installeren (`failed_version`), en `/etc/hwrevision` uit `/proc/device-tree/model`.
+- Elk pakket geldt voor de 3A+ én de Zero 2 W. Vergelijk het model zonder de revisie, anders weigert een latere serie van dezelfde Pi elke update.
+- De controle kijkt alleen naar de Pi en laat dus ook Oradio3-hardware toe. Dat moet zo blijven. Krijgt Oradio4 een andere printplaat, dan moet de software die zelf herkennen.
 - Een versie met punten is een release: alleen een nieuwere wordt geaccepteerd. Een versie zonder punten (het runnummer) is een testbouw: een gewone Oradio weigert die altijd, een testbord accepteert hem altijd. Vergelijk ze nooit als getal, want bouw `12` lijkt dan nieuwer dan release `1.2.3`.
 
 ### W5 · Alleen in de image wat op de Oradio draait (#14)
@@ -118,10 +123,14 @@ Niet getest: stroomuitval tijdens het downloaden (hoort bij W10) en een kaart va
 
 Op de image staat geen Git. Voor een kleine wijziging in `Main/` is bouwen en installeren (ongeveer 10 minuten) te traag.
 
+- Met de hand kan het al: kopieer de bestanden via SFTP (WinSCP, FileZilla, Cyberduck of `scp`) en herstart `oradio.service`. Na een update zijn de wijzigingen weg.
+- Het script voegt vooral toe dat zichtbaar is dat de Oradio niet meer precies zijn image draait. Het moet ook `module_test/` kunnen kopiëren, want dat gaat met W5 uit de image.
+
 ### W12 · Oude bouwwijze verwijderen (#44)
 
 - Besloten; zie *Oude en nieuwe bouwwijze*.
 - De installatieblokkade in `tools/install` verdwijnt mee; #4 is daarom gesloten.
+- Een Oradio op een gewone kaart moet dan één keer opnieuw geschreven worden: een `.swu` werkt daar niet.
 - `tools/RMS_Commands.md` verhuist naar `Documents/`: het is uitleg en geen gereedschap. De updateopdracht erin vervalt; de opdrachten voor `USB_sync.sh` blijven alleen als dat script blijft (W5).
 
 ### W13 · MPD-bibliotheek bewaren na een update (#56)
@@ -142,6 +151,12 @@ Op de image staat geen Git. Voor een kleine wijziging in `Main/` is bouwen en in
 - Controleer met de image voor de release of elke partitie groot genoeg is, ook voor het journal (W14) en een updatebestand op `/data` (W10).
 - Test op een echte kaart van 16 GB en op het type kaart dat meegeleverd wordt.
 
+### W16 · Functionele test voor updaten en terugvallen (#78)
+
+- Updaten en terugvallen zijn met de hand getest (W2). `oradiotest` heeft er nog geen test voor, terwijl elke wijziging volgens onze werkwijze een functionele test hoort te hebben.
+- Te testen: een goede update wordt goedgekeurd en behoudt wifi, volume en SSH-sleutel; een vreemde handtekening wordt geweigerd; een versie die crasht valt terug.
+- Nodig vóór W12, want daarna is er geen andere manier om bij te werken.
+
 ### Buiten dit document
 
 De overige punten uit de [codereview](<../Review Oradio4 opschoning van code en scripts.md>) gaan over code in `Main/` en staan los van SWUpdate: NetworkManager (#61), shellregels (#62), testmenu's (#63), toestandsmachine (#64) en herstellagen (#65).
@@ -156,7 +171,8 @@ De overige punten uit de [codereview](<../Review Oradio4 opschoning van code en 
 | Pull request die de bouw zelf wijzigt                                              | `<runnummer>`       | 14 dagen bij de run                                                         |
 
 - **Release:** maak eerst een pre-release. Doe de acceptatietest met die image en haal daarna het vinkje *pre-release* weg. Er wordt dan niet opnieuw gebouwd. `tools/install` kijkt naar de hoogste tag en ziet een pre-release dus meteen als nieuwste.
-- **Met de hand** kan pas als de workflow op `main` staat.
+- **Vaste pagina:** <https://github.com/oradiolabs/Oradio4/releases/tag/main-build>. Bijwerken kan rechtstreeks met `sudo ab-update install https://github.com/oradiolabs/Oradio4/releases/download/main-build/oradio4-main.swu`. Iedereen kan deze bestanden downloaden, ook zonder account (zie W7).
+- **Versienaam:** alleen een tag `vX.Y.Z` is een release. De tag `main-build` telt niet mee (#72).
 - **Instellingen op GitHub:** secrets `PI_PASSWORD` en `SWU_SIGNING_KEY`, en variable `SWU_SIGNING_CERT`. `PI_PASSWORD` is de hash van het wachtwoord, gemaakt met `openssl passwd -6`.
 - **Ondertekenen gebeurt in een aparte stap.** De bouw voert code van de gekozen branch uit als root en krijgt daarom de sleutel niet.
 
@@ -225,12 +241,13 @@ De nieuwe bouwwijze is geen tweede installatie: ze draait hetzelfde `oradio_inst
 | Bijwerken                           | Alles opnieuw installeren     | `.swu` in het andere slot, met terugval          |
 | Een branch testen                   | Tot een half uur installeren  | 6 tot 8 minuten bouwen en 3,5 minuut installeren |
 
+- **`oradio_install.sh` stopt op iets anders dan Raspberry Pi OS Lite (64-bit)** (#72). De 32-bitversie en de versie met bureaublad lijken te werken, maar geven foutmeldingen in de functionele test.
 - **Op een A/B-image weigert `tools/install`:** `logging` is daar een aparte mount, waardoor de oude software verdwijnt en de nieuwe niet op zijn plek komt.
 - **`install` op oradiolabs.nl is een losse kopie,** en de updateopdracht van RMS gebruikt die. Verandert `tools/install`, plaats hem dan opnieuw op de site.
 
 **Weg als de oude verdwijnt (W12), ongeveer 1.700 regels:** `tools/install` met de kopie op de site, `cleanup_old_versions.sh`, `rc.local`, en in `oradio_install.sh` het deel voor herstarten en doorgaan (`--continue`). De rest van `oradio_install.sh` en `optimize_boot_time.sh` blijft als bouwscript.
 
-**Voorstel voor de voorwaarden:** er is een eerste pre-release goed gebouwd, stroomuitval en de Zero 2 W zijn getest (W2, gedaan), code komt snel op een testbord (W11), en bijwerken kan via usb (W9) of internet (W10). Tot die tijd in `tools/install` en `cleanup_old_versions.sh` alleen nog fouten herstellen.
+**Voorstel voor de voorwaarden:** er is een eerste pre-release goed gebouwd, stroomuitval en de Zero 2 W zijn getest (W2, gedaan), code komt snel op een testbord (W11), bijwerken kan via usb (W9) of internet (W10), en er is een functionele test voor updaten (W16). Tot die tijd in `tools/install` en `cleanup_old_versions.sh` alleen nog fouten herstellen.
 
 ## Wat is bewezen
 
@@ -268,6 +285,8 @@ Eerdere functionele tests met een afkeuring, allebei geslaagd bij de herhaling:
 
 - 3A+, bouw 0.0.5: 38 van 39. Bij WEB-02 (wifi instellen via de portal) stond de verbinding niet op tijd in het log.
 - Zero 2 W, bouw 0.0.8: 36 van 39, met een usb-hub ertussen. De stick werd niet of te laat herkend (LOG-02, USB-04) en de lichtsensor was niet goed afgedekt (LGT-01). Zonder hub 39 van 39.
+
+Op 31 december 2026 is een 3A+ van bouw 0.0.8 bijgewerkt naar bouw 14, rechtstreeks vanaf de vaste pagina.
 
 ### Stroomuitval tijdens een update
 
@@ -319,6 +338,9 @@ De eerste release gaat pas uit als elke controle op een echte 3A+ én een echte 
 ## Lokaal bouwen en testen
 
 Werk in WSL2 in een Linux-map, hier `~/abtest`, niet onder `/mnt`. In `~/abtest/keys` staan `swu-private.pem` (nooit in Git) en `swu-cert.pem`. Ontbreken ze, dan maakt het script nieuwe sleutels, en die passen niet bij die op GitHub.
+
+- **Je eigen branch:** laat `--ref main` weg. Dan bouwt het script de laatste commit van de branch waar je op staat. Pushen hoeft niet.
+- **macOS:** de bouw gebruikt onderdelen van Linux en werkt daar niet rechtstreeks. Bouw via GitHub; een kaart schrijven en een update installeren kan wel vanaf een Mac.
 
 ```
 cd ~/abtest
