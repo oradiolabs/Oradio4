@@ -132,10 +132,11 @@ def test_repeat_a_step():
     oradio = FakeOradio(["→ StatePlay"])
     [r] = testcases.execute([case(restart)], FakeTester("h", "j"), oradio)
     assert r["status"] == PASSED and oradio.restart_waits == 2 and oradio.log_reads == 2
-    # The checks in code keep j/n/q: h is no answer there
-    tester = FakeTester("h", "j")
+    # A question without repeat: h is no answer there, and the tester reads why
+    tester = FakeTester("h", "x", "j")
     assert tester.judge("Klopt dit?").yes
-    assert ">> Klopt dit? [j/n/q] " in tester.screen and "   Antwoord met j, n of q." in tester.screen
+    assert tester.screen.count(">> Klopt dit? [j/n/q] ") == 3 and "   Antwoord met j, n of q." in tester.screen
+    assert any(line.startswith("   Herhalen is hier niet nodig") for line in tester.screen)
 
 
 @pytest.mark.check("TST-18")

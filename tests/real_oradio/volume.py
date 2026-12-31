@@ -126,7 +126,8 @@ class Volume(Check):
     def check_volume(self):
         """Does the volume follow the knob? The tester turns the knob down and up once; the
         script follows the knob (ADC) and the set volume (mixer) live and stops by itself as
-        soon as the volume has followed the knob in both directions, within a maximum waiting time."""
+        soon as the volume has followed the knob in both directions, within a maximum waiting time.
+        With h the tester turns the knob again: only the last measurement counts."""
         try:
             limits = self.volume_limits()
         except ValueError as e:
@@ -134,17 +135,21 @@ class Volume(Check):
             return
         v = {**self.cfg["volume"], **limits}
         self.ask("Druk op Play en wacht tot je muziek hoort. Druk dan op Enter")
-        print("Draai de volumeknop een keer flink zachter en weer harder (of andersom)")
-        watch, followed = self.watch_knob(v)
-        if followed:
-            print("  volume volgt de knop, je kunt stoppen met draaien")
-        else:
-            print(f"  geen goede volumeverandering gezien binnen {int(float(v['timeout_s']))} s")
+        while True:
+            print("Draai de volumeknop een keer flink zachter en weer harder (of andersom)")
+            watch, followed = self.watch_knob(v)
+            if followed:
+                print("  volume volgt de knop, je kunt stoppen met draaien")
+            else:
+                print(f"  geen goede volumeverandering gezien binnen {int(float(v['timeout_s']))} s;"
+                      " antwoord h om het opnieuw te doen")
+            heard = self.judge_or_repeat("Volgde het hoorbare volume de knop, zonder vervorming?")
+            if heard is not None:
+                break
         _, errors, measured = self.volume_follows(watch.points, v)
         missing = watch.missing_directions()
         if missing:
             errors.insert(0, missing)
-        heard = self.judge("Volgde het hoorbare volume de knop, zonder vervorming?")
         evidence = {"metingen": len(watch.points), "zachter_gezien": watch.down, "harder_gezien": watch.up,
                     "gehoord": heard, "grenzen_uit_main": limits, **measured}
         if measured["metingen_geldig"] < 5:

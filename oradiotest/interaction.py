@@ -21,15 +21,17 @@ Created on December 9, 2026
     questions and the same status lines. The texts are in Dutch, for the testers:
 
         >> Druk KORT na elkaar op Play, 1, 2, 3 en Stop ... en druk op Enter
-        >> Brandde bij elke knop de juiste led? [j/n/q] n
+        >> Brandde bij elke knop de juiste led? [j/n/h/q] n
            Wat zag je? Led 3 bleef uit
            GitHub-issue (bijv. #123, Enter = geen): #57
         AFGEKEURD  BTN-01  06 Knoppen — led of muziek niet in orde
                    Led 3 bleef uit
 
     Answers: j = yes, n = no, q = stop (like Ctrl-C). In a verdict, 'n' goes on to ask what the
-    tester saw and for a GitHub issue; both go into the report. The question of a step from the
-    catalogue also takes h = herhaal: the step is done again (oradiotest/testcases.py).
+    tester saw and for a GitHub issue; both go into the report. A question about something the
+    tester does or notices at one moment also takes h = herhaal: that part is done again. That
+    goes for every step from the catalogue (oradiotest/testcases.py) and for the checks in code
+    that ask with Check.judge_or_repeat().
     In the regression test the tests ask no questions: the mocks do the work there.
 """
 
@@ -100,18 +102,22 @@ class ConsoleInteraction:
 
     def judge(self, text: str = "Klopt dit?", repeat: bool = False) -> Answer:
         """A verdict on the Oradio: j = passed, n = rejected, with what the tester saw and an issue.
-        With repeat (a step from the catalogue) also h: the tester wants to do the step again."""
-        if not repeat:
-            return Answer(PASSED) if self.yes_no(text) else self.follow_up()
+        With repeat also h: the tester wants to do the step again. Without it there is nothing to
+        do again (what the question is about stays there to look at), and h says so."""
         while True:
-            answer = self.ask(f"{text} [j/n/h/q]").lower()
+            answer = self.ask(f"{text} [{'j/n/h/q' if repeat else 'j/n/q'}]").lower()
             if answer in ("j", "ja", "y"):
                 return Answer(PASSED)
             if answer in ("n", "nee"):
                 return self.follow_up()
-            if answer in REPEAT_ANSWERS:
+            if answer in REPEAT_ANSWERS and repeat:
                 return Answer(REPEAT)
-            self._out("   Antwoord met j, n, h (herhaal de stap) of q.")
+            if answer in REPEAT_ANSWERS:
+                self._out("   Herhalen is hier niet nodig: kijk of luister gerust nog een keer en antwoord dan met j, n of q.")
+            elif repeat:
+                self._out("   Antwoord met j, n, h (herhaal de stap) of q.")
+            else:
+                self._out("   Antwoord met j, n of q.")
 
     def follow_up(self) -> Answer:
         """After a verdict that rejects (n, or a wrong choice): what the tester saw and an issue."""

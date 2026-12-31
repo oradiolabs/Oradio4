@@ -36,3 +36,4 @@ TST-33: 'Op de Oradio: alleen een gewone hostnaam gaat naar de opzoeking via Win
 TST-34: 'De suites: elke suite in oradiotest/suites.py heeft een runner en checks, één suite op de simulatie'
 TST-35: 'Logs: elk patroon (afkeuren of bekend) heeft een reden en staat er één keer; het rapport telt de bekende die voorkwamen'
 TST-36: README's kloppen met de code
+TST-37: 'Op de Oradio: h doet knoppen, volume, lichtsensor, fase en webinterface opnieuw; alleen de laatste keer telt'

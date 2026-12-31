@@ -238,7 +238,7 @@ of the log line in `Main/` later (`# logcontract: usb_absent`), so the tests can
 All checks on the Oradio ask and show in the same way (`oradiotest/interaction.py`), in Dutch:
 
 ```
->> Brandde bij elke knop de juiste led? [j/n/q] n
+>> Brandde bij elke knop de juiste led? [j/n/h/q] n
    Wat zag je? led 3 bleef uit
    GitHub-issue (bijv. #123, Enter = geen): #57
 AFGEKEURD  BTN-01  06 Knoppen — led of muziek niet in orde
@@ -246,10 +246,12 @@ AFGEKEURD  BTN-01  06 Knoppen — led of muziek niet in orde
 ```
 
 - **j** = yes, **n** = no, **q** = stop (like Ctrl-C).
-- At the question of a step from the catalogue, also **h** = herhaal: the whole step is done
-  again (with its restart, action and log), as often as needed. Only the last answer counts, and
-  the report shows the step once. SPK-02 (phase) has h as well, to play the tones again; the
-  other checks in code keep j/n/q.
+- At a question about something you do or notice at one moment, also **h** = herhaal: that part
+  is done again, as often as needed. Only the last time counts, also for the log and the
+  measurements, and the report shows it once. This goes for every step from the catalogue (with
+  its restart, action and log) and for the buttons, the volume knob, the light sensor, the phase
+  of the speakers and the web interface (only the part on the phone). The other questions keep
+  j/n/q: what they ask about stays there, so look or listen again before you answer.
 - In a verdict on the Oradio, **n** goes on to ask what the tester saw and for a GitHub issue;
   both go into the report (Excel columns Actual and GitHub Issue).
 - There is no "not applicable" answer: a check that does not fit does not belong in the run.
