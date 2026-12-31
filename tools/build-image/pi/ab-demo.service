@@ -1,0 +1,10 @@
+[Unit]
+Description=Demo application for a Pi without Oradio hardware
+
+[Service]
+ExecStart=/usr/local/sbin/ab-demo
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+#!/bin/bash
+# Creates the volume controls once (as oradio_install.sh does on a running Pi).
+# Their state is then in /var/lib/alsa/asound.state, on /data, so it survives updates.
+STATE=/var/lib/alsa/asound.state
+if grep -q VolumeMPD "$STATE" 2>/dev/null && grep -q VolumeSysSound "$STATE"; then exit 0; fi
+for _ in $(seq 1 20); do grep -q DigiAMP /proc/asound/cards 2>/dev/null && break; sleep 0.5; done
+grep -q DigiAMP /proc/asound/cards 2>/dev/null || { echo "ab-sound: no DigiAMP+, skipped"; exit 0; }
+SINK=$(sed -n 's/^SYSTEM_SOUND_SINK=//p' /home/pi/Oradio4/constants.env)
+amixer -c DigiAMP cset name="Digital Playback Volume" 120
+aplay -D MPD_in /dev/zero -f FLOAT_LE -c 2 -r 44100 -d 1
+aplay -D "$SINK" /dev/zero -f FLOAT_LE -c 2 -r 44100 -d 1
+alsactl store && sync
+echo "ab-sound: volume controls created"
+exit 0

@@ -751,11 +751,9 @@ write_boot_dropin avahi-daemon.service '[Service]
 IOSchedulingClass=idle
 Nice=10'
 
-# The thing the user is actually waiting for
-write_boot_dropin oradio.service '[Service]
-Nice=-5
-IOSchedulingClass=best-effort
-IOSchedulingPriority=0'
+# The priority of oradio.service, the thing the user is actually waiting for, is
+# set in oradio.service.template: on a fresh card that unit does not exist yet
+# when this script runs, so a drop-in written from here would be skipped.
 
 # ------------------------------------------
 # NetworkManager: skip the netplan round-trip

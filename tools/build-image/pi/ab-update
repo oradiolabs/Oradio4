@@ -1,0 +1,164 @@
+#!/bin/bash
+# ab-update - A/B updates with SWUpdate and the Raspberry Pi firmware (tryboot)
+#
+#   ab-update status
+#   ab-update install FILE.swu | http(s)://.../FILE.swu
+#   ab-update usb        install the .swu from the root of a usb stick
+#   ab-update commit     make the running slot the default by hand
+#   ab-update check      (by ab-check.service at every boot)
+set -uo pipefail
+
+DISK=${AB_DISK:-/dev/mmcblk0p}                       # partition = $DISK + number
+DT=${AB_DT:-/proc/device-tree/chosen/bootloader}
+CONF=${AB_CONF:-/etc/oradio-ab}
+CONTROL=${AB_CONTROL:-/control}
+DATA=${AB_DATA:-/data}/ab
+RUN=${AB_RUN:-/run}
+ROOTDEV=${AB_ROOTDEV:-$(findmnt -n -o SOURCE /)}
+STABLE=${AB_STABLE:-30}                              # the service must keep running this long (s)
+MAX_WAIT=${AB_MAX_WAIT:-180}                         # after this the version counts as failed (s)
+
+log() { mkdir -p "$DATA"; echo "$(date '+%F %T') $*" | tee -a "$DATA/log.txt"; sync; }
+stop() { echo "ERROR: $*" >&2; exit 1; }
+need_root() { [ "$(id -u)" = 0 ] || stop "run this with sudo"; }
+dt() { [ -e "$DT/$1" ] && printf '%d' "0x$(od -v -An -t x1 "$DT/$1" | tr -d ' \n')"; }
+
+part=$(dt partition); try=$(dt tryboot)
+case $part in
+  2) slot=A; root=5; target=B; target_boot=3 ;;
+  3) slot=B; root=6; target=A; target_boot=2 ;;
+  *) stop "unknown boot partition '${part:-missing}'" ;;
+esac
+version=$(cat "$CONF/version" 2>/dev/null || echo unknown)
+
+control_open()  { mountpoint -q "$CONTROL" || mount "$CONTROL" >/dev/null || stop "cannot mount $CONTROL"; }
+control_close() { sync; umount "$CONTROL"; }
+default_partition() { control_open; sed -n 's/^boot_partition=//p' "$CONTROL/autoboot.txt" | head -n 1; control_close; }
+
+commit_slot() {
+  control_open
+  printf '[all]\ntryboot_a_b=1\nboot_partition=%s\n[tryboot]\nboot_partition=%s\n' \
+    "$part" "$target_boot" > "$CONTROL/autoboot.new" &&
+    sync && mv -f "$CONTROL/autoboot.new" "$CONTROL/autoboot.txt"
+  local rc=$?
+  control_close
+  return $rc
+}
+
+# Seconds since boot. Not $SECONDS or date: the Pi has no clock, so the time jumps by
+# days as soon as the network supplies the right time, in the middle of the check.
+uptime_s() { local u; read -r u _ < /proc/uptime; echo "${u%%.*}"; }
+
+# Healthy = the service in $CONF/service runs for $STABLE seconds with the same PID
+healthy() {
+  local unit pid now previous='' since=0 begin; begin=$(uptime_s)
+  unit=$(cat "$CONF/service") || return 1
+  while now=$(uptime_s); [ $((now - begin)) -lt "$MAX_WAIT" ]; do
+    pid=$(systemctl show -p MainPID --value "$unit")
+    if systemctl is-active -q "$unit" && [ "${pid:-0}" != 0 ]; then
+      if [ "$pid" != "$previous" ]; then previous=$pid; since=$now; fi
+      if [ $((now - since)) -ge "$STABLE" ]; then return 0; fi
+    else
+      previous=''
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+check_boot() {
+  log "START slot=$slot version=$version tryboot=$try"
+  if [ "$try" != 1 ]; then
+    if [ -e "$DATA/attempt" ]; then
+      log "FALLBACK: the update was not approved; slot $slot (version $version) stays active"
+      rm -f "$DATA/attempt"
+    fi
+    return 0
+  fi
+  if healthy && commit_slot; then
+    rm -f "$DATA/attempt"
+    log "APPROVED: slot $slot (version $version) is now the default"
+  else
+    log "REJECTED: $(cat "$CONF/service" 2>/dev/null) is not running stably; back to slot $target"
+    systemctl reboot
+  fi
+}
+
+# While installing, only little unwritten data may be in memory. Otherwise Linux writes
+# hundreds of MBs at once at the end of every step, and the music stutters.
+VM=${AB_VM:-/proc/sys/vm}
+gentle_writes() {
+  vm_ratio=$(cat "$VM/dirty_ratio"); vm_background=$(cat "$VM/dirty_background_ratio")
+  echo 4194304 > "$VM/dirty_background_bytes" && echo 16777216 > "$VM/dirty_bytes"
+}
+normal_writes() {
+  [ -n "${vm_ratio:-}" ] || return 0
+  [ "$vm_ratio" = 0 ] || echo "$vm_ratio" > "$VM/dirty_ratio"
+  [ "$vm_background" = 0 ] || echo "$vm_background" > "$VM/dirty_background_ratio"
+}
+
+install_update() {
+  local source=$1 rc letter=${target,,}
+  need_root
+  exec 9> "$RUN/ab-update.lock"; flock -n 9 || stop "an update is already running"
+  # once approved, the running slot is the default and the other one is free, also without a reboot
+  if [ "$(default_partition)" != "$part" ]; then
+    [ "$try" = 0 ] || stop "version $version is not approved yet; wait a moment and try again"
+    stop "the active slot is not the default slot; reboot first"
+  fi
+  [ "$ROOTDEV" = "$DISK$root" ] || stop "rootfs $ROOTDEV does not belong to slot $slot"
+
+  local options=(-M -m -k "$CONF/swu-cert.pem" -H "oradio-ab:1.0" -e "stable,slot-$letter")
+  case $source in
+    http://*|https://*) options+=(-d "-u $source -r 3 -w 10") ;;
+    *) [ -f "$source" ] || stop "file not found: $source"
+       options+=(-i "$source") ;;
+  esac
+  log "INSTALL in slot $target: $source"
+  local bar=''
+  trap '[ -z "$bar" ] || kill "$bar" 2>/dev/null; normal_writes; log "INTERRUPTED: installation in slot $target not finished; slot $slot stays active"; exit 130' INT TERM HUP
+  local low_prio=(nice -n 15 ionice -c 3)
+  gentle_writes
+  # on a terminal: progress bar, with the messages of swupdate kept apart; otherwise show everything
+  if [ -t 1 ] && command -v swupdate-progress >/dev/null; then
+    swupdate-progress -w 9>&- & bar=$!
+    "${low_prio[@]}" swupdate "${options[@]}" > "$RUN/ab-update.out" 2>&1; rc=$?
+    trap '' INT TERM HUP
+    sleep 1; kill "$bar" 2>/dev/null; wait "$bar" 2>/dev/null; echo
+    if [ $rc -ne 0 ]; then grep -E 'ERROR|rror' "$RUN/ab-update.out"; fi
+  else
+    "${low_prio[@]}" swupdate "${options[@]}"; rc=$?
+    trap '' INT TERM HUP
+  fi
+  normal_writes
+  if [ $rc -ne 0 ]; then log "REFUSED or failed (swupdate returned $rc); slot $slot stays active"; exit 1; fi
+  echo "$target" > "$DATA/attempt"
+  log "INSTALLED; rebooting once into slot $target"
+  reboot "0 tryboot"
+}
+
+usb() {
+  need_root
+  # Oradio mounts a stick itself on /media/oradio; otherwise we do it here, read-only
+  local m=${AB_USB:-/media/oradio} d found=()
+  if ! mountpoint -q "$m"; then
+    m=$RUN/ab-usb; mkdir -p "$m"
+    for d in /dev/sd?1 /dev/sd?; do
+      [ -b "$d" ] && mount -o ro "$d" "$m" 2>/dev/null && break
+    done
+    mountpoint -q "$m" || stop "no readable usb stick found"
+    trap 'umount "$RUN/ab-usb"' EXIT
+  fi
+  mapfile -t found < <(find "$m" -maxdepth 1 -iname '*.swu' ! -name '._*')
+  [ ${#found[@]} -eq 1 ] || stop "expected exactly 1 .swu in the root of the stick, found: ${#found[@]}"
+  install_update "${found[0]}"
+}
+
+case ${1:-status} in
+  status)  need_root; echo "slot=$slot version=$version tryboot=$try default_partition=$(default_partition)"; tail -n 8 "$DATA/log.txt" 2>/dev/null ;;
+  install) [ -n "${2:-}" ] || stop "give a file or url"; install_update "$2" ;;
+  usb)     usb ;;
+  commit)  need_root; commit_slot && log "COMMITTED by hand: slot $slot (version $version)" ;;
+  check)   need_root; check_boot ;;
+  *)       sed -n '2,8p' "$0"; exit 1 ;;
+esac

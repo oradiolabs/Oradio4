@@ -25,6 +25,8 @@ the response as raw text, and those two characters do not survive that; single q
 - Runs as its own systemd unit, so it is not stopped when the install script stops the Oradio
   service.
 - The Oradio reboots one or more times during the install.
+- Not for an Oradio that runs an A/B image (see *Images* in the [README](../README.md)): there the
+  install script stops without changing anything. Update it with `sudo ab-update install`.
 
 ```
 sudo systemd-run --unit=oradio-install --collect --on-active=60s --uid=pi --gid=pi /usr/bin/bash -c 'curl -fsSL --retry 3 --retry-delay 5 --max-time 120 -o /tmp/oradio-install.sh https://oradiolabs.nl/Oradio4/install && bash -n /tmp/oradio-install.sh && exec bash /tmp/oradio-install.sh <TAG>'

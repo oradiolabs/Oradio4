@@ -44,12 +44,13 @@ StartLimitBurst=2
 # Long-running process; systemd considers the unit started once ExecStart forks.
 Type=simple
 
-# Scheduling priority is applied by optimize_boot_time.sh as a drop-in at
-# /etc/systemd/system/oradio.service.d/oradio-sched.conf:
-#   [Service]
-#   Nice=-5
-#   IOSchedulingClass=best-effort
-#   IOSchedulingPriority=0
+# Scheduling priority. Oradio is what the user is actually waiting for, and past
+# basic.target the boot is I/O bound: several services contend for one SD card.
+# Set here rather than as a drop-in written by optimize_boot_time.sh: that script
+# runs before this unit is installed, so on a fresh card the drop-in was skipped.
+Nice=-5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=0
 
 # Log file permissions applied when the logfile is CREATED. 0002 yields -rw-rw-r-- (0664).
 UMask=0002

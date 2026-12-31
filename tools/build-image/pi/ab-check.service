@@ -1,0 +1,11 @@
+[Unit]
+Description=A/B: approve a new version or fall back
+Wants=ab-disk.service
+After=ab-disk.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/ab-update check
+
+[Install]
+WantedBy=basic.target
