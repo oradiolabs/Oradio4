@@ -23,7 +23,9 @@ Created on December 9, 2026
     most RESTART_WITHIN_S) and reads only the log of that boot.
 
     A step with 'log' or 'actie' and without 'vraag' is judged by the test itself; the tester only
-    does what 'doe' says. With 'vraag' as well, both must be right. In all texts, {serienummer} and
+    does what 'doe' says. With 'vraag' as well, both must be right. At the question the tester can
+    answer h (herhaal): the whole step is done again, with its herstart, actie and log, and only the
+    last try counts; the report shows the step once. No limit to the number of repeats. In all texts, {serienummer} and
     {softwareversie} (as the test read them from the Oradio) and {testwifi} (from the config) are
     filled in.
 """
@@ -47,8 +49,9 @@ class StepInteraction(Protocol):
     def ask(self, text: str) -> str:
         """An instruction; the answer (Enter). q stops the run (StopRequested)."""
 
-    def judge(self, text: str = "Klopt dit?") -> Answer:
-        """A verdict by the tester: j or n, with n what they saw and an issue."""
+    def judge(self, text: str = "Klopt dit?", repeat: bool = False) -> Answer:
+        """A verdict by the tester: j or n, with n what they saw and an issue; with repeat also h
+        (Answer.repeat: do the step again)."""
 
     def status(self, status: str, check_id: str, title: str, reason: str = "", remark: str = "") -> None:
         """Show the outcome of a test case."""
@@ -90,27 +93,32 @@ def _indented(header: str, text: str) -> str:
 
 
 def _step(step: dict, interaction: StepInteraction, oradio: StepOradio | None, values: dict) -> dict:
-    """One step: what the test checks itself (actie, log) and what the tester judges (vraag)."""
+    """One step: what the test checks itself (actie, log) and what the tester judges (vraag).
+    With h at the question the whole step is done again; only the last try counts."""
     do, expected = _fill_in(step["doe"], values), _fill_in(step["verwacht"], values)
-    outcome: dict[str, Any] = {"doe": do, "verwacht": expected, "status": PASSED, "opmerking": "", "issue": "",
-                               "bewijs": {}}
-    interaction.say(_indented("   ", do))
-    interaction.say(_indented("   Verwacht: ", expected))
     automatic = "log" in step or "actie" in step or bool(step.get("herstart"))
-    if automatic and oradio is None:
-        outcome.update(status=INCOMPLETE, opmerking="geen Oradio: deze stap controleert de test zelf")
+    while True:
+        outcome: dict[str, Any] = {"doe": do, "verwacht": expected, "status": PASSED, "opmerking": "",
+                                   "issue": "", "bewijs": {}}
+        interaction.say(_indented("   ", do))
+        interaction.say(_indented("   Verwacht: ", expected))
+        if automatic and oradio is None:
+            outcome.update(status=INCOMPLETE, opmerking="geen Oradio: deze stap controleert de test zelf")
+            return outcome
+        reasons: list[str] = []
+        if automatic and oradio is not None:   # not None: checked above
+            reasons += _automatic_part(step, interaction, oradio, values, outcome["bewijs"])
+        if "vraag" in step or not automatic:
+            answer = interaction.judge(_fill_in(step.get("vraag", "Klopt dit?"), values), repeat=True)
+            if answer.repeat:
+                interaction.say("   De stap nog een keer:")
+                continue
+            if not answer.yes:
+                reasons.append(answer.remark or "tester: nee")
+                outcome["issue"] = answer.issue
+        if reasons:
+            outcome.update(status=REJECTED, opmerking="; ".join(reasons))
         return outcome
-    reasons: list[str] = []
-    if automatic and oradio is not None:   # not None: checked above
-        reasons += _automatic_part(step, interaction, oradio, values, outcome["bewijs"])
-    if "vraag" in step or not automatic:
-        answer = interaction.judge(_fill_in(step.get("vraag", "Klopt dit?"), values))
-        if not answer.yes:
-            reasons.append(answer.remark or "tester: nee")
-            outcome["issue"] = answer.issue
-    if reasons:
-        outcome.update(status=REJECTED, opmerking="; ".join(reasons))
-    return outcome
 
 
 def _automatic_part(step: dict, interaction: StepInteraction, oradio: StepOradio, values: dict, evidence: dict) -> list[str]:
