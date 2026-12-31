@@ -8,7 +8,7 @@ Stand: 31 december 2026. Dit document beschrijft hoe een Oradio4 als image wordt
 - GitHub Actions bouwt image en `.swu` in 6 tot 8 minuten (#46, gemerged met #47). De nieuwste `main` staat altijd op een vaste pagina onder *Releases* (#68).
 - Op een 3A+ en een Zero 2 W werken bijwerken, goedkeuren en terugvallen na een crash. Dezelfde image doorstaat op beide borden de functionele test (39 van 39 controles).
 - Stroomuitval tijdens een update is op beide borden getest: de Oradio startte altijd weer zonder hulp (#48).
-- Nog te bewijzen: het publiceren bij een release, en een kaart van 16 GB. Ook is `main` sinds #47 nog niet volledig functioneel getest; dat moet vóór de eerste pre-release (zie #77).
+- Nog te bewijzen: het publiceren bij een release, en een kaart van 16 GB. Ook moet een tester `main` nog volledig functioneel testen, op beide borden en met webradio; dat moet vóór de eerste pre-release (zie #77).
 - Er staan geen Oradio4's in het veld en er is nog geen release, dus er hoeft niets gemigreerd te worden. **Na de eerste uitlevering ligt de kaartindeling vast:** een update verandert de partities niet.
 
 ## Keuzes
@@ -50,7 +50,7 @@ Van boven naar beneden in de voorgestelde volgorde. "Voor release" betekent: nod
 | W10 | Bijwerken via internet en status naar RMS        | #54   | Besluit team | W3, W4                      |
 | W11 | Code snel op een testbord zetten                 | #55   | Nee          | W1                          |
 | W12 | Oude bouwwijze verwijderen                       | #44   | Nee          | W1, W2, W9 of W10, W11, W16 |
-| W13 | MPD-bibliotheek bewaren na een update            | #56   | Nee          | W1                          |
+| W13 | MPD-bibliotheek bewaren na een update (afgerond) | #56   | Nee          | W1                          |
 | W14 | Logging naar het journal                         | #57   | Nee          | W1                          |
 | W15 | Kaartindeling controleren                        | #58   | Ja           | W5, W6                      |
 | W16 | Functionele test voor updaten en terugvallen     | #78   | Ja           | W3, W4                      |
@@ -135,7 +135,12 @@ Op de image staat geen Git. Voor een kleine wijziging in `Main/` is bouwen en in
 
 ### W13 · MPD-bibliotheek bewaren na een update (#56)
 
-`.mpd_library_stick` staat niet op `/data`. Na een update ziet Oradio de stick waarschijnlijk als nieuw en leest hij alle muziek opnieuw in.
+Afgerond op 31 december 2026 (#80). Na een update kent de Oradio de usb-stick nog, zodat muziek van de stick meteen begint.
+
+- Welke stick bij de MPD-database hoort, staat nu in `~/Oradio4/state/mpd_library_stick`. De map `state` blijft bij een update behouden.
+- Gooit MPD zijn database weg, bijvoorbeeld na een update met een andere MPD, dan geldt de stick als nieuw en wordt hij opnieuw ingelezen.
+- Bij de eerste update naar deze versie wordt de stick nog één keer ingelezen. Daarna onthoudt de Oradio hem zodra er na het inlezen op Play of een preset is gedrukt.
+- Getest op een 3A+; op een Zero 2 W nog niet (zie #77).
 
 ### W14 · Logging naar het journal (#57)
 
@@ -228,7 +233,7 @@ De image bevat alleen p1, p2 en p5. p6 en p7 ontstaan bij de eerste start; de ee
 
 ### Blijft behouden op `/data`
 
-De lijst staat in `/etc/oradio-ab/keep`: `/etc/NetworkManager/system-connections`, `/var/lib/mpd`, `/var/lib/alsa`, `/home/pi/Oradio4/logging` en `/home/pi/.ssh` (SSH-sleutels). Ze staan in `/data/kept` en worden met bind-mounts gekoppeld. Het updatelog staat in `/data/ab/log.txt`.
+De lijst staat in `/etc/oradio-ab/keep`: `/etc/NetworkManager/system-connections`, `/var/lib/mpd`, `/var/lib/alsa`, `/home/pi/Oradio4/logging`, `/home/pi/Oradio4/state` en `/home/pi/.ssh` (SSH-sleutels). Ze staan in `/data/kept` en worden met bind-mounts gekoppeld. Het updatelog staat in `/data/ab/log.txt`.
 
 ## Oude en nieuwe bouwwijze
 
@@ -287,6 +292,8 @@ Eerdere functionele tests met een afkeuring, allebei geslaagd bij de herhaling:
 - Zero 2 W, bouw 0.0.8: 36 van 39, met een usb-hub ertussen. De stick werd niet of te laat herkend (LOG-02, USB-04) en de lichtsensor was niet goed afgedekt (LGT-01). Zonder hub 39 van 39.
 
 Op 31 december 2026 is een 3A+ van bouw 0.0.8 bijgewerkt naar bouw 14, rechtstreeks vanaf de vaste pagina.
+
+Op dezelfde dag is een 3A+ twee keer achter elkaar bijgewerkt met bouw 17 (commit `da44a9c`, #80). Beide updates zijn goedgekeurd, en na de tweede was de usb-stick nog bekend. De functionele test gaf daarna 40 van 40, met de nieuwe controle USB-09. Op Preset 3 stond toen geen webradio, dus de webradiostappen van USB-01 en USB-08 zijn niet getest (#81).
 
 ### Stroomuitval tijdens een update
 
