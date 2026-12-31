@@ -174,6 +174,20 @@ if [ "$OS_CODENAME" != "$TARGET_CODENAME" ]; then
 	exit 1
 fi
 
+# The 32-bit version and the version with desktop are trixie as well, and Oradio4 seems
+# to work on them. But the packages differ from the ones tested, and the desktop waits for
+# graphics that optimize_boot_time.sh switches off. lightdm is the login screen: every
+# version with desktop has it, Lite does not.
+OS_ARCH=$(dpkg --print-architecture)
+OS_LIGHTDM=$(dpkg-query -W -f '${db:Status-Status}' lightdm 2>/dev/null)
+if [ "$OS_ARCH" != arm64 ] || [ "$OS_LIGHTDM" = installed ]; then
+	echo -e "${RED}Aborting: Oradio4 requires Raspberry Pi OS Lite (64-bit)${NC}"
+	echo -e "${RED}This system is ${OS_ARCH}, $([ "$OS_LIGHTDM" = installed ] && echo "with" || echo "without") desktop${NC}"
+	echo -e "${YELLOW}Reflash the card with 'Raspberry Pi OS (other)' > 'Raspberry Pi OS Lite (64-bit)' and install again.${NC}"
+	# Stop with error flag
+	exit 1
+fi
+
 # Clear flag indicating reboot required to complete the installation
 unset REBOOT_NEEDED
 
@@ -778,7 +792,8 @@ gitdate=$(git log -1 --format=%cd --date=format:'%Y-%m-%d-%H-%M-%S')
 # "branch @ short-hash" if this checkout isn't on a tag. `--show-current`
 # (rather than parsing `git branch`'s `* ` marker) is used so this keeps
 # working even if the repo ever has many local branches.
-gitinfo="Release '$(git describe --tags 2>&1)'"
+# Only a tag vX.Y.Z is a release; main-build, for example, marks the latest build of main.
+gitinfo="Release '$(git describe --tags --match 'v[0-9]*.[0-9]*.[0-9]*' 2>&1)'"
 if [ $? -gt 0 ]; then
 	gitinfo="Branch '$(git branch --show-current)' @ $(git log --pretty='format:%h' -1)"
 fi

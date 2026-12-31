@@ -47,11 +47,12 @@ def test_software_commit(gitinfo, commit):
     ("acceptance", "Release 'v4.0.0'", ("v4.0.0", True), PASSED),
     ("acceptance", "Branch 'main' @ 540c006", ("v4.0.0", True), REJECTED),
     ("acceptance", "Release 'v4.0.0-3-g540c006'", ("v4.0.0", True), REJECTED),
+    ("acceptance", "Release 'main-build'", ("main-build", True), REJECTED),
     ("acceptance", "Release 'v4.0.0'", ("", True), INCOMPLETE),
     ("acceptance", "Release 'v4.0.0'", ("v4.1.0", True), INCOMPLETE),
     ("acceptance", "Release 'v4.0.0'", ("v4.0.0", False), INCOMPLETE),
     ("functional", "Branch 'main' @ 540c006", ("", True), PASSED),
-], ids=["release", "branch", "na-tag", "tests-zonder-tag", "tests-andere-tag", "tests-gewijzigd",
+], ids=["release", "branch", "na-tag", "laatste-main", "tests-zonder-tag", "tests-andere-tag", "tests-gewijzigd",
         "functional-main"])
 def test_software_version(monkeypatch, suite, gitinfo, checkout, expected):
     identity = check_files.module("identity")
@@ -118,6 +119,10 @@ def test_checkout_tag(tmp_path):
     assert checkout_tag(tmp_path) == ("v4.0.0", False)    # local change
     git("commit", "-q", "-am", "2")
     assert checkout_tag(tmp_path) == ("", True)           # a commit after the tag
+    git("tag", "main-build")
+    assert checkout_tag(tmp_path) == ("", True)           # not a version tag
+    git("tag", "v4.0.1")
+    assert checkout_tag(tmp_path) == ("v4.0.1", True)     # both tags on one commit
 
 
 @pytest.mark.check("TST-29")

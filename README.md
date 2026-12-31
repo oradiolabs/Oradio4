@@ -65,7 +65,8 @@ required to prepare an SD card for an Oradio4.
 > service names and paths as Oradio3; the install script stops when it finds an
 > Oradio3 installation on the card.
 
-Create an SD card using the Trixie 64bit Lite image:
+Create an SD card using the Trixie 64bit Lite image (in Raspberry Pi Imager: *Raspberry Pi OS
+(other)* → *Raspberry Pi OS Lite (64-bit)*; the installation stops on any other version):
 
 - Set hostname (e.g. oradio)
 - Enable SSH with password authentication
