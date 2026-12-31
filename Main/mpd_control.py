@@ -32,7 +32,7 @@ Created on January 10, 2025
 from threading import Event, RLock
 from time import monotonic, sleep
 from functools import wraps
-from os import path, replace
+from os import makedirs, path, remove, replace
 from unicodedata import normalize, category
 
 ##### Oradio modules ######################################
@@ -394,12 +394,36 @@ class MPDControl(MPDService):
             return
         tmp_file = LIBRARY_STICK_FILE + ".tmp"
         try:
+            makedirs(path.dirname(LIBRARY_STICK_FILE), exist_ok=True)
             with open(tmp_file, "w", encoding="utf-8") as file:
                 file.write(self._stick_id + "\n")
             replace(tmp_file, LIBRARY_STICK_FILE)
             oradio_log.info("MPD database now belongs to stick '%s'", self._stick_id)
         except OSError as ex_err:
             oradio_log.warning("Could not record the library's stick in '%s': %s", LIBRARY_STICK_FILE, ex_err)
+
+    @staticmethod
+    def _forget_stick() -> None:
+        """The database no longer belongs to the remembered stick."""
+        try:
+            remove(LIBRARY_STICK_FILE)
+        except OSError as ex_err:
+            oradio_log.warning("Could not remove '%s': %s", LIBRARY_STICK_FILE, ex_err)
+
+    def _database_loaded(self) -> bool:
+        """
+        Whether MPD has a database that was built before, by itself or by an earlier MPD.
+
+        MPD discards a database it does not accept, for example one made by
+        another version of MPD or with other tags, and then scans the whole
+        stick by itself. Both can come with a software update, which keeps the
+        database. Until that scan is saved, 'stats' has no 'db_update'.
+
+        Statistics that cannot be read count as loaded: MPD is not answering,
+        and waiting for it gains nothing.
+        """
+        stats = self._execute("stats")
+        return not isinstance(stats, dict) or not stats or "db_update" in stats
 
     def _is_scanning(self) -> bool:
         """
@@ -510,6 +534,12 @@ class MPDControl(MPDService):
             # arrives now does not play from a database of another stick.
             self._stick_id = _read_text(USB_VOLUME_FILE)
             known = self._stick_id is not None and self._stick_id == _read_text(LIBRARY_STICK_FILE)
+            if known and not self._database_loaded():
+                # Forgotten as well, so a restart halfway the scan does not
+                # take the unfinished database for a complete one.
+                oradio_log.info("MPD has no database for known stick '%s'; scanning it as a new one", self._stick_id)
+                self._forget_stick()
+                known = False
             self._jobs_pending = not known
             self._stick_known = known
             oradio_log.info("Preparing library for %s stick '%s'",

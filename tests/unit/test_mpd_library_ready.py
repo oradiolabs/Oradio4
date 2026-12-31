@@ -49,6 +49,7 @@ class FakeMPD:
     def __init__(self) -> None:
         self.next_id = 10
         self.running: int | None = None
+        self.stats = {"songs": "120", "db_update": "1798700000"}
         self.calls: list[tuple] = []
 
     def __call__(self, cmd: str, *args, **_kwargs):
@@ -61,6 +62,8 @@ class FakeMPD:
             return str(self.next_id)
         if cmd == "status":
             return {"updating_db": str(self.running)} if self.running is not None else {"state": "stop"}
+        if cmd == "stats":
+            return self.stats
         if cmd == "listfiles":
             return [{"directory": "Nld60er"}, {"directory": "Pop"}]
         return []
@@ -73,7 +76,7 @@ class LibraryReadyTest(unittest.TestCase):
         """Point MPDControl at temporary stick files and a fake MPD."""
         self.tmp = tempfile.mkdtemp()
         M.USB_VOLUME_FILE = os.path.join(self.tmp, "usb_volume")
-        M.LIBRARY_STICK_FILE = os.path.join(self.tmp, "library_stick")
+        M.LIBRARY_STICK_FILE = os.path.join(self.tmp, "state", "library_stick")
         M.load_presets = lambda: {"preset1": "Nld60er", "preset2": "Pop", "preset3": "Speellijst"}
         M.sync_usb = lambda reason: None
         self.ctrl = M.MPDControl()            # a singleton: reset the state each test relies on
@@ -93,6 +96,7 @@ class LibraryReadyTest(unittest.TestCase):
     @staticmethod
     def _write(file_name: str, text: str) -> None:
         """Write one line to a small state file."""
+        os.makedirs(os.path.dirname(file_name), exist_ok=True)
         with open(file_name, "w", encoding="utf-8") as file:
             file.write(text + "\n")
 
@@ -115,6 +119,26 @@ class LibraryReadyTest(unittest.TestCase):
     def test_known_stick_never_waits(self) -> None:
         """A known stick is playable at once, even mid stage 1 of a scan that never ends."""
         self._write(M.LIBRARY_STICK_FILE, "932A-DBA6")
+        self.ctrl.initialise_library()
+        self.mpd.running = 11
+        self.assertTrue(self.ctrl.wait_for_library(0))
+
+    def test_known_stick_with_discarded_database_is_new(self) -> None:
+        """MPD discarded the database (no db_update): wait for the preset folders, forget the stick."""
+        self._write(M.LIBRARY_STICK_FILE, "932A-DBA6")
+        self.mpd.stats = {"songs": "35"}            # MPD is scanning by itself
+        self.ctrl.initialise_library()
+        self.mpd.running = 11
+        self.assertFalse(self.ctrl.wait_for_library(0))
+        self.assertFalse(os.path.exists(M.LIBRARY_STICK_FILE))
+        self.mpd.running = None                     # whole-stick scan done: remembered again
+        self.assertTrue(self.ctrl.wait_for_library(0))
+        self.assertTrue(os.path.exists(M.LIBRARY_STICK_FILE))
+
+    def test_known_stick_without_statistics_stays_known(self) -> None:
+        """Statistics that cannot be read do not make a known stick new."""
+        self._write(M.LIBRARY_STICK_FILE, "932A-DBA6")
+        self.mpd.stats = {}
         self.ctrl.initialise_library()
         self.mpd.running = 11
         self.assertTrue(self.ctrl.wait_for_library(0))

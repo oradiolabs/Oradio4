@@ -116,6 +116,8 @@ RESOURCES_PATH="$SCRIPT_PATH/install_resources"
 
 # Ensure logging directory exists
 mkdir -p "$LOGGING_PATH" || { echo -e "${RED}Aborting: Failed to create directory $LOGGING_PATH${NC}"; exit 1; }
+# Ensure state directory exists: an A/B image keeps only directories that are there
+mkdir -p "$SCRIPT_PATH/$STATE_DIR" || { echo -e "${RED}Aborting: Failed to create directory $SCRIPT_PATH/$STATE_DIR${NC}"; exit 1; }
 
 # Full paths of the log files the templates name, as PLACEHOLDER_LOGFILE_*. The log
 # files themselves are created by their respective services
