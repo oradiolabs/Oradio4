@@ -94,6 +94,11 @@ class Check:  # pylint: disable=too-many-public-methods
         """A verdict about the Oradio by the tester; with n, what they saw goes with the next outcome."""
         return self.ctx.tester.judge(text)
 
+    def judge_or_repeat(self, text: str) -> bool | None:
+        """As judge(), for what the tester does or notices at one moment: None (h) = do that part
+        again. The check measures again as well, so only the last time counts."""
+        return self.ctx.tester.judge_or_repeat(text)
+
     def follow_up(self) -> None:
         """After an answer that rejects in a question with other choices than j/n: what the tester saw."""
         self.ctx.tester.follow_up()

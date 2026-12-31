@@ -129,6 +129,15 @@ class Tester:
             self.notes.append({"opmerking": answer.remark, "issue": answer.issue})
         return answer.yes
 
+    def judge_or_repeat(self, text: str) -> bool | None:
+        """As judge(), and with h None: the tester wants to do this part of the check again."""
+        answer = self.ui.judge(text, repeat=True)
+        if answer.repeat:
+            return None
+        if not answer.yes:
+            self.notes.append({"opmerking": answer.remark, "issue": answer.issue})
+        return answer.yes
+
     def follow_up(self) -> None:
         """After an answer that rejects in a question with other choices than j/n: ask what the
         tester saw and for an issue, as judge() does with n."""

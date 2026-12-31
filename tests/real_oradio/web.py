@@ -36,13 +36,16 @@ class Web(Check):
     """Checks: Web interface through OradioAP."""
 
     def check_web_interface(self):
-        """Long Play -> OradioAP + portal. SSH drops out; the tester uses a phone."""
+        """Long Play -> OradioAP + portal. SSH drops out; the tester uses a phone. With h only the part
+        on the phone is done again: the Oradio stays on OradioAP until the tester presses Stop."""
         t0 = self.remote_now()
         print("Webinterface: de SSH-verbinding valt nu tijdelijk weg (Oradio schakelt naar OradioAP).")
         self.ask("Houd Play LANG ingedrukt tot de Play-LED knippert, en druk op Enter")
-        self.ask("Verbind de testtelefoon met wifi 'OradioAP', wacht tot de 'Knoppen'-pagina opent, kies een speellijst,"
-                 " klik op een nummer om af te spelen. Enter als je het hoort")
-        heard = self.judge("Opende de pagina en speelt het gekozen nummer?")
+        heard = None
+        while heard is None:
+            self.ask("Verbind de testtelefoon met wifi 'OradioAP', wacht tot de 'Knoppen'-pagina opent, kies een speellijst,"
+                     " klik op een nummer om af te spelen. Enter als je het hoort")
+            heard = self.judge_or_repeat("Opende de pagina en speelt het gekozen nummer?")
         self.ask("Druk KORT op Stop (portal sluit, Oradio gaat terug naar testwifi) en druk op Enter")
         # Wait until the Oradio is reachable again via the test wifi
         limit = self.cfg["test_wifi_return_timeout_s"]

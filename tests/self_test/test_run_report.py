@@ -99,7 +99,7 @@ def test_report_aborted_before_handover(monkeypatch):
 
 @pytest.mark.check("TST-28")
 def test_speakers_follow_up(monkeypatch):
-    answers = iter(["Links bleef stil", "#61", "Klonk gelijk", "#62"])
+    answers = iter(["Links bleef stil", "#61", "n", "Klonk gelijk", "#62"])
     check = make_check()
     check.ctx.tester.ui = ConsoleInteraction(user_input=lambda _: next(answers), output=lambda *_: None)
     # Channel 1 belongs left, the tester hears it right; channel 2 right as expected
@@ -111,7 +111,6 @@ def test_speakers_follow_up(monkeypatch):
     assert step["status"] == REJECTED and step["opmerking"] == "Links bleef stil" and step["issue"] == "#61"
     # Phase: n gives the same follow-up
     monkeypatch.setattr(check.check_objects["speakers"], "play_wav", lambda data, timeout: (0, ""))
-    monkeypatch.setattr(check.ctx.tester, "ask", lambda text: "n")
     monkeypatch.setattr(check_files.module("speakers").time, "sleep", lambda s: None)
     check.check_objects["speakers"].check_phase()
     step = check.ctx.outcomes["Fase luidsprekers"]

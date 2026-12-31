@@ -68,6 +68,7 @@ class Speakers(Check):
                 choice = self.ask(question).lower()
                 if choice in choices:
                     return choice
+                print(f"   Het geluid blijft klinken tot je antwoordt: {', '.join(choices)} of q.")
         finally:
             self.r(f"pkill -f '[{marker[0]}]{marker[1:]}'; pkill -x speaker-test; pkill -x aplay; true", 5)
             try:
@@ -116,28 +117,23 @@ class Speakers(Check):
         """SPK-02. Antiphase: the same tone on both channels, first in phase, then in antiphase.
         With correctly wired speakers 'in phase' sounds fuller and stronger. If one speaker
         has reversed polarity, it is the other way round. The tone is generated on the test computer and
-        played directly via SSH with aplay: no file ends up on the Oradio."""
+        played directly via SSH with aplay: no file ends up on the Oradio. With h both tones again."""
         if not self.cfg["phase_test"]:
             self.record_outcome(OUTCOME_SPEAKER_PHASE, SKIPPED, reason="phase_test staat uit in de config")
             return
         f = self.cfg["phase_test_frequency_hz"]
         duration = self.cfg["phase_test_duration_s"]
-        results = {}
-        while True:
+        results: dict[str, int] = {}
+        fuller = None
+        while fuller is None:
             for name, polarity in (("in fase", 1), ("tegenfase", -1)):
                 print(f"Speelt nu: {name}")
                 code, _ = self.play_wav(phase_wav(f, duration, polarity), duration + 8)
                 results[name] = code
                 time.sleep(0.5)
-            choice = self.ask("Klonk de EERSTE toon (in fase) voller en sterker dan de tweede (tegenfase)?"
-                              " [j/n/h=herhaal/q=stoppen]").lower()
-            if choice in ("j", "ja", "n", "nee"):
-                break
-        a = choice.startswith("j")
-        if not a:
-            self.follow_up()
-        evidence = {"frequentie_hz": f, "aplay_code": results, "eerste_voller": a}
-        if a:
+            fuller = self.judge_or_repeat("Klonk de EERSTE toon (in fase) voller en sterker dan de tweede (tegenfase)?")
+        evidence = {"frequentie_hz": f, "aplay_code": results, "eerste_voller": fuller}
+        if fuller:
             self.record_outcome(OUTCOME_SPEAKER_PHASE, PASSED, **evidence)
         else:
             self.record_outcome(OUTCOME_SPEAKER_PHASE, REJECTED, reason="luidsprekers mogelijk in tegenfase aangesloten",
