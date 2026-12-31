@@ -156,7 +156,9 @@ and `uitvoer`. `log` is one message or a list, each a message of the log contrac
 seconds (default 20), anywhere in a line and without telling capitals from lower case, the same
 rule as for the log patterns in the config (`oradiotest/patterns.py`). `actie` must end with code 0, and its output must contain `uitvoer` when
 given. A step with `log` or `actie` and without `vraag` is judged by the test itself; without
-either, or with `vraag` as well, the test asks the tester ("Klopt dit?" or the step's own `vraag`).
+either, or with `vraag` as well, the test asks the tester ("Klopt dit?" or the step's own `vraag`). The tester
+can answer h (herhaal) to do the whole step again, with its `herstart`, `actie` and `log`; only
+the last try counts.
 
 When the power goes off and on again in a step, add `herstart: true`. The test then asks for no
 Enter, but sees by itself when the Oradio has started again (a new boot ID, at most 180 s). `log`
