@@ -70,16 +70,15 @@ def minor_version(version: str) -> str:
 
 def release_tag(gitinfo: str) -> str:
     """The release the Oradio runs, from its gitinfo: "Release 'v4.0.0'" -> v4.0.0. Empty for a branch,
-    for commits after a tag ("Release 'v4.0.0-3-gabc1234'") and when git describe failed."""
-    m = re.fullmatch(r"Release '(\S+)'", gitinfo.strip())
-    if not m or re.search(r"-\d+-g[0-9a-f]{7,40}$", m.group(1)):
-        return ""
-    return m.group(1)
+    for commits after a tag ("Release 'v4.0.0-3-gabc1234'"), for a tag that is not a version
+    ("Release 'main-build'", the latest build of main) and when git describe failed."""
+    m = re.fullmatch(r"Release '(v\d+\.\d+\.\d+)'", gitinfo.strip())
+    return m.group(1) if m else ""
 
 
 def checkout_tag(repo: Path) -> tuple[str, bool]:
-    """(tag, clean) of the checkout the tests run from: the tag exactly on HEAD (empty when there is
-    none), and whether the tracked files have no local changes."""
+    """(tag, clean) of the checkout the tests run from: the version tag exactly on HEAD (empty when
+    there is none), and whether the tracked files have no local changes."""
     def git(*args):
         try:
             out = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True,
@@ -87,7 +86,7 @@ def checkout_tag(repo: Path) -> tuple[str, bool]:
             return out.returncode, out.stdout.strip()
         except (OSError, subprocess.TimeoutExpired):
             return 1, ""
-    code, tag = git("describe", "--tags", "--exact-match", "HEAD")
+    code, tag = git("describe", "--tags", "--exact-match", "--match", "v[0-9]*.[0-9]*.[0-9]*", "HEAD")
     _, changes = git("status", "--porcelain", "--untracked-files=no")
     return (tag if code == 0 else ""), not changes
 
