@@ -1,0 +1,24 @@
+id: USB-09
+titel: Muziek direct na het opstarten met een bekende stick
+herkomst: "nieuw voor de Oradio4"
+verwacht: >-
+  Een stick waarvan de Oradio al muziek speelde, kent hij na het opstarten nog: een preset speelt
+  binnen enkele seconden, zonder te wachten tot de stick opnieuw is ingelezen.
+
+suites: [functional]
+volgorde: 200
+
+voorwaarde: >-
+  De originele Oradio-stick zit er al een paar minuten in, en op Preset 1 staat muziek van de stick
+stappen:
+  - doe: Druk op Preset 1 en wacht tot je muziek hoort. Druk dan op Stop.
+    verwacht: De muziek van Preset 1 speelt, en stopt daarna.
+    log: ["→ StatePreset1", "→ StateStop"]
+  - doe: |
+      Haal de voeding los en sluit hem weer aan. Druk na de opstarttune op Preset 1.
+      De test ziet zelf wanneer de Oradio weer is opgestart; Enter is niet nodig.
+    verwacht: De muziek van Preset 1 begint binnen enkele seconden.
+    log: ["Preparing library for known stick", "→ StatePreset1"]
+    herstart: true
+    binnen: 60
+    vraag: Begon de muziek van Preset 1 binnen enkele seconden nadat je drukte?

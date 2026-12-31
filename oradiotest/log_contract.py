@@ -100,6 +100,10 @@ USB_ABSENT = LogMessage(
 USB_PRESENT = LogMessage(
     "usb_present", "USB present acknowledged", "INFO", "oradio_control.py", PRESENT,
     "The Oradio saw that the stick is back.")
+LIBRARY_PREPARED = LogMessage(
+    "library_prepared", "Preparing library for {kind} stick", "INFO", "mpd_control.py", PRESENT,
+    "The Oradio prepares the music of the stick; kind is known (MPD has its music, so it can play at "
+    "once) or new (a preset waits until its folder is scanned).")
 VOLUME_CHANGED = LogMessage(
     "volume_changed", "Volume changed acknowledged", "INFO", "oradio_control.py", PRESENT,
     "The Oradio handled a turn of the volume knob (spelled as in Main/).")

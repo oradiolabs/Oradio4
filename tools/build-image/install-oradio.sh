@@ -94,7 +94,7 @@ if grep -q '^auto_initramfs=0' "$b/config.txt"; then rm -f "$b"/initramfs*; fi
 mkdir -p "$r/var/lib/systemd/rfkill"; echo 0 > "$r/var/lib/systemd/rfkill/platform-3f300000.mmcnr:wlan"
 # stays on /data, for both slots; .ssh holds the SSH keys someone added with ssh-copy-id
 chroot "$r" install -d -m 700 -o pi -g pi "/$HOMEDIR/.ssh"
-printf '%s\n' /etc/NetworkManager/system-connections /var/lib/mpd /var/lib/alsa "/$OR/logging" "/$HOMEDIR/.ssh" > "$r/etc/oradio-ab/keep"
+printf '%s\n' /etc/NetworkManager/system-connections /var/lib/mpd /var/lib/alsa "/$OR/logging" "/$OR/state" "/$HOMEDIR/.ssh" > "$r/etc/oradio-ab/keep"
 echo oradio > "$r/etc/oradio-ab/kind"
 if [ -n "${ORADIO_BARE:-}" ]; then
   echo ab-demo.service > "$r/etc/oradio-ab/service"
@@ -120,7 +120,7 @@ rm -f "$r/usr/local/bin/uv" "$r/usr/local/bin/uvx" "$r/var/lib/oradio/apt-update
 # --- check: here and again after slimming ---
 check_oradio() {
   local f
-  local REQUIRED=(etc/mpd.conf etc/asound.conf etc/systemd/system/oradio.service usr/local/sbin/usb-drive.sh etc/udev/rules.d/99-local.rules var/log/oradio_sw_version.log "$OR/Main/oradio_control.py")
+  local REQUIRED=(etc/mpd.conf etc/asound.conf etc/systemd/system/oradio.service usr/local/sbin/usb-drive.sh etc/udev/rules.d/99-local.rules var/log/oradio_sw_version.log "$OR/Main/oradio_control.py" "$OR/state")
   for f in "${REQUIRED[@]}"; do [ -s "$r/$f" ] || fail "$f is missing after the installation"; done
   grep -q 'root=/dev/mmcblk0p5 ' "$b/cmdline.txt" || fail "cmdline.txt has no valid root="
   if [ "$(wc -l < "$b/cmdline.txt")" -gt 1 ]; then fail "cmdline.txt has more than one line"; fi
