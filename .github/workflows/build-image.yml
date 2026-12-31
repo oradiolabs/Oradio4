@@ -1,8 +1,11 @@
 name: Build image
+run-name: Image ${{ github.run_number }} · ${{ github.event.release.tag_name || inputs.ref || github.head_ref || github.ref_name }}
 
 # Makes a flashable A/B image (.img.xz) and a signed update package (.swu) of Oradio4.
 #   - release: publishing a (pre-)release vX.Y.Z builds that tag and attaches the files.
 #     Changing a pre-release into a release does not build again.
+#   - push to main: builds that commit and replaces the files on one fixed page, the
+#     pre-release "Latest build of main" with tag main-build.
 #   - by hand: any branch, tag or commit; the files are an artifact of the run.
 #   - pull request that changes the build itself: builds that branch, as proof that it works.
 # "Use workflow from" chooses the build scripts, the input "ref" the Oradio code. Leave the
@@ -14,6 +17,8 @@ name: Build image
 on:
   release:
     types: [published]
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       ref:
@@ -29,7 +34,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-image-${{ github.event.release.tag_name || inputs.ref || github.head_ref }}
+  # with the event: a build by hand of main must not push a waiting build after a merge aside
+  group: build-image-${{ github.event_name }}-${{ github.event.release.tag_name || inputs.ref || github.head_ref || github.ref_name }}
 
 defaults:
   run:
@@ -44,6 +50,7 @@ jobs:
     outputs:
       name: ${{ steps.version.outputs.name }}
       number: ${{ steps.version.outputs.number }}
+      image_url: ${{ steps.image.outputs.artifact-url }}
     steps:
       - name: Check out the build scripts, with all branches and tags
         uses: actions/checkout@v7
@@ -55,7 +62,7 @@ jobs:
         id: version
         env:
           EVENT: ${{ github.event_name }}
-          REF: ${{ github.event.release.tag_name || inputs.ref || github.head_ref }}
+          REF: ${{ github.event.release.tag_name || inputs.ref || github.head_ref || github.ref_name }}
           RUN: ${{ github.run_number }}
           GH_TOKEN: ${{ github.token }}
         run: bash tools/build-image/get-version.sh "$EVENT" "$REF" "$RUN" >> "$GITHUB_OUTPUT"
@@ -108,6 +115,7 @@ jobs:
       # archive: false keeps a file as it is, without a zip around it; its name is then the
       # name of the artifact. That works for one file at a time.
       - name: Keep the image
+        id: image
         uses: actions/upload-artifact@v7
         with:
           path: ${{ runner.temp }}/image/${{ steps.version.outputs.name }}.img.xz
@@ -164,22 +172,11 @@ jobs:
           sudo bash tools/build-image/make-swu.sh "work/$NAME.img" "$NUMBER" "work/$NAME.swu"
           bash tools/build-image/check-swu.sh "work/$NAME.swu" work/keys/swu-cert.pem "$NUMBER"
 
-      - name: Checksums and summary
-        run: |
-          cd work
-          sha256sum "$NAME.img.xz" "$NAME.swu" > "$NAME.sha256"
-          {
-            echo "### $NAME"
-            echo
-            echo "Version on the Oradio: \`$NUMBER\`"
-            echo
-            echo '```'
-            du -h "$NAME.img.xz" "$NAME.swu"
-            cat "$NAME.sha256"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Checksums
+        run: cd work && sha256sum "$NAME.img.xz" "$NAME.swu" > "$NAME.sha256"
 
       - name: Keep the update package
+        id: package
         uses: actions/upload-artifact@v7
         with:
           path: work/${{ needs.build.outputs.name }}.swu
@@ -194,6 +191,31 @@ jobs:
           archive: false
           retention-days: 14
           if-no-files-found: error
+
+      - name: Summary with the download links
+        env:
+          IMAGE_URL: ${{ needs.build.outputs.image_url }}
+          PACKAGE_URL: ${{ steps.package.outputs.artifact-url }}
+        run: |
+          cd work
+          size() { du -h "$1" | cut -f1; }
+          {
+            echo "### $NAME"
+            echo
+            echo "| For | Download | Size |"
+            echo "|---|---|---|"
+            echo "| **New card** | [$NAME.img.xz]($IMAGE_URL) | $(size "$NAME.img.xz") |"
+            echo "| **Update** | [$NAME.swu]($PACKAGE_URL) | $(size "$NAME.swu") |"
+            echo
+            echo "Version on the Oradio: \`$NUMBER\`. The links work for 14 days and need a GitHub account."
+            echo
+            echo "- New card: write the image with Raspberry Pi Imager, without customisation."
+            echo "- Update: copy the package to the Oradio and run \`sudo ab-update install <file>\`."
+            echo
+            echo '```'
+            cat "$NAME.sha256"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     if: github.event_name == 'release'
@@ -216,3 +238,52 @@ jobs:
         run: |
           (cd files && sha256sum -c ./*.sha256)
           gh release upload "$TAG" files/* --repo "$GITHUB_REPOSITORY"
+
+  # One page with a fixed address for the latest main. The files keep the same name, so a link
+  # and "ab-update install URL" stay valid; the page names the commit and the build number.
+  publish-main:
+    if: github.event_name == 'push'
+    needs: [build, sign]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write                  # change the page, its files and its tag
+    steps:
+      - name: Fetch image and update package
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ${{ needs.build.outputs.name }}.*
+          path: files
+          merge-multiple: true
+
+      - name: Replace the files on the page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NAME: ${{ needs.build.outputs.name }}
+          NUMBER: ${{ needs.build.outputs.number }}
+          TAG: main-build
+        run: |
+          cd files
+          sha256sum -c "$NAME.sha256"
+          mv "$NAME.img.xz" oradio4-main.img.xz
+          mv "$NAME.swu" oradio4-main.swu
+          rm "$NAME.sha256"
+          sha256sum oradio4-main.img.xz oradio4-main.swu > oradio4-main.sha256
+          {
+            echo "Build $NUMBER of \`main\`, commit $GITHUB_SHA. Replaced after every merge; not a release."
+            echo
+            echo "- **New card:** write \`oradio4-main.img.xz\` with Raspberry Pi Imager, without customisation."
+            echo "- **Update** an Oradio4 that runs an image:"
+            echo
+            echo "      sudo ab-update install $GITHUB_SERVER_URL/$GH_REPO/releases/download/$TAG/oradio4-main.swu"
+          } > ../notes.md
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" oradio4-main.* --clobber
+            # the tag only shows which commit this is; without it the files are still right
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/$TAG" -f sha="$GITHUB_SHA" -F force=true > /dev/null ||
+              echo "::warning::Tag $TAG still points to an earlier commit; the text on the page is right"
+            gh release edit "$TAG" --title "Latest build of main" --notes-file ../notes.md --prerelease --latest=false
+          else
+            gh release create "$TAG" oradio4-main.* --target "$GITHUB_SHA" \
+              --title "Latest build of main" --notes-file ../notes.md --prerelease --latest=false
+          fi

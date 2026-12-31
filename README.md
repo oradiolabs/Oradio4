@@ -130,8 +130,12 @@ on a branch on an ordinary card. The install script refuses to run on an A/B ima
 | | Start | Version | Where |
 |---|---|---|---|
 | Release | Publish a (pre-)release with tag `vX.Y.Z` on a commit of `main` | `X.Y.Z` | Files of the release |
-| Any branch | Actions → *Build image* → *Run workflow*, fill in the branch | `0.0.<run number>` | Artifact of the run, 14 days |
-| Change to the build itself | Open the pull request | `0.0.<run number>` | Artifact of the run, 14 days |
+| `main` | Every merge | `<run number>` | [Latest build of main](https://github.com/oradiolabs/Oradio4/releases/tag/main-build), until the next merge |
+| Any branch | Actions → *Build image* → *Run workflow*, fill in the branch | `<run number>` | [The run](https://github.com/oradiolabs/Oradio4/actions/workflows/build-image.yml), 14 days |
+| Change to the build itself | Open the pull request | `<run number>` | [The run](https://github.com/oradiolabs/Oradio4/actions/workflows/build-image.yml), 14 days |
+
+A version with dots is a release; a version without dots is a test build. The list of runs shows
+the build number and the branch. Open a run for its files; downloading them needs a GitHub account.
 
 Flash the image with Raspberry Pi Imager **without** customisation, on a card of 32 GB
 (16 GB is the minimum). The image has no wifi settings: hold *Play* until the Oradio opens its
@@ -141,6 +145,10 @@ Update an Oradio4 that already runs an image:
 
     sudo ab-update install <file or http(s) URL>
     sudo ab-update status
+
+The update package of the latest `main` always has the same address:
+
+    sudo ab-update install https://github.com/oradiolabs/Oradio4/releases/download/main-build/oradio4-main.swu
 
 Log in with SSH as `pi`. To log in without the password, run `ssh-copy-id pi@oradio.local`
 once; the key stays on the Oradio after an update.
